@@ -1,0 +1,22 @@
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Runtime simulation ledgers & temporary data
+ssinfra_data/
+ssinfra_demo_*/
+*.sqlite-wal
+*.sqlite-shm
+*.wal
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,26 @@
+{
+  "sim_id": "sim_policy_demo",
+  "model_id": "jeff-7b-v1",
+  "num_agents": 160,
+  "num_communities": 8,
+  "min_shard_size": 16,
+  "max_shard_size": 32,
+  "partition_mode": "community",
+  "total_steps": 6,
+  "staleness_window_s": 2,
+  "seed": 42,
+  "action_anchors": {
+    "A": "adopt",
+    "B": "wait",
+    "C": "oppose"
+  },
+  "interventions": [
+    {
+      "step": 3,
+      "end_step": 4,
+      "type": "subsidy_announcement",
+      "strength": 0.6,
+      "message": "Public policy subsidy of 30% announced for early adopters."
+    }
+  ]
+}

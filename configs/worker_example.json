@@ -1,0 +1,20 @@
+{
+  "server": "http://127.0.0.1:9000",
+  "join_key": "lab_secret_2026",
+  "node_name": "lab-ascend-910b-01",
+  "provider_type": "local_npu",
+  "device_model": "Huawei Ascend 910B3",
+  "precision": "bf16",
+  "engine": "vllm-ascend",
+  "model_id": "jeff-7b-v1",
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "adapter_sha256": "replace-with-jeff-lora-sha256",
+  "endpoint": "http://127.0.0.1:8000/v1",
+  "api_key": "EMPTY",
+  "prob_mode": "topk_logprobs",
+  "yield_on_local_busy": true,
+  "active_hours": "00:00-23:59",
+  "max_requests": null,
+  "rpm_limit": null,
+  "is_trusted_reference": false
+}
