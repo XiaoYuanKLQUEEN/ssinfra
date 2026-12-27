@@ -1,0 +1,1176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://societyir.org/schemas/societyir_v1.schema.json",
+  "title": "SocietyIR v1.0 World Specification",
+  "description": "Strict JSON Schema Draft 2020-12 specification for SocietyIR v1.0-beta social simulation worlds.",
+  "type": "object",
+  "required": [
+    "ir_version",
+    "metadata",
+    "population",
+    "resources",
+    "clock",
+    "institutions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ir_version": {
+      "type": "string",
+      "pattern": "^1\\.[01](-[A-Za-z0-9._-]+)?$",
+      "description": "SocietyIR specification version (e.g., '1.0', '1.0-beta', or '1.1')."
+    },
+    "semantic_profile": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": ["profile_id"],
+          "properties": {
+            "profile_id": { "type": "string", "minLength": 1 },
+            "strict_conservation": { "type": "boolean" },
+            "allow_oracle": { "type": "boolean" },
+            "version": { "type": "string" }
+          },
+          "additionalProperties": true
+        }
+      ],
+      "description": "Semantic profile identifier or structured profile declaration."
+    },
+    "metadata": {
+      "$ref": "#/$defs/MetadataSpec"
+    },
+    "types": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/UnitSpec" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/UnitSpec" }
+        }
+      ],
+      "description": "Dimensional units, fixed-point scales, and domain value types."
+    },
+    "population": {
+      "$ref": "#/$defs/PopulationSpec"
+    },
+    "resources": {
+      "oneOf": [
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/ResourceSpec" }
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ResourceSpec" }
+        }
+      ],
+      "description": "Ledger and resource definitions (conserved, capacitated, monotonic_counter, ephemeral)."
+    },
+    "public_state": {
+      "type": "object",
+      "description": "Global public state variables and initial values or typed descriptors.",
+      "additionalProperties": true
+    },
+    "clock": {
+      "$ref": "#/$defs/ClockSpec"
+    },
+    "communication": {
+      "$ref": "#/$defs/CommunicationSpec"
+    },
+    "observations": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/ObservationViewSpec" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ObservationViewSpec" }
+        }
+      ],
+      "description": "Role-scoped observation views controlling visibility, lag, attention, and fidelity."
+    },
+    "intents": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/IntentSchemaSpec" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/IntentSchemaSpec" }
+        }
+      ],
+      "description": "Typed action intent schemas permitted in the world."
+    },
+    "decisions": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/DecisionSpec" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DecisionSpec" }
+        }
+      ],
+      "description": "Decision trigger and policy bindings decoupled from population definitions."
+    },
+    "constraints": {
+      "$ref": "#/$defs/ConstraintsSpec"
+    },
+    "institutions": {
+      "oneOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/InstitutionSpec" }
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/InstitutionSpec" }
+        }
+      ],
+      "description": "Institutional resolution kernels (K1..K8), combinators, and macro invocations."
+    },
+    "macros": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/MacroSpec" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MacroSpec" }
+        }
+      ],
+      "description": "Optional L1 hygienic domain macros desugared to L0 core institutions."
+    },
+    "events": {
+      "$ref": "#/$defs/EventsSpec"
+    },
+    "settlement": {
+      "$ref": "#/$defs/SettlementSpec"
+    },
+    "invariants": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/InvariantSpec" },
+      "description": "Formal runtime conservation, non-negativity, capacity, and custom invariants."
+    },
+    "evaluation": {
+      "$ref": "#/$defs/EvaluationSpec"
+    }
+  },
+  "$defs": {
+    "DeterminismLevel": {
+      "type": "string",
+      "enum": [
+        "R1_EXACT_REPLAY",
+        "R2_SEEDED_REEXEC",
+        "R3_DISTRIBUTIONAL"
+      ]
+    },
+    "LedgerKind": {
+      "type": "string",
+      "enum": [
+        "CONSERVED",
+        "CAPACITATED",
+        "MONOTONIC_COUNTER",
+        "EPHEMERAL",
+        "conserved",
+        "capacitated",
+        "monotonic_counter",
+        "ephemeral"
+      ]
+    },
+    "CapitalKind": {
+      "type": "string",
+      "enum": [
+        "CONSERVED_RESOURCE",
+        "NONCONSERVED_ATTRIBUTE",
+        "RELATIONAL_MEASURE",
+        "SYMBOLIC_STATUS"
+      ]
+    },
+    "StalenessClass": {
+      "type": "string",
+      "enum": [
+        "STRICT_LOGICAL_BATCH",
+        "EXPLICIT_ORDER",
+        "STRICT_CONSISTENT_OR_QUOTA",
+        "DYNAMIC_TIGHTEN",
+        "BOUNDED_STALENESS_OK"
+      ]
+    },
+    "KernelId": {
+      "type": "string",
+      "enum": [
+        "std.formula_budgeted@1",
+        "std.allocate.capacity@1",
+        "std.auction.uniform_call@1",
+        "std.lob.continuous@1",
+        "std.match.bilateral@1",
+        "std.rank.feed_exposure@1",
+        "std.vote.collective@1",
+        "std.flow.contagion@1",
+        "std.auction.sealed_bid@1",
+        "std.protocol.bargain@1",
+        "std.network.rewire@1",
+        "K1",
+        "K2",
+        "K3",
+        "K4",
+        "K5",
+        "K6",
+        "K7",
+        "K8",
+        "K9",
+        "K10",
+        "K11"
+      ]
+    },
+    "GraphGenerator": {
+      "type": "string",
+      "enum": [
+        "broadcast",
+        "cliques",
+        "sparse_erdos_renyi",
+        "sbm_community",
+        "power_law_hub",
+        "watts_strogatz_small_world",
+        "dynamic_rank_exposure"
+      ]
+    },
+    "GraphRepresentation": {
+      "type": "string",
+      "enum": [
+        "IMPLICIT_DESCRIPTOR",
+        "GROUP_MAILBOX",
+        "CSR_STATIC",
+        "EPHEMERAL_TICK"
+      ]
+    },
+    "SystemAccount": {
+      "type": "string",
+      "pattern": "^@[A-Za-z0-9_.-]+$"
+    },
+    "SafeExpr": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384
+    },
+    "MetadataSpec": {
+      "type": "object",
+      "required": ["world_id", "root_seed"],
+      "properties": {
+        "world_id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "domain": { "type": "string" },
+        "version": { "type": "string" },
+        "authors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "root_seed": { "type": "integer" },
+        "determinism_level": { "$ref": "#/$defs/DeterminismLevel" },
+        "fixed_point_scale": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            {
+              "type": "object",
+              "additionalProperties": { "type": "integer", "minimum": 0 }
+            }
+          ]
+        },
+        "system_accounts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SystemAccount" },
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "UnitSpec": {
+      "type": "object",
+      "required": ["kind", "unit"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": ["fixed", "int", "float", "bool", "str", "enum", "bp", "ratio", "time", "count"]
+        },
+        "unit": { "type": "string", "minLength": 1 },
+        "scale": { "type": "integer", "minimum": 0, "default": 0 },
+        "min_value": { "type": "number" },
+        "max_value": { "type": "number" },
+        "enum": { "type": "array" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "CapitalSpec": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/CapitalKind" },
+        "unit": { "type": "string" },
+        "initial_value": {},
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "FunctionalLinkSpec": {
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "medium": { "type": "string" },
+        "agil_axis": { "type": "string", "enum": ["A", "G", "I", "L"] },
+        "weight_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "RoleRelationSpec": {
+      "type": "object",
+      "properties": {
+        "source_role": { "type": "string", "minLength": 1 },
+        "target_role": { "type": "string", "minLength": 1 },
+        "relation": { "type": "string", "minLength": 1 },
+        "symmetric": { "type": "boolean" },
+        "layer_id": { "type": "string" },
+        "strength_bp": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      },
+      "additionalProperties": true
+    },
+    "RoleSpec": {
+      "type": "object",
+      "properties": {
+        "role_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "weight": { "type": "number", "minimum": 0 },
+        "weight_bp": { "type": "integer", "minimum": 0 },
+        "quota": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 },
+        "is_hub": { "type": "boolean" },
+        "attrs": { "type": "object" },
+        "attr_distributions": { "type": "object" },
+        "initial_balances": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "sub_archetypes": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "psych_baseline": { "type": "object" },
+        "capitals": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/CapitalSpec" }
+            },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/CapitalSpec" }
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "PopulationSpec": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "exact_quota_stratified",
+            "conditional_prior_dag",
+            "explicit_manifest",
+            "agil_calibrated"
+          ]
+        },
+        "generator": {
+          "type": "string",
+          "enum": [
+            "exact_quota_stratified",
+            "conditional_prior_dag",
+            "explicit_manifest",
+            "agil_calibrated"
+          ]
+        },
+        "total_agents": { "type": "integer", "minimum": 1 },
+        "id_prefix": { "type": "string", "minLength": 1 },
+        "roles": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/RoleSpec" }
+            },
+            {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/RoleSpec" }
+            }
+          ]
+        },
+        "strata": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "object" } },
+            { "type": "object" }
+          ]
+        },
+        "prior_dag": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "object" } },
+            { "type": "object" }
+          ]
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["agent_id"],
+            "properties": {
+              "agent_id": { "type": "string", "minLength": 1 },
+              "role": { "type": "string" },
+              "attrs": { "type": "object" },
+              "balances": {
+                "type": "object",
+                "additionalProperties": { "type": "integer" }
+              },
+              "initial_balances": {
+                "type": "object",
+                "additionalProperties": { "type": "integer" }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "manifest": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "agil_domain": { "type": "string", "enum": ["A", "G", "I", "L"] },
+        "agil_domains": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["A", "G", "I", "L"] }
+        },
+        "agil_pack_dir": { "type": "string" },
+        "agil_pack_path": { "type": "string" },
+        "functional_links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FunctionalLinkSpec" }
+        },
+        "role_relations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RoleRelationSpec" }
+        },
+        "capitals": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/CapitalSpec" }
+            },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/CapitalSpec" }
+            }
+          ]
+        },
+        "initial_balances": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "default_attrs": { "type": "object" }
+      },
+      "anyOf": [
+        { "required": ["mode"] },
+        { "required": ["generator"] }
+      ],
+      "additionalProperties": true
+    },
+    "ResourceSpec": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "asset": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/LedgerKind" },
+        "ledger_kind": { "$ref": "#/$defs/LedgerKind" },
+        "unit": { "type": "string", "minLength": 1 },
+        "scale": { "type": "integer", "minimum": 0 },
+        "allow_negative": { "type": "boolean" },
+        "capacity": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "$ref": "#/$defs/SafeExpr" }
+          ]
+        },
+        "initial_supply": { "type": "integer" },
+        "system_accounts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "initial_balances": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "decay_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "reset_each_tick": { "type": "boolean" },
+        "description": { "type": "string" }
+      },
+      "anyOf": [
+        { "required": ["kind"] },
+        { "required": ["ledger_kind"] }
+      ],
+      "additionalProperties": true
+    },
+    "ClockSpec": {
+      "type": "object",
+      "required": ["total_ticks"],
+      "properties": {
+        "unit": { "type": "string", "minLength": 1, "default": "tick" },
+        "total_ticks": { "type": "integer", "minimum": 1 },
+        "step_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "max_microsteps": { "type": "integer", "minimum": 1, "default": 64 },
+        "start_tick": { "type": "integer", "minimum": 0, "default": 0 }
+      },
+      "additionalProperties": false
+    },
+    "DelaySpec": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        {
+          "type": "object",
+          "properties": {
+            "dist": { "type": "string", "enum": ["constant", "uniform", "geometric", "poisson"] },
+            "ticks": { "type": "integer", "minimum": 0 },
+            "min": { "type": "integer", "minimum": 0 },
+            "max": { "type": "integer", "minimum": 0 },
+            "mean": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "GraphLayerSpec": {
+      "type": "object",
+      "properties": {
+        "layer_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "generator": { "$ref": "#/$defs/GraphGenerator" },
+        "topology": { "$ref": "#/$defs/GraphGenerator" },
+        "representation": { "$ref": "#/$defs/GraphRepresentation" },
+        "directed": { "type": "boolean" },
+        "params": { "type": "object" },
+        "p_deliver_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "p_attend_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "p_absorb_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "p_deliver": { "type": "number", "minimum": 0, "maximum": 1 },
+        "p_attend": { "type": "number", "minimum": 0, "maximum": 1 },
+        "p_absorb": { "type": "number", "minimum": 0, "maximum": 1 },
+        "stage_probs": {
+          "type": "object",
+          "properties": {
+            "deliver": { "type": "number", "minimum": 0, "maximum": 1 },
+            "attend": { "type": "number", "minimum": 0, "maximum": 1 },
+            "absorb": { "type": "number", "minimum": 0, "maximum": 1 },
+            "deliver_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "attend_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "absorb_bp": { "type": "integer", "minimum": 0, "maximum": 10000 }
+          },
+          "additionalProperties": false
+        },
+        "delay": { "$ref": "#/$defs/DelaySpec" },
+        "delay_ticks": { "$ref": "#/$defs/DelaySpec" },
+        "weight_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "fidelity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "fidelity_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "source_roles": { "type": "array", "items": { "type": "string" } },
+        "target_roles": { "type": "array", "items": { "type": "string" } },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      },
+      "anyOf": [
+        { "required": ["generator"] },
+        { "required": ["topology"] }
+      ],
+      "additionalProperties": true
+    },
+    "CommunicationSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "layers": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/GraphLayerSpec" }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": { "$ref": "#/$defs/GraphLayerSpec" }
+                }
+              ]
+            },
+            "default_delay": { "$ref": "#/$defs/DelaySpec" },
+            "exposure_funnel": { "type": "object" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/GraphLayerSpec" }
+        }
+      ]
+    },
+    "ObservationViewSpec": {
+      "type": "object",
+      "properties": {
+        "view_id": { "type": "string", "minLength": 1 },
+        "role": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } },
+        "public_fields": { "type": "array", "items": { "type": "string" } },
+        "visible_public_fields": { "type": "array", "items": { "type": "string" } },
+        "self_fields": { "type": "array", "items": { "type": "string" } },
+        "visible_self_fields": { "type": "array", "items": { "type": "string" } },
+        "neighbor_fields": { "type": "array", "items": { "type": "string" } },
+        "visible_neighbor_fields": { "type": "array", "items": { "type": "string" } },
+        "ledgers": { "type": "array", "items": { "type": "string" } },
+        "visible_ledgers": { "type": "array", "items": { "type": "string" } },
+        "snapshot_lag": { "type": "integer", "minimum": 0, "default": 0 },
+        "attention_slots": { "type": "integer", "minimum": 0 },
+        "fidelity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "fidelity_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "layers": { "type": "array", "items": { "type": "string" } },
+        "channels": { "type": "array", "items": { "type": "string" } },
+        "include_last_intent": { "type": "boolean" },
+        "include_last_outcome": { "type": "boolean" },
+        "include_last_settlement": { "type": "boolean" },
+        "include_graph_stats": { "type": "boolean" },
+        "group_field": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "IntentFieldSpec": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["int", "fixed", "float", "str", "bool", "enum", "array", "object"] },
+        "unit": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "enum": { "type": "array" },
+        "required": { "type": "boolean" },
+        "default": {},
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "IntentSchemaSpec": {
+      "type": "object",
+      "properties": {
+        "intent_type": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "allowed_roles": { "type": "array", "items": { "type": "string" } },
+        "roles": { "type": "array", "items": { "type": "string" } },
+        "fields": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/IntentFieldSpec" }
+        },
+        "payload_schema": { "type": "object" },
+        "preconditions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SafeExpr" }
+        },
+        "cost": { "type": "object" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "DecisionSpec": {
+      "type": "object",
+      "properties": {
+        "decision_id": { "type": "string", "minLength": 1 },
+        "role": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } },
+        "trigger": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "object" }
+          ]
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "object" }
+            ]
+          }
+        },
+        "policy": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "object" }
+          ]
+        },
+        "policy_ref": { "type": "string" },
+        "policy_binding": { "type": "object" },
+        "cognitive_mode": {
+          "type": "string",
+          "enum": [
+            "system1_heuristic",
+            "system2_deliberative",
+            "dual_system",
+            "rule_based",
+            "prospect_theory",
+            "declarative_algebra",
+            "llm_oracle",
+            "replay_tape"
+          ]
+        },
+        "observation_view": { "type": "string" },
+        "allowed_intents": { "type": "array", "items": { "type": "string" } },
+        "action_space": { "type": "object" },
+        "features": { "type": "object" },
+        "outcomes": {
+          "oneOf": [
+            { "type": "array" },
+            { "type": "object" }
+          ]
+        },
+        "outcome_stream": {
+          "oneOf": [
+            { "type": "array" },
+            { "type": "object" },
+            { "type": "string" }
+          ]
+        },
+        "strategy": { "type": "object" },
+        "preset": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "object" }
+          ]
+        },
+        "feedback": { "type": "object" },
+        "learning": {
+          "oneOf": [
+            { "type": "object" },
+            {
+              "type": "array",
+              "items": { "type": "object" }
+            }
+          ]
+        },
+        "priority": { "type": "integer" },
+        "enabled": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "HardConstraintSpec": {
+      "type": "object",
+      "required": ["expr"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "const": "hard" },
+        "scope": { "type": "string" },
+        "expr": { "$ref": "#/$defs/SafeExpr" },
+        "on_violation": { "type": "string", "enum": ["reject", "clamp", "abort", "sanitize"] },
+        "message": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } },
+        "intent_types": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": true
+    },
+    "SoftConstraintSpec": {
+      "type": "object",
+      "required": ["expr"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "const": "soft" },
+        "scope": { "type": "string" },
+        "expr": { "$ref": "#/$defs/SafeExpr" },
+        "weight": { "type": "number" },
+        "weight_bp": { "type": "integer" },
+        "asset": { "type": "string" },
+        "penalty_account": { "$ref": "#/$defs/SystemAccount" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "MetaRuleSpec": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "rule_id": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "const": "meta_rule" },
+        "version": { "type": "integer", "minimum": 1 },
+        "effective_tick": { "type": "integer", "minimum": 0 },
+        "condition": { "$ref": "#/$defs/SafeExpr" },
+        "patch": { "type": "object" },
+        "enacted_by": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "ConstraintsSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "hard": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/HardConstraintSpec" }
+            },
+            "gates": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/HardConstraintSpec" }
+            },
+            "soft": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/SoftConstraintSpec" }
+            },
+            "costs": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/SoftConstraintSpec" }
+            },
+            "meta_rules": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/MetaRuleSpec" }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "$ref": "#/$defs/HardConstraintSpec" },
+              { "$ref": "#/$defs/SoftConstraintSpec" },
+              { "$ref": "#/$defs/MetaRuleSpec" }
+            ]
+          }
+        }
+      ]
+    },
+    "CombinatorSpec": {
+      "type": "object",
+      "required": ["op"],
+      "oneOf": [
+        {
+          "properties": {
+            "op": { "const": "sequential" },
+            "steps": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/$defs/InstitutionKernelRef" }
+            },
+            "adapter": { "type": "string" }
+          },
+          "required": ["op", "steps"],
+          "additionalProperties": true
+        },
+        {
+          "properties": {
+            "op": { "const": "parallel" },
+            "branches": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/$defs/InstitutionKernelRef" }
+            }
+          },
+          "required": ["op", "branches"],
+          "additionalProperties": true
+        },
+        {
+          "properties": {
+            "op": { "const": "groupby" },
+            "key": { "type": "string", "minLength": 1 },
+            "inner": { "$ref": "#/$defs/InstitutionKernelRef" }
+          },
+          "required": ["op", "key", "inner"],
+          "additionalProperties": true
+        },
+        {
+          "properties": {
+            "op": { "const": "fixpoint" },
+            "inner": { "$ref": "#/$defs/InstitutionKernelRef" },
+            "max_microsteps": { "type": "integer", "minimum": 1 },
+            "converged_expr": { "$ref": "#/$defs/SafeExpr" },
+            "overflow": { "type": "string", "enum": ["abort_with_trace", "return_last"] }
+          },
+          "required": ["op", "inner", "max_microsteps"],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "InstitutionKernelRef": {
+      "anyOf": [
+        { "$ref": "#/$defs/KernelId" },
+        { "$ref": "#/$defs/CombinatorSpec" },
+        {
+          "type": "object",
+          "properties": {
+            "kernel": { "$ref": "#/$defs/KernelId" },
+            "kernel_id": { "$ref": "#/$defs/KernelId" },
+            "combinator": { "$ref": "#/$defs/CombinatorSpec" },
+            "resource_scope": { "type": "array", "items": { "type": "string" } },
+            "tie_break": { "type": "string" },
+            "params": { "type": "object" }
+          },
+          "anyOf": [
+            { "required": ["kernel"] },
+            { "required": ["kernel_id"] },
+            { "required": ["combinator"] }
+          ],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "InstitutionSpec": {
+      "type": "object",
+      "properties": {
+        "institution_id": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1, "default": 1 },
+        "kernel": { "$ref": "#/$defs/KernelId" },
+        "kernel_id": { "$ref": "#/$defs/KernelId" },
+        "combinator": { "$ref": "#/$defs/CombinatorSpec" },
+        "macro": { "type": "string", "minLength": 1 },
+        "macro_ref": { "type": "string", "minLength": 1 },
+        "intent_types": { "type": "array", "items": { "type": "string" } },
+        "accepts_intents": { "type": "array", "items": { "type": "string" } },
+        "resource_scope": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "tie_break": { "type": "string", "minLength": 1 },
+        "params": { "type": "object" },
+        "phase": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "staleness_class": { "$ref": "#/$defs/StalenessClass" },
+        "enabled": { "type": "boolean", "default": true },
+        "description": { "type": "string" }
+      },
+      "anyOf": [
+        { "required": ["kernel"] },
+        { "required": ["kernel_id"] },
+        { "required": ["combinator"] },
+        { "required": ["macro"] },
+        { "required": ["macro_ref"] }
+      ],
+      "additionalProperties": true
+    },
+    "MacroSpec": {
+      "type": "object",
+      "properties": {
+        "macro_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "params": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "string" } },
+            { "type": "object" }
+          ]
+        },
+        "expands_to": {
+          "anyOf": [
+            { "$ref": "#/$defs/InstitutionSpec" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/InstitutionSpec" }
+            },
+            { "type": "object" }
+          ]
+        },
+        "capability_cap": { "type": "array", "items": { "type": "string" } },
+        "effect_cap": { "type": "array", "items": { "type": "string" } },
+        "max_depth": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "description": { "type": "string" }
+      },
+      "required": ["expands_to"],
+      "additionalProperties": true
+    },
+    "EventSpec": {
+      "type": "object",
+      "required": ["kind", "topic"],
+      "properties": {
+        "event_id": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["emit", "sample", "trigger_emit"] },
+        "topic": { "type": "string", "minLength": 1 },
+        "tick": { "type": "integer", "minimum": 0 },
+        "at_ticks": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "interval": { "type": "integer", "minimum": 1 },
+        "start_tick": { "type": "integer", "minimum": 0 },
+        "end_tick": { "type": "integer", "minimum": 0 },
+        "condition": { "$ref": "#/$defs/SafeExpr" },
+        "probability_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "distribution": { "type": "object" },
+        "payload": { "type": "object" },
+        "mutations": { "type": "array", "items": { "type": "object" } },
+        "effects": { "type": "array", "items": { "type": "object" } },
+        "target_phase": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "EventsSpec": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EventSpec" }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "emit": { "type": "array", "items": { "$ref": "#/$defs/EventSpec" } },
+            "sample": { "type": "array", "items": { "$ref": "#/$defs/EventSpec" } },
+            "trigger_emit": { "type": "array", "items": { "$ref": "#/$defs/EventSpec" } }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SettlementSpec": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["atomic_batch", "double_entry_strict", "escrow_release", "phased_commit"]
+        },
+        "clearing_order": {
+          "oneOf": [
+            { "type": "string", "enum": ["declaration_order", "topological", "lexicographical"] },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
+        "default_escrow_account": { "$ref": "#/$defs/SystemAccount" },
+        "default_sink_account": { "$ref": "#/$defs/SystemAccount" },
+        "default_treasury_account": { "$ref": "#/$defs/SystemAccount" },
+        "fail_on_invariant_violation": { "type": "boolean" },
+        "allow_partial_fill": { "type": "boolean" },
+        "atomic": { "type": "boolean" },
+        "rules": { "type": "array", "items": { "type": "object" } },
+        "post_settle_hooks": { "type": "array", "items": { "type": "object" } }
+      },
+      "additionalProperties": true
+    },
+    "InvariantSpec": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "invariant_id": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "balanced_journal",
+            "nonnegative",
+            "capacity_bound",
+            "custom_assert"
+          ]
+        },
+        "asset": { "type": "string" },
+        "resource": { "type": "string" },
+        "accounts": { "type": "array", "items": { "type": "string" } },
+        "exclude_accounts": { "type": "array", "items": { "type": "string" } },
+        "bound": {
+          "oneOf": [
+            { "type": "integer" },
+            { "$ref": "#/$defs/SafeExpr" }
+          ]
+        },
+        "min_value": { "type": "integer" },
+        "max_value": { "type": "integer" },
+        "expr": { "$ref": "#/$defs/SafeExpr" },
+        "severity": { "type": "string", "enum": ["fatal", "error", "warn"], "default": "fatal" },
+        "check_phases": { "type": "array", "items": { "type": "string" } },
+        "check_every_tick": { "type": "boolean", "default": true },
+        "description": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "custom_assert" } },
+            "required": ["kind"]
+          },
+          "then": {
+            "required": ["expr"]
+          }
+        }
+      ],
+      "additionalProperties": true
+    },
+    "MetricSpec": {
+      "type": "object",
+      "properties": {
+        "metric_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string" },
+        "expr": { "$ref": "#/$defs/SafeExpr" },
+        "asset": { "type": "string" },
+        "field": { "type": "string" },
+        "aggregation": {
+          "type": "string",
+          "enum": ["sum", "mean", "min", "max", "gini", "count", "std", "p50", "p95", "custom"]
+        },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "EvaluationSpec": {
+      "type": "object",
+      "properties": {
+        "metrics": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/MetricSpec" }
+            },
+            {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/MetricSpec" }
+            }
+          ]
+        },
+        "sample_every_ticks": { "type": "integer", "minimum": 1 },
+        "checkpoints": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "hypotheses": { "type": "array", "items": { "type": "object" } },
+        "assertions": { "type": "array", "items": { "type": "object" } },
+        "counterfactuals": { "type": "array", "items": { "type": "object" } },
+        "interventions": { "type": "array", "items": { "type": "object" } }
+      },
+      "additionalProperties": true
+    }
+  }
+}

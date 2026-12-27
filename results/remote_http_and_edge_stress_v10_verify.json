@@ -1,0 +1,208 @@
+{
+  "timestamp_utc": "2026-12-27T01:46:18Z",
+  "S7_live_http_server_load": {
+    "wall_s": 101.33,
+    "poll_threads": 48,
+    "total_status_polls_200": 60097,
+    "status_poll_qps": 593.1,
+    "status_p50_ms": 4.32,
+    "status_p95_ms": 13.65,
+    "status_p99_ms": 1051.61,
+    "status_poll_errors": 0,
+    "worker_http_200_commits": 54,
+    "worker_http_errors": 0,
+    "privacy_anon_leaked": false,
+    "privacy_unauth_fork_code": 403,
+    "privacy_owner_fork_code": 200
+  },
+  "S8_adversarial_longmem_multik": {
+    "policy_flip_8a": [
+      {
+        "arm": "arm_pro_transit_subsidy",
+        "s1": {
+          "A": 0.0818,
+          "B": 0.7493,
+          "C": 0.1689
+        },
+        "s15": {
+          "A": 0.1778,
+          "B": 0.6068,
+          "C": 0.2154
+        },
+        "s2_pure": {
+          "A": 0.2563,
+          "B": 0.4902,
+          "C": 0.2535
+        },
+        "top_s1": "B",
+        "top_s15": "B",
+        "top_s2": "B"
+      },
+      {
+        "arm": "arm_pro_remote_lockdown",
+        "s1": {
+          "A": 0.0326,
+          "B": 0.0126,
+          "C": 0.9549
+        },
+        "s15": {
+          "A": 0.0633,
+          "B": 0.0271,
+          "C": 0.9095
+        },
+        "s2_pure": {
+          "A": 0.0885,
+          "B": 0.0391,
+          "C": 0.8724
+        },
+        "top_s1": "C",
+        "top_s15": "C",
+        "top_s2": "C"
+      },
+      {
+        "arm": "arm_pro_car_ev_bonus",
+        "s1": {
+          "A": 0.8499,
+          "B": 0.0718,
+          "C": 0.0783
+        },
+        "s15": {
+          "A": 0.6753,
+          "B": 0.1053,
+          "C": 0.2193
+        },
+        "s2_pure": {
+          "A": 0.5325,
+          "B": 0.1327,
+          "C": 0.3348
+        },
+        "top_s1": "A",
+        "top_s15": "A",
+        "top_s2": "A"
+      }
+    ],
+    "long_memory_8b": [
+      {
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "node_tag": "v10-h100-1",
+        "mem_entries": 1,
+        "avg_prompt_chars": 761,
+        "http_code": 200,
+        "wall_ms": 2160.8,
+        "vram_peak_mb": 50381.4,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "node_tag": "v10-h100-1",
+        "mem_entries": 8,
+        "avg_prompt_chars": 1751,
+        "http_code": 200,
+        "wall_ms": 3828.7,
+        "vram_peak_mb": 50381.4,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "node_tag": "v10-h100-1",
+        "mem_entries": 20,
+        "avg_prompt_chars": 3348,
+        "http_code": 200,
+        "wall_ms": 5860.1,
+        "vram_peak_mb": 50381.4,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "node_tag": "v10-h100-1",
+        "mem_entries": 36,
+        "avg_prompt_chars": 5476,
+        "http_code": 200,
+        "wall_ms": 8470.5,
+        "vram_peak_mb": 50381.4,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "node_tag": "v10-5090-1",
+        "mem_entries": 1,
+        "avg_prompt_chars": 761,
+        "http_code": 200,
+        "wall_ms": 3739.7,
+        "vram_peak_mb": 25088.0,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "node_tag": "v10-5090-1",
+        "mem_entries": 8,
+        "avg_prompt_chars": 1751,
+        "http_code": 200,
+        "wall_ms": 7061.5,
+        "vram_peak_mb": 25088.0,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "node_tag": "v10-5090-1",
+        "mem_entries": 20,
+        "avg_prompt_chars": 3348,
+        "http_code": 200,
+        "wall_ms": 10998.8,
+        "vram_peak_mb": 26299.9,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      },
+      {
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "node_tag": "v10-5090-1",
+        "mem_entries": 36,
+        "avg_prompt_chars": 5476,
+        "http_code": 200,
+        "wall_ms": 15859.5,
+        "vram_peak_mb": 26299.9,
+        "oom_backoffs_delta": 0,
+        "slow_count": 32
+      }
+    ],
+    "multi_k_8c": [
+      {
+        "K": 2,
+        "http_code": 200,
+        "valid_simplex": "16/16",
+        "wall_ms": 602.5
+      },
+      {
+        "K": 3,
+        "http_code": 200,
+        "valid_simplex": "16/16",
+        "wall_ms": 787.2
+      },
+      {
+        "K": 5,
+        "http_code": 200,
+        "valid_simplex": "16/16",
+        "wall_ms": 1199.2
+      },
+      {
+        "K": 8,
+        "http_code": 200,
+        "valid_simplex": "16/16",
+        "wall_ms": 1984.0
+      },
+      {
+        "K": "mixed(2,3,5,8)",
+        "http_code": 200,
+        "valid_simplex": "16/16",
+        "wall_ms": 1262.7
+      }
+    ]
+  },
+  "total_wall_s": 182.49
+}

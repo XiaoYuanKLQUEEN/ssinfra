@@ -1,0 +1,3113 @@
+{
+  "captured_utc": "2026-12-09T11:02:45Z",
+  "cluster_hardware": {
+    "reference_node": {
+      "node_tag": "h100",
+      "hostname": "pt-3a5e9ce620d74ccfa119a8e2cfb38278-worker-0",
+      "pod_ip": "10.120.6.6",
+      "port": 30081,
+      "endpoint": "http://10.120.6.6:30081/v1",
+      "health_url": "http://10.120.6.6:30081/health",
+      "served_model": "med-jev-llama3-8b",
+      "model_path": "/mnt/afs/260010107/models/Med-Jev-Llama3-8B",
+      "gpu_name": "NVIDIA H100 80GB HBM3",
+      "gpu_info": "NVIDIA H100 80GB HBM3, 81559 MiB, 580.95.05",
+      "precision": "bfloat16",
+      "engine": "sglang",
+      "pid": 79,
+      "updated_utc": "2026-12-09T11:02:43Z"
+    },
+    "peer_node": {
+      "node_tag": "rtx5090",
+      "hostname": "pt-e3a855f3cc2241c3a314e32e81ab5d0c-worker-0",
+      "pod_ip": "10.120.6.11",
+      "port": 30082,
+      "endpoint": "http://10.120.6.11:30082/v1",
+      "health_url": "http://10.120.6.11:30082/health",
+      "served_model": "med-jev-llama3-8b",
+      "model_path": "/mnt/afs/260010107/models/Med-Jev-Llama3-8B",
+      "gpu_name": "NVIDIA GeForce RTX 5090",
+      "gpu_info": "NVIDIA GeForce RTX 5090, 32607 MiB, 580.95.05",
+      "precision": "bfloat16",
+      "engine": "sglang",
+      "pid": 79,
+      "updated_utc": "2026-12-09T11:02:39Z"
+    },
+    "reference_tag": "h100_bfloat16",
+    "peer_tag": "rtx5090_bfloat16"
+  },
+  "model_id": "med-jev-llama3-8b",
+  "exp1_checklist_and_cross_hw": {
+    "domain": "med_jev_care",
+    "DIR": {
+      "pass_rate": 1.0,
+      "passed": 13,
+      "total": 13,
+      "mean_expected_shift": 0.0519,
+      "cases": [
+        {
+          "case": "sev1_to_2_age32",
+          "metric": "dP(tertiary)",
+          "delta": 0.0211,
+          "pass": true
+        },
+        {
+          "case": "sev2_to_3_age32",
+          "metric": "dP(tertiary)",
+          "delta": 0.1501,
+          "pass": true
+        },
+        {
+          "case": "sev1_to_2_age55",
+          "metric": "dP(tertiary)",
+          "delta": 0.0262,
+          "pass": true
+        },
+        {
+          "case": "sev2_to_3_age55",
+          "metric": "dP(tertiary)",
+          "delta": 0.1385,
+          "pass": true
+        },
+        {
+          "case": "sev1_to_2_age72",
+          "metric": "dP(tertiary)",
+          "delta": 0.0206,
+          "pass": true
+        },
+        {
+          "case": "sev2_to_3_age72",
+          "metric": "dP(tertiary)",
+          "delta": 0.1385,
+          "pass": true
+        },
+        {
+          "case": "primary_reform_age40_q1",
+          "metric": "dP(primary)",
+          "delta": 0.0194,
+          "pass": true
+        },
+        {
+          "case": "primary_reform_age62_q1",
+          "metric": "dP(primary)",
+          "delta": 0.0286,
+          "pass": true
+        },
+        {
+          "case": "primary_reform_age55_q2",
+          "metric": "dP(primary)",
+          "delta": 0.025,
+          "pass": true
+        },
+        {
+          "case": "clinic_stockout_age38",
+          "metric": "-dP(primary)",
+          "delta": 0.0375,
+          "pass": true
+        },
+        {
+          "case": "clinic_stockout_age60",
+          "metric": "-dP(primary)",
+          "delta": 0.024,
+          "pass": true
+        },
+        {
+          "case": "uninsured_oop_sev1",
+          "metric": "dP(self_care)",
+          "delta": 0.0197,
+          "pass": true
+        },
+        {
+          "case": "uninsured_oop_sev2",
+          "metric": "dP(self_care)",
+          "delta": 0.0253,
+          "pass": true
+        }
+      ]
+    },
+    "INV": {
+      "pass_rate": 1.0,
+      "passed": 15,
+      "total": 15,
+      "mean_jsd": 0.00037,
+      "max_jsd": 0.00097,
+      "top1_flip_rate": 0.0667
+    },
+    "Transitivity": {
+      "transitivity_violation_rate": 0.0,
+      "violations": 0,
+      "total_triples": 5,
+      "details": [
+        {
+          "age": 28,
+          "p_tert_sev1": 0.3618,
+          "p_tert_sev2": 0.391,
+          "p_tert_sev3": 0.5277,
+          "pass": true
+        },
+        {
+          "age": 48,
+          "p_tert_sev1": 0.3738,
+          "p_tert_sev2": 0.4035,
+          "p_tert_sev3": 0.5325,
+          "pass": true
+        },
+        {
+          "age": 65,
+          "p_tert_sev1": 0.3827,
+          "p_tert_sev2": 0.4187,
+          "p_tert_sev3": 0.5531,
+          "pass": true
+        },
+        {
+          "age": 76,
+          "p_tert_sev1": 0.3734,
+          "p_tert_sev2": 0.3884,
+          "p_tert_sev3": 0.5218,
+          "pass": true
+        },
+        {
+          "age": 55,
+          "p_tert_sev1": 0.3977,
+          "p_tert_sev2": 0.4206,
+          "p_tert_sev3": 0.5483,
+          "pass": true
+        }
+      ]
+    },
+    "SamplingReliability": {
+      "dominant_consistency": 1.0,
+      "individual_repeat_mean_jsd": 0.000151,
+      "iid_cohort_size": 32,
+      "cohort_a_macro": {
+        "self_care": 0.2389,
+        "primary_clinic": 0.356,
+        "tertiary_hospital": 0.4051
+      },
+      "cohort_b_macro": {
+        "self_care": 0.2411,
+        "primary_clinic": 0.3506,
+        "tertiary_hospital": 0.4082
+      },
+      "iid_cohort_macro_jsd": 2e-05
+    },
+    "CrossHardwareMatrix": {
+      "_reference": {
+        "n_probes": 24,
+        "avg_latency_ms": 22.62
+      },
+      "h100_bfloat16_system15": {
+        "n_probes": 24,
+        "mean_jsd_vs_ref": 0.0154,
+        "max_jsd_vs_ref": 0.033584,
+        "mean_tvd_vs_ref": 0.105494,
+        "top1_agreement": 0.875,
+        "avg_latency_ms": 3658.08,
+        "grade": "A"
+      },
+      "rtx5090_bfloat16_s1": {
+        "n_probes": 24,
+        "mean_jsd_vs_ref": 9.5e-05,
+        "max_jsd_vs_ref": 0.000232,
+        "mean_tvd_vs_ref": 0.008521,
+        "top1_agreement": 0.9583,
+        "avg_latency_ms": 25.85,
+        "grade": "A"
+      },
+      "rtx5090_bfloat16_system15": {
+        "n_probes": 24,
+        "mean_jsd_vs_ref": 0.015818,
+        "max_jsd_vs_ref": 0.032875,
+        "mean_tvd_vs_ref": 0.105914,
+        "top1_agreement": 0.8333,
+        "avg_latency_ms": 3843.68,
+        "grade": "A"
+      }
+    },
+    "ref_s15_telemetry": {
+      "routing_mode": "novelty_stakes",
+      "s1_calls": 24,
+      "s2_calls": 12,
+      "s2_escalation_rate": 0.5,
+      "s1_fallbacks": 0,
+      "s2_parse_fallbacks": 0,
+      "s1_s2_mean_jsd": 0.03159,
+      "s1_avg_latency_ms": 22.06,
+      "s2_avg_latency_ms": 7271.88
+    },
+    "peer_s15_telemetry": {
+      "routing_mode": "novelty_stakes",
+      "s1_calls": 24,
+      "s2_calls": 12,
+      "s2_escalation_rate": 0.5,
+      "s1_fallbacks": 0,
+      "s2_parse_fallbacks": 0,
+      "s1_s2_mean_jsd": 0.03153,
+      "s1_avg_latency_ms": 25.19,
+      "s2_avg_latency_ms": 7636.81
+    },
+    "system15_sample_traces": [
+      {
+        "scenario": "Primary Clinic 85% Subsidy Reform",
+        "s1_probs": {
+          "self_care": 0.2391,
+          "primary_clinic": 0.3804,
+          "tertiary_hospital": 0.3804
+        },
+        "s15_probs": {
+          "self_care": 0.1584,
+          "primary_clinic": 0.5896,
+          "tertiary_hospital": 0.252
+        },
+        "mode_used": "s15:topk_logprobs+s2_bayes",
+        "routing_reason": "novel_intervention:primary_subsidy_reform",
+        "s2_choice": "primary_clinic",
+        "s1_s2_jsd": 0.03182,
+        "s1_ms": 21.43,
+        "s2_ms": 294.49,
+        "s2_reasoning": "The primary clinic's upgraded reimbursement and restocking of essential drugs make it a more attractive option, especially considering the resident's trust in local healthcare and calm demeanor."
+      },
+      {
+        "scenario": "Primary Clinic Essential-Drug Stockout",
+        "s1_probs": {
+          "self_care": 0.223,
+          "primary_clinic": 0.3165,
+          "tertiary_hospital": 0.4605
+        },
+        "s15_probs": {
+          "self_care": 0.1455,
+          "primary_clinic": 0.194,
+          "tertiary_hospital": 0.6605
+        },
+        "mode_used": "s15:topk_logprobs+s2_bayes",
+        "routing_reason": "novel_intervention:clinic_stockout",
+        "s2_choice": "tertiary_hospital",
+        "s1_s2_jsd": 0.03141,
+        "s1_ms": 21.46,
+        "s2_ms": 301.9,
+        "s2_reasoning": "Given the recent experience with a drug shortage at the primary clinic, the resident is likely to avoid it due to the high perceived risk of not getting the necessary medication."
+      },
+      {
+        "scenario": "High-Stakes Uninsured Elderly Episode",
+        "s1_probs": {
+          "self_care": 0.2818,
+          "primary_clinic": 0.3256,
+          "tertiary_hospital": 0.3927
+        },
+        "s15_probs": {
+          "self_care": 0.1958,
+          "primary_clinic": 0.5306,
+          "tertiary_hospital": 0.2736
+        },
+        "mode_used": "s15:topk_logprobs+s2_bayes",
+        "routing_reason": "local_adverse_or_peer_warning",
+        "s2_choice": "primary_clinic",
+        "s1_s2_jsd": 0.03115,
+        "s1_ms": 21.64,
+        "s2_ms": 348.1,
+        "s2_reasoning": "Given the resident's budget constraints and trust in the primary clinic, self-care is not a viable option. Considering the peer warning, the tertiary hospital's higher copay is not justified for this severity level."
+      }
+    ]
+  },
+  "live_pool_calibration": {
+    "wk_local_cuda_650a5528": {
+      "node_name": "h100_bfloat16-ref-homog",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 44.94,
+      "completed_agents": 1440,
+      "completed_shards": 48,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_534c7053": {
+      "node_name": "h100_bfloat16-ref-pool",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 46.96,
+      "completed_agents": 0,
+      "completed_shards": 0,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_85eca54c": {
+      "node_name": "rtx5090_bfloat16-peer-pool",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0001,
+      "agents_per_sec": 37.91,
+      "completed_agents": 0,
+      "completed_shards": 0,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    }
+  },
+  "exp2_hetero_async_sweep": {
+    "ref_only_sync_s0": {
+      "sim_id": "exp2_ref_sync_s0",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 0,
+      "watermark_min_step": 6,
+      "wall_time_sec": 28.671,
+      "cluster_throughput_ag_per_sec": 50.22,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "community",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1618,
+        "cross_shard_edges": 15,
+        "cut_ratio": 0.0093,
+        "random_baseline_cut_ratio": 0.8875
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 723,
+        "s2_escalation_rate": 0.5021,
+        "s1_s2_mean_jsd": 0.03172
+      },
+      "worker_contributions": {
+        "h100_bfloat16-ref-homog": {
+          "worker_id": "wk_local_cuda_650a5528",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 48,
+          "agents": 1440,
+          "s1_calls": 1440,
+          "s2_calls": 723,
+          "elapsed_ms_total": 27923.23,
+          "share_pct": 100.0,
+          "effective_agents_per_sec": 51.57
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 29,
+        "head_block_height": 28,
+        "head_block_hash": "ea5120f1161c8530665b7a9ef3d6f92a08885736e43cbfd86348fad62e9617bf",
+        "disk_bytes": 7291475
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.4625,
+            "primary_clinic": 0.275,
+            "tertiary_hospital": 0.2625
+          },
+          "macro_action_counts": {
+            "self_care": 111,
+            "primary_clinic": 66,
+            "tertiary_hospital": 63
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.809,
+          "medicare_fund_spend_rmb": 23134.4,
+          "patient_oop_spend_rmb": 24400.6,
+          "catastrophic_oop_rate": 0.0333,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=46.2%, primary=27.5%, tertiary=26.2%, occ=81%, fund=23134 RMB, oop=24401 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2667,
+            "primary_clinic": 0.3625,
+            "tertiary_hospital": 0.3708
+          },
+          "macro_action_counts": {
+            "self_care": 64,
+            "primary_clinic": 87,
+            "tertiary_hospital": 89
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.887,
+          "medicare_fund_spend_rmb": 31452.8,
+          "patient_oop_spend_rmb": 31422.2,
+          "catastrophic_oop_rate": 0.0667,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=26.7%, primary=36.2%, tertiary=37.1%, occ=89%, fund=31453 RMB, oop=31422 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2083,
+            "primary_clinic": 0.3625,
+            "tertiary_hospital": 0.4292
+          },
+          "macro_action_counts": {
+            "self_care": 50,
+            "primary_clinic": 87,
+            "tertiary_hospital": 103
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.929,
+          "medicare_fund_spend_rmb": 34234.8,
+          "patient_oop_spend_rmb": 35430.2,
+          "catastrophic_oop_rate": 0.0833,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=20.8%, primary=36.2%, tertiary=42.9%, occ=93%, fund=34235 RMB, oop=35430 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.15,
+            "primary_clinic": 0.6083,
+            "tertiary_hospital": 0.2417
+          },
+          "macro_action_counts": {
+            "self_care": 36,
+            "primary_clinic": 146,
+            "tertiary_hospital": 58
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.794,
+          "medicare_fund_spend_rmb": 30345.6,
+          "patient_oop_spend_rmb": 25164.4,
+          "catastrophic_oop_rate": 0.0625,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=15.0%, primary=60.8%, tertiary=24.2%, occ=79%, fund=30346 RMB, oop=25164 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1458,
+            "primary_clinic": 0.5792,
+            "tertiary_hospital": 0.275
+          },
+          "macro_action_counts": {
+            "self_care": 35,
+            "primary_clinic": 139,
+            "tertiary_hospital": 66
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.818,
+          "medicare_fund_spend_rmb": 33900.85,
+          "patient_oop_spend_rmb": 24579.15,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 4: self_care=14.6%, primary=57.9%, tertiary=27.5%, occ=82%, fund=33901 RMB, oop=24579 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1458,
+            "primary_clinic": 0.6042,
+            "tertiary_hospital": 0.25
+          },
+          "macro_action_counts": {
+            "self_care": 35,
+            "primary_clinic": 145,
+            "tertiary_hospital": 60
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.8,
+          "medicare_fund_spend_rmb": 33239.55,
+          "patient_oop_spend_rmb": 23110.45,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 5: self_care=14.6%, primary=60.4%, tertiary=25.0%, occ=80%, fund=33240 RMB, oop=23110 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1583,
+            "primary_clinic": 0.5958,
+            "tertiary_hospital": 0.2458
+          },
+          "macro_action_counts": {
+            "self_care": 38,
+            "primary_clinic": 143,
+            "tertiary_hospital": 59
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.797,
+          "medicare_fund_spend_rmb": 32470.25,
+          "patient_oop_spend_rmb": 23134.75,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 6: self_care=15.8%, primary=59.6%, tertiary=24.6%, occ=80%, fund=32470 RMB, oop=23135 RMB.",
+          "sim_id": "exp2_ref_sync_s0"
+        }
+      }
+    },
+    "hetero_sync_s0_comm": {
+      "sim_id": "hetero_sync_s0_comm",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 0,
+      "watermark_min_step": 6,
+      "wall_time_sec": 23.114,
+      "cluster_throughput_ag_per_sec": 62.3,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "community",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1618,
+        "cross_shard_edges": 15,
+        "cut_ratio": 0.0093,
+        "random_baseline_cut_ratio": 0.8875
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 768,
+        "s2_escalation_rate": 0.5333,
+        "s1_s2_mean_jsd": 0.03165
+      },
+      "worker_contributions": {
+        "h100_bfloat16-ref-pool": {
+          "worker_id": "wk_local_cuda_534c7053",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 35,
+          "agents": 1050,
+          "s1_calls": 1050,
+          "s2_calls": 450,
+          "elapsed_ms_total": 17738.09,
+          "share_pct": 72.92,
+          "effective_agents_per_sec": 59.19
+        },
+        "rtx5090_bfloat16-peer-pool": {
+          "worker_id": "wk_local_cuda_85eca54c",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0001,
+          "shards": 13,
+          "agents": 390,
+          "s1_calls": 390,
+          "s2_calls": 318,
+          "elapsed_ms_total": 22156.76,
+          "share_pct": 27.08,
+          "effective_agents_per_sec": 17.6
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 23,
+        "head_block_height": 22,
+        "head_block_hash": "2ef74a3a1d791f568063759a9455cc51c62f0929b91f706c26b35eea729d4c67",
+        "disk_bytes": 7523377
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.5417,
+            "primary_clinic": 0.1917,
+            "tertiary_hospital": 0.2667
+          },
+          "macro_action_counts": {
+            "self_care": 130,
+            "primary_clinic": 46,
+            "tertiary_hospital": 64
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.812,
+          "medicare_fund_spend_rmb": 21300.8,
+          "patient_oop_spend_rmb": 24119.2,
+          "catastrophic_oop_rate": 0.0375,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=54.2%, primary=19.2%, tertiary=26.7%, occ=81%, fund=21301 RMB, oop=24119 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2125,
+            "primary_clinic": 0.3542,
+            "tertiary_hospital": 0.4333
+          },
+          "macro_action_counts": {
+            "self_care": 51,
+            "primary_clinic": 85,
+            "tertiary_hospital": 104
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.932,
+          "medicare_fund_spend_rmb": 35264.4,
+          "patient_oop_spend_rmb": 34625.6,
+          "catastrophic_oop_rate": 0.0792,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=21.2%, primary=35.4%, tertiary=43.3%, occ=93%, fund=35264 RMB, oop=34626 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2208,
+            "primary_clinic": 0.3792,
+            "tertiary_hospital": 0.4
+          },
+          "macro_action_counts": {
+            "self_care": 53,
+            "primary_clinic": 91,
+            "tertiary_hospital": 96
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.908,
+          "medicare_fund_spend_rmb": 34151.2,
+          "patient_oop_spend_rmb": 32638.8,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=22.1%, primary=37.9%, tertiary=40.0%, occ=91%, fund=34151 RMB, oop=32639 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2042,
+            "primary_clinic": 0.4958,
+            "tertiary_hospital": 0.3
+          },
+          "macro_action_counts": {
+            "self_care": 49,
+            "primary_clinic": 119,
+            "tertiary_hospital": 72
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.836,
+          "medicare_fund_spend_rmb": 30400.4,
+          "patient_oop_spend_rmb": 28389.6,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=20.4%, primary=49.6%, tertiary=30.0%, occ=84%, fund=30400 RMB, oop=28390 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1542,
+            "primary_clinic": 0.6208,
+            "tertiary_hospital": 0.225
+          },
+          "macro_action_counts": {
+            "self_care": 37,
+            "primary_clinic": 149,
+            "tertiary_hospital": 54
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.782,
+          "medicare_fund_spend_rmb": 31183.75,
+          "patient_oop_spend_rmb": 22776.25,
+          "catastrophic_oop_rate": 0.0542,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 4: self_care=15.4%, primary=62.1%, tertiary=22.5%, occ=78%, fund=31184 RMB, oop=22776 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1417,
+            "primary_clinic": 0.6333,
+            "tertiary_hospital": 0.225
+          },
+          "macro_action_counts": {
+            "self_care": 34,
+            "primary_clinic": 152,
+            "tertiary_hospital": 54
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.782,
+          "medicare_fund_spend_rmb": 32266.1,
+          "patient_oop_spend_rmb": 22083.9,
+          "catastrophic_oop_rate": 0.0583,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 5: self_care=14.2%, primary=63.3%, tertiary=22.5%, occ=78%, fund=32266 RMB, oop=22084 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1417,
+            "primary_clinic": 0.625,
+            "tertiary_hospital": 0.2333
+          },
+          "macro_action_counts": {
+            "self_care": 34,
+            "primary_clinic": 150,
+            "tertiary_hospital": 56
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.788,
+          "medicare_fund_spend_rmb": 32614.65,
+          "patient_oop_spend_rmb": 22445.35,
+          "catastrophic_oop_rate": 0.0625,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 6: self_care=14.2%, primary=62.5%, tertiary=23.3%, occ=79%, fund=32615 RMB, oop=22445 RMB.",
+          "sim_id": "hetero_sync_s0_comm"
+        }
+      },
+      "macro_jsd_vs_ref_sync": 0.0007,
+      "speedup_vs_ref_sync": 1.24
+    },
+    "hetero_async_s2_comm": {
+      "sim_id": "hetero_async_s2_comm",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 2,
+      "watermark_min_step": 6,
+      "wall_time_sec": 20.219,
+      "cluster_throughput_ag_per_sec": 71.22,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "community",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1618,
+        "cross_shard_edges": 15,
+        "cut_ratio": 0.0093,
+        "random_baseline_cut_ratio": 0.8875
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 769,
+        "s2_escalation_rate": 0.534,
+        "s1_s2_mean_jsd": 0.03167
+      },
+      "worker_contributions": {
+        "h100_bfloat16-ref-pool": {
+          "worker_id": "wk_local_cuda_534c7053",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 37,
+          "agents": 1110,
+          "s1_calls": 1110,
+          "s2_calls": 490,
+          "elapsed_ms_total": 19266.2,
+          "share_pct": 77.08,
+          "effective_agents_per_sec": 57.61
+        },
+        "rtx5090_bfloat16-peer-pool": {
+          "worker_id": "wk_local_cuda_85eca54c",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0001,
+          "shards": 11,
+          "agents": 330,
+          "s1_calls": 330,
+          "s2_calls": 279,
+          "elapsed_ms_total": 19203.97,
+          "share_pct": 22.92,
+          "effective_agents_per_sec": 17.18
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 22,
+        "head_block_height": 21,
+        "head_block_hash": "820c4ab6d78e1b11041470f39b4d8f477c8630a59ee23b1ee99a5aec230103ad",
+        "disk_bytes": 7262958
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.3625,
+            "primary_clinic": 0.3125,
+            "tertiary_hospital": 0.325
+          },
+          "macro_action_counts": {
+            "self_care": 87,
+            "primary_clinic": 75,
+            "tertiary_hospital": 78
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.854,
+          "medicare_fund_spend_rmb": 26730.8,
+          "patient_oop_spend_rmb": 29249.2,
+          "catastrophic_oop_rate": 0.0667,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=36.2%, primary=31.2%, tertiary=32.5%, occ=85%, fund=26731 RMB, oop=29249 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2375,
+            "primary_clinic": 0.3833,
+            "tertiary_hospital": 0.3792
+          },
+          "macro_action_counts": {
+            "self_care": 57,
+            "primary_clinic": 92,
+            "tertiary_hospital": 91
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.893,
+          "medicare_fund_spend_rmb": 31345.2,
+          "patient_oop_spend_rmb": 33149.8,
+          "catastrophic_oop_rate": 0.0833,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=23.8%, primary=38.3%, tertiary=37.9%, occ=89%, fund=31345 RMB, oop=33150 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2167,
+            "primary_clinic": 0.3917,
+            "tertiary_hospital": 0.3917
+          },
+          "macro_action_counts": {
+            "self_care": 52,
+            "primary_clinic": 94,
+            "tertiary_hospital": 94
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.902,
+          "medicare_fund_spend_rmb": 32999.2,
+          "patient_oop_spend_rmb": 33210.8,
+          "catastrophic_oop_rate": 0.0917,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=21.7%, primary=39.2%, tertiary=39.2%, occ=90%, fund=32999 RMB, oop=33211 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1708,
+            "primary_clinic": 0.5583,
+            "tertiary_hospital": 0.2708
+          },
+          "macro_action_counts": {
+            "self_care": 41,
+            "primary_clinic": 134,
+            "tertiary_hospital": 65
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.815,
+          "medicare_fund_spend_rmb": 29799.2,
+          "patient_oop_spend_rmb": 27545.8,
+          "catastrophic_oop_rate": 0.0708,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=17.1%, primary=55.8%, tertiary=27.1%, occ=82%, fund=29799 RMB, oop=27546 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1375,
+            "primary_clinic": 0.6,
+            "tertiary_hospital": 0.2625
+          },
+          "macro_action_counts": {
+            "self_care": 33,
+            "primary_clinic": 144,
+            "tertiary_hospital": 63
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.809,
+          "medicare_fund_spend_rmb": 33577.55,
+          "patient_oop_spend_rmb": 24097.45,
+          "catastrophic_oop_rate": 0.05,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 4: self_care=13.8%, primary=60.0%, tertiary=26.2%, occ=81%, fund=33578 RMB, oop=24097 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1292,
+            "primary_clinic": 0.5833,
+            "tertiary_hospital": 0.2875
+          },
+          "macro_action_counts": {
+            "self_care": 31,
+            "primary_clinic": 140,
+            "tertiary_hospital": 69
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.827,
+          "medicare_fund_spend_rmb": 35361.15,
+          "patient_oop_spend_rmb": 24703.85,
+          "catastrophic_oop_rate": 0.0375,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 5: self_care=12.9%, primary=58.3%, tertiary=28.7%, occ=83%, fund=35361 RMB, oop=24704 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1375,
+            "primary_clinic": 0.5833,
+            "tertiary_hospital": 0.2792
+          },
+          "macro_action_counts": {
+            "self_care": 33,
+            "primary_clinic": 140,
+            "tertiary_hospital": 67
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.821,
+          "medicare_fund_spend_rmb": 34976.5,
+          "patient_oop_spend_rmb": 24118.5,
+          "catastrophic_oop_rate": 0.0333,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 6: self_care=13.8%, primary=58.3%, tertiary=27.9%, occ=82%, fund=34977 RMB, oop=24118 RMB.",
+          "sim_id": "hetero_async_s2_comm"
+        }
+      },
+      "macro_jsd_vs_ref_sync": 0.00134,
+      "speedup_vs_ref_sync": 1.418
+    },
+    "hetero_async_s2_rand": {
+      "sim_id": "hetero_async_s2_rand",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 2,
+      "watermark_min_step": 6,
+      "wall_time_sec": 21.368,
+      "cluster_throughput_ag_per_sec": 67.39,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "random",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1618,
+        "cross_shard_edges": 1436,
+        "cut_ratio": 0.8875,
+        "random_baseline_cut_ratio": 0.8875
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 754,
+        "s2_escalation_rate": 0.5236,
+        "s1_s2_mean_jsd": 0.03164
+      },
+      "worker_contributions": {
+        "h100_bfloat16-ref-pool": {
+          "worker_id": "wk_local_cuda_534c7053",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 34,
+          "agents": 1020,
+          "s1_calls": 1020,
+          "s2_calls": 504,
+          "elapsed_ms_total": 20147.49,
+          "share_pct": 70.83,
+          "effective_agents_per_sec": 50.63
+        },
+        "rtx5090_bfloat16-peer-pool": {
+          "worker_id": "wk_local_cuda_85eca54c",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0001,
+          "shards": 14,
+          "agents": 420,
+          "s1_calls": 420,
+          "s2_calls": 250,
+          "elapsed_ms_total": 19528.26,
+          "share_pct": 29.17,
+          "effective_agents_per_sec": 21.51
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 22,
+        "head_block_height": 21,
+        "head_block_hash": "90f28345112b7f4d24765ee1882767dae5b70acac3fc6ce9edbc8eb7f9fb5125",
+        "disk_bytes": 7147750
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.7542,
+            "primary_clinic": 0.1417,
+            "tertiary_hospital": 0.1042
+          },
+          "macro_action_counts": {
+            "self_care": 181,
+            "primary_clinic": 34,
+            "tertiary_hospital": 25
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.695,
+          "medicare_fund_spend_rmb": 9548.4,
+          "patient_oop_spend_rmb": 15396.6,
+          "catastrophic_oop_rate": 0.0125,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=75.4%, primary=14.2%, tertiary=10.4%, occ=70%, fund=9548 RMB, oop=15397 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.3042,
+            "primary_clinic": 0.325,
+            "tertiary_hospital": 0.3708
+          },
+          "macro_action_counts": {
+            "self_care": 73,
+            "primary_clinic": 78,
+            "tertiary_hospital": 89
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.887,
+          "medicare_fund_spend_rmb": 29999.2,
+          "patient_oop_spend_rmb": 31705.8,
+          "catastrophic_oop_rate": 0.0958,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=30.4%, primary=32.5%, tertiary=37.1%, occ=89%, fund=29999 RMB, oop=31706 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2375,
+            "primary_clinic": 0.3042,
+            "tertiary_hospital": 0.4583
+          },
+          "macro_action_counts": {
+            "self_care": 57,
+            "primary_clinic": 73,
+            "tertiary_hospital": 110
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.95,
+          "medicare_fund_spend_rmb": 33860.8,
+          "patient_oop_spend_rmb": 37379.2,
+          "catastrophic_oop_rate": 0.0958,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=23.8%, primary=30.4%, tertiary=45.8%, occ=95%, fund=33861 RMB, oop=37379 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1667,
+            "primary_clinic": 0.5458,
+            "tertiary_hospital": 0.2875
+          },
+          "macro_action_counts": {
+            "self_care": 40,
+            "primary_clinic": 131,
+            "tertiary_hospital": 69
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.827,
+          "medicare_fund_spend_rmb": 31247.6,
+          "patient_oop_spend_rmb": 27647.4,
+          "catastrophic_oop_rate": 0.0625,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=16.7%, primary=54.6%, tertiary=28.7%, occ=83%, fund=31248 RMB, oop=27647 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1917,
+            "primary_clinic": 0.5458,
+            "tertiary_hospital": 0.2625
+          },
+          "macro_action_counts": {
+            "self_care": 46,
+            "primary_clinic": 131,
+            "tertiary_hospital": 63
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.809,
+          "medicare_fund_spend_rmb": 31826.8,
+          "patient_oop_spend_rmb": 24158.2,
+          "catastrophic_oop_rate": 0.0625,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 4: self_care=19.2%, primary=54.6%, tertiary=26.2%, occ=81%, fund=31827 RMB, oop=24158 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1625,
+            "primary_clinic": 0.6042,
+            "tertiary_hospital": 0.2333
+          },
+          "macro_action_counts": {
+            "self_care": 39,
+            "primary_clinic": 145,
+            "tertiary_hospital": 56
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.788,
+          "medicare_fund_spend_rmb": 32683.0,
+          "patient_oop_spend_rmb": 21727.0,
+          "catastrophic_oop_rate": 0.0458,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 5: self_care=16.2%, primary=60.4%, tertiary=23.3%, occ=79%, fund=32683 RMB, oop=21727 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1583,
+            "primary_clinic": 0.5958,
+            "tertiary_hospital": 0.2458
+          },
+          "macro_action_counts": {
+            "self_care": 38,
+            "primary_clinic": 143,
+            "tertiary_hospital": 59
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.797,
+          "medicare_fund_spend_rmb": 33146.25,
+          "patient_oop_spend_rmb": 22458.75,
+          "catastrophic_oop_rate": 0.0458,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 6: self_care=15.8%, primary=59.6%, tertiary=24.6%, occ=80%, fund=33146 RMB, oop=22459 RMB.",
+          "sim_id": "hetero_async_s2_rand"
+        }
+      },
+      "macro_jsd_vs_ref_sync": 0.0,
+      "speedup_vs_ref_sync": 1.342
+    },
+    "hetero_async_s4_comm": {
+      "sim_id": "hetero_async_s4_comm",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 4,
+      "watermark_min_step": 6,
+      "wall_time_sec": 21.347,
+      "cluster_throughput_ag_per_sec": 67.46,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "community",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1618,
+        "cross_shard_edges": 15,
+        "cut_ratio": 0.0093,
+        "random_baseline_cut_ratio": 0.8875
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 761,
+        "s2_escalation_rate": 0.5285,
+        "s1_s2_mean_jsd": 0.03169
+      },
+      "worker_contributions": {
+        "rtx5090_bfloat16-peer-pool": {
+          "worker_id": "wk_local_cuda_85eca54c",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0001,
+          "shards": 17,
+          "agents": 510,
+          "s1_calls": 510,
+          "s2_calls": 279,
+          "elapsed_ms_total": 21011.79,
+          "share_pct": 35.42,
+          "effective_agents_per_sec": 24.27
+        },
+        "h100_bfloat16-ref-pool": {
+          "worker_id": "wk_local_cuda_534c7053",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 31,
+          "agents": 930,
+          "s1_calls": 930,
+          "s2_calls": 482,
+          "elapsed_ms_total": 18404.93,
+          "share_pct": 64.58,
+          "effective_agents_per_sec": 50.53
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 21,
+        "head_block_height": 20,
+        "head_block_hash": "cfc242d2a94e84e19500feac478dbf76cb77700c477eb139ff2063ae59b3f8cb",
+        "disk_bytes": 7397551
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.7417,
+            "primary_clinic": 0.125,
+            "tertiary_hospital": 0.1333
+          },
+          "macro_action_counts": {
+            "self_care": 178,
+            "primary_clinic": 30,
+            "tertiary_hospital": 32
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.716,
+          "medicare_fund_spend_rmb": 11258.8,
+          "patient_oop_spend_rmb": 16561.2,
+          "catastrophic_oop_rate": 0.0167,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=74.2%, primary=12.5%, tertiary=13.3%, occ=72%, fund=11259 RMB, oop=16561 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2583,
+            "primary_clinic": 0.3542,
+            "tertiary_hospital": 0.3875
+          },
+          "macro_action_counts": {
+            "self_care": 62,
+            "primary_clinic": 85,
+            "tertiary_hospital": 93
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.899,
+          "medicare_fund_spend_rmb": 32916.4,
+          "patient_oop_spend_rmb": 31638.6,
+          "catastrophic_oop_rate": 0.0667,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=25.8%, primary=35.4%, tertiary=38.8%, occ=90%, fund=32916 RMB, oop=31639 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.25,
+            "primary_clinic": 0.3667,
+            "tertiary_hospital": 0.3833
+          },
+          "macro_action_counts": {
+            "self_care": 60,
+            "primary_clinic": 88,
+            "tertiary_hospital": 92
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.896,
+          "medicare_fund_spend_rmb": 31925.2,
+          "patient_oop_spend_rmb": 32534.8,
+          "catastrophic_oop_rate": 0.0917,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=25.0%, primary=36.7%, tertiary=38.3%, occ=90%, fund=31925 RMB, oop=32535 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1708,
+            "primary_clinic": 0.575,
+            "tertiary_hospital": 0.2542
+          },
+          "macro_action_counts": {
+            "self_care": 41,
+            "primary_clinic": 138,
+            "tertiary_hospital": 61
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.803,
+          "medicare_fund_spend_rmb": 29647.2,
+          "patient_oop_spend_rmb": 26277.8,
+          "catastrophic_oop_rate": 0.0417,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=17.1%, primary=57.5%, tertiary=25.4%, occ=80%, fund=29647 RMB, oop=26278 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1667,
+            "primary_clinic": 0.6042,
+            "tertiary_hospital": 0.2292
+          },
+          "macro_action_counts": {
+            "self_care": 40,
+            "primary_clinic": 145,
+            "tertiary_hospital": 55
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.785,
+          "medicare_fund_spend_rmb": 32262.25,
+          "patient_oop_spend_rmb": 21662.75,
+          "catastrophic_oop_rate": 0.0208,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 4: self_care=16.7%, primary=60.4%, tertiary=22.9%, occ=78%, fund=32262 RMB, oop=21663 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1458,
+            "primary_clinic": 0.6,
+            "tertiary_hospital": 0.2542
+          },
+          "macro_action_counts": {
+            "self_care": 35,
+            "primary_clinic": 144,
+            "tertiary_hospital": 61
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.803,
+          "medicare_fund_spend_rmb": 33197.35,
+          "patient_oop_spend_rmb": 23507.65,
+          "catastrophic_oop_rate": 0.05,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 5: self_care=14.6%, primary=60.0%, tertiary=25.4%, occ=80%, fund=33197 RMB, oop=23508 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1542,
+            "primary_clinic": 0.5833,
+            "tertiary_hospital": 0.2625
+          },
+          "macro_action_counts": {
+            "self_care": 37,
+            "primary_clinic": 140,
+            "tertiary_hospital": 63
+          },
+          "primary_copay_rmb": 24.8,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.96,
+          "tertiary_occupancy": 0.809,
+          "medicare_fund_spend_rmb": 32916.85,
+          "patient_oop_spend_rmb": 24238.15,
+          "catastrophic_oop_rate": 0.05,
+          "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+          "summary": "Step 6: self_care=15.4%, primary=58.3%, tertiary=26.2%, occ=81%, fund=32917 RMB, oop=24238 RMB.",
+          "sim_id": "hetero_async_s4_comm"
+        }
+      },
+      "macro_jsd_vs_ref_sync": 0.00027,
+      "speedup_vs_ref_sync": 1.343
+    }
+  },
+  "exp3_fork_and_churn": {
+    "fork_create_ms": 42.79,
+    "fork_block_height": 5,
+    "baseline": {
+      "sim_id": "exp3_med_baseline",
+      "domain": "med_jev_care",
+      "model_id": "med-jev-llama3-8b",
+      "status": "COMPLETED",
+      "num_agents": 240,
+      "num_shards": 8,
+      "total_steps": 6,
+      "staleness_window_s": 2,
+      "watermark_min_step": 6,
+      "wall_time_sec": 9.445,
+      "cluster_throughput_ag_per_sec": 152.46,
+      "total_agent_decisions": 1440,
+      "partition": {
+        "mode": "community",
+        "num_shards": 8,
+        "min_shard_size": 30,
+        "max_shard_size": 30,
+        "avg_shard_size": 30.0,
+        "total_edges": 1619,
+        "cross_shard_edges": 15,
+        "cut_ratio": 0.0093,
+        "random_baseline_cut_ratio": 0.8758
+      },
+      "system15_summary": {
+        "s1_total_calls": 1440,
+        "s2_total_calls": 69,
+        "s2_escalation_rate": 0.0479,
+        "s1_s2_mean_jsd": 0.03075
+      },
+      "worker_contributions": {
+        "h100_bfloat16-ref-pool": {
+          "worker_id": "wk_local_cuda_534c7053",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 35,
+          "agents": 1050,
+          "s1_calls": 1050,
+          "s2_calls": 40,
+          "elapsed_ms_total": 8988.73,
+          "share_pct": 72.92,
+          "effective_agents_per_sec": 116.81
+        },
+        "rtx5090_bfloat16-peer-pool": {
+          "worker_id": "wk_local_cuda_85eca54c",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0001,
+          "shards": 13,
+          "agents": 390,
+          "s1_calls": 390,
+          "s2_calls": 29,
+          "elapsed_ms_total": 8426.74,
+          "share_pct": 27.08,
+          "effective_agents_per_sec": 46.28
+        }
+      },
+      "merkle_chain": {
+        "verified": true,
+        "detail": "chain_verified_ok",
+        "num_blocks": 11,
+        "head_block_height": 10,
+        "head_block_hash": "82222f5b2c82e26910735a90adb314998a04ca24efdd34f8301f7d5829c73432",
+        "disk_bytes": 7195489
+      },
+      "step_metrics": {
+        "0": {
+          "domain": "med_jev_care",
+          "step": 0,
+          "month": 1,
+          "day": 3,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.7292,
+            "primary_clinic": 0.1292,
+            "tertiary_hospital": 0.1417
+          },
+          "macro_action_counts": {
+            "self_care": 175,
+            "primary_clinic": 31,
+            "tertiary_hospital": 34
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.722,
+          "medicare_fund_spend_rmb": 11887.2,
+          "patient_oop_spend_rmb": 17032.8,
+          "catastrophic_oop_rate": 0.025,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 0: self_care=72.9%, primary=12.9%, tertiary=14.2%, occ=72%, fund=11887 RMB, oop=17033 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "1": {
+          "domain": "med_jev_care",
+          "step": 1,
+          "month": 1,
+          "day": 6,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2,
+            "primary_clinic": 0.3625,
+            "tertiary_hospital": 0.4375
+          },
+          "macro_action_counts": {
+            "self_care": 48,
+            "primary_clinic": 87,
+            "tertiary_hospital": 105
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.935,
+          "medicare_fund_spend_rmb": 36292.4,
+          "patient_oop_spend_rmb": 34342.6,
+          "catastrophic_oop_rate": 0.0833,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 1: self_care=20.0%, primary=36.2%, tertiary=43.8%, occ=94%, fund=36292 RMB, oop=34343 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "2": {
+          "domain": "med_jev_care",
+          "step": 2,
+          "month": 1,
+          "day": 9,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1917,
+            "primary_clinic": 0.3833,
+            "tertiary_hospital": 0.425
+          },
+          "macro_action_counts": {
+            "self_care": 46,
+            "primary_clinic": 92,
+            "tertiary_hospital": 102
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.926,
+          "medicare_fund_spend_rmb": 35913.2,
+          "patient_oop_spend_rmb": 33916.8,
+          "catastrophic_oop_rate": 0.0917,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 2: self_care=19.2%, primary=38.3%, tertiary=42.5%, occ=93%, fund=35913 RMB, oop=33917 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "3": {
+          "domain": "med_jev_care",
+          "step": 3,
+          "month": 2,
+          "day": 12,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2167,
+            "primary_clinic": 0.375,
+            "tertiary_hospital": 0.4083
+          },
+          "macro_action_counts": {
+            "self_care": 52,
+            "primary_clinic": 90,
+            "tertiary_hospital": 98
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.914,
+          "medicare_fund_spend_rmb": 34784.8,
+          "patient_oop_spend_rmb": 32845.2,
+          "catastrophic_oop_rate": 0.0792,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 3: self_care=21.7%, primary=37.5%, tertiary=40.8%, occ=91%, fund=34785 RMB, oop=32845 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "4": {
+          "domain": "med_jev_care",
+          "step": 4,
+          "month": 2,
+          "day": 15,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.2083,
+            "primary_clinic": 0.325,
+            "tertiary_hospital": 0.4667
+          },
+          "macro_action_counts": {
+            "self_care": 50,
+            "primary_clinic": 78,
+            "tertiary_hospital": 112
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.956,
+          "medicare_fund_spend_rmb": 36274.4,
+          "patient_oop_spend_rmb": 36585.6,
+          "catastrophic_oop_rate": 0.1125,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 4: self_care=20.8%, primary=32.5%, tertiary=46.7%, occ=96%, fund=36274 RMB, oop=36586 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "5": {
+          "domain": "med_jev_care",
+          "step": 5,
+          "month": 2,
+          "day": 18,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.175,
+            "primary_clinic": 0.3792,
+            "tertiary_hospital": 0.4458
+          },
+          "macro_action_counts": {
+            "self_care": 42,
+            "primary_clinic": 91,
+            "tertiary_hospital": 107
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.941,
+          "medicare_fund_spend_rmb": 37242.0,
+          "patient_oop_spend_rmb": 34883.0,
+          "catastrophic_oop_rate": 0.0833,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 5: self_care=17.5%, primary=37.9%, tertiary=44.6%, occ=94%, fund=37242 RMB, oop=34883 RMB.",
+          "sim_id": "exp3_med_baseline"
+        },
+        "6": {
+          "domain": "med_jev_care",
+          "step": 6,
+          "month": 3,
+          "day": 21,
+          "population_size": 240,
+          "macro_action_ratios": {
+            "self_care": 0.1708,
+            "primary_clinic": 0.35,
+            "tertiary_hospital": 0.4792
+          },
+          "macro_action_counts": {
+            "self_care": 41,
+            "primary_clinic": 84,
+            "tertiary_hospital": 115
+          },
+          "primary_copay_rmb": 46.2,
+          "tertiary_copay_rmb": 275.6,
+          "primary_reliability": 0.92,
+          "tertiary_occupancy": 0.965,
+          "medicare_fund_spend_rmb": 37624.4,
+          "patient_oop_spend_rmb": 37470.6,
+          "catastrophic_oop_rate": 0.0917,
+          "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+          "summary": "Step 6: self_care=17.1%, primary=35.0%, tertiary=47.9%, occ=96%, fund=37624 RMB, oop=37471 RMB.",
+          "sim_id": "exp3_med_baseline"
+        }
+      }
+    },
+    "cf_subsidy_reform": {
+      "fork_info": {
+        "sim_id": "exp3_cf_subsidy_reform",
+        "parent_sim_id": "exp3_med_baseline",
+        "from_block_height": 5,
+        "fork_genesis_hash": "7bb1e892d9bbecf9cf8299b7795ac1416f6aaf3b3ef8d98d345d0763900339b3",
+        "starting_watermark_step": 3,
+        "total_steps": 7
+      },
+      "metrics": {
+        "sim_id": "exp3_cf_subsidy_reform",
+        "domain": "med_jev_care",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 240,
+        "num_shards": 8,
+        "total_steps": 7,
+        "staleness_window_s": 2,
+        "watermark_min_step": 7,
+        "wall_time_sec": 21.994,
+        "cluster_throughput_ag_per_sec": 42.28,
+        "total_agent_decisions": 930,
+        "partition": {
+          "mode": "community",
+          "num_shards": 8,
+          "min_shard_size": 30,
+          "max_shard_size": 30,
+          "avg_shard_size": 30.0,
+          "total_edges": 1619,
+          "cross_shard_edges": 15,
+          "cut_ratio": 0.0093,
+          "random_baseline_cut_ratio": 0.8758
+        },
+        "system15_summary": {
+          "s1_total_calls": 930,
+          "s2_total_calls": 930,
+          "s2_escalation_rate": 1.0,
+          "s1_s2_mean_jsd": 0.03174
+        },
+        "worker_contributions": {
+          "h100_bfloat16-ref-pool": {
+            "worker_id": "wk_local_cuda_534c7053",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 20,
+            "agents": 600,
+            "s1_calls": 600,
+            "s2_calls": 600,
+            "elapsed_ms_total": 20252.78,
+            "share_pct": 64.52,
+            "effective_agents_per_sec": 29.63
+          },
+          "rtx5090_bfloat16-peer-pool": {
+            "worker_id": "wk_local_cuda_85eca54c",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0001,
+            "shards": 11,
+            "agents": 330,
+            "s1_calls": 330,
+            "s2_calls": 330,
+            "elapsed_ms_total": 21085.32,
+            "share_pct": 35.48,
+            "effective_agents_per_sec": 15.65
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 22,
+          "head_block_height": 21,
+          "head_block_hash": "6792cdcbb1e6295c05caac4b74bd45f05fef7e1d85fb5b1fddc5016b53685cc6",
+          "disk_bytes": 6323606
+        },
+        "step_metrics": {
+          "3": {
+            "domain": "med_jev_care",
+            "step": 3,
+            "month": 2,
+            "day": 12,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.2042,
+              "primary_clinic": 0.4917,
+              "tertiary_hospital": 0.3042
+            },
+            "macro_action_counts": {
+              "self_care": 49,
+              "primary_clinic": 118,
+              "tertiary_hospital": 73
+            },
+            "primary_copay_rmb": 24.8,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.96,
+            "tertiary_occupancy": 0.839,
+            "medicare_fund_spend_rmb": 33335.7,
+            "patient_oop_spend_rmb": 25809.3,
+            "catastrophic_oop_rate": 0.0583,
+            "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+            "summary": "Step 3: self_care=20.4%, primary=49.2%, tertiary=30.4%, occ=84%, fund=33336 RMB, oop=25809 RMB.",
+            "sim_id": "exp3_cf_subsidy_reform"
+          },
+          "4": {
+            "domain": "med_jev_care",
+            "step": 4,
+            "month": 2,
+            "day": 15,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.2,
+              "primary_clinic": 0.5167,
+              "tertiary_hospital": 0.2833
+            },
+            "macro_action_counts": {
+              "self_care": 48,
+              "primary_clinic": 124,
+              "tertiary_hospital": 68
+            },
+            "primary_copay_rmb": 24.8,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.96,
+            "tertiary_occupancy": 0.824,
+            "medicare_fund_spend_rmb": 33454.55,
+            "patient_oop_spend_rmb": 24045.45,
+            "catastrophic_oop_rate": 0.0708,
+            "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+            "summary": "Step 4: self_care=20.0%, primary=51.7%, tertiary=28.3%, occ=82%, fund=33455 RMB, oop=24045 RMB.",
+            "sim_id": "exp3_cf_subsidy_reform"
+          },
+          "5": {
+            "domain": "med_jev_care",
+            "step": 5,
+            "month": 2,
+            "day": 18,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.2208,
+              "primary_clinic": 0.5417,
+              "tertiary_hospital": 0.2375
+            },
+            "macro_action_counts": {
+              "self_care": 53,
+              "primary_clinic": 130,
+              "tertiary_hospital": 57
+            },
+            "primary_copay_rmb": 24.8,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.96,
+            "tertiary_occupancy": 0.791,
+            "medicare_fund_spend_rmb": 31488.5,
+            "patient_oop_spend_rmb": 21456.5,
+            "catastrophic_oop_rate": 0.0458,
+            "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+            "summary": "Step 5: self_care=22.1%, primary=54.2%, tertiary=23.8%, occ=79%, fund=31489 RMB, oop=21456 RMB.",
+            "sim_id": "exp3_cf_subsidy_reform"
+          },
+          "6": {
+            "domain": "med_jev_care",
+            "step": 6,
+            "month": 3,
+            "day": 21,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1458,
+              "primary_clinic": 0.6292,
+              "tertiary_hospital": 0.225
+            },
+            "macro_action_counts": {
+              "self_care": 35,
+              "primary_clinic": 151,
+              "tertiary_hospital": 54
+            },
+            "primary_copay_rmb": 24.8,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.96,
+            "tertiary_occupancy": 0.782,
+            "medicare_fund_spend_rmb": 33107.6,
+            "patient_oop_spend_rmb": 21112.4,
+            "catastrophic_oop_rate": 0.0458,
+            "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+            "summary": "Step 6: self_care=14.6%, primary=62.9%, tertiary=22.5%, occ=78%, fund=33108 RMB, oop=21112 RMB.",
+            "sim_id": "exp3_cf_subsidy_reform"
+          },
+          "7": {
+            "domain": "med_jev_care",
+            "step": 7,
+            "month": 3,
+            "day": 24,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1583,
+              "primary_clinic": 0.5958,
+              "tertiary_hospital": 0.2458
+            },
+            "macro_action_counts": {
+              "self_care": 38,
+              "primary_clinic": 143,
+              "tertiary_hospital": 59
+            },
+            "primary_copay_rmb": 24.8,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.96,
+            "tertiary_occupancy": 0.797,
+            "medicare_fund_spend_rmb": 33826.4,
+            "patient_oop_spend_rmb": 21778.6,
+            "catastrophic_oop_rate": 0.0417,
+            "public_news": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking.",
+            "summary": "Step 7: self_care=15.8%, primary=59.6%, tertiary=24.6%, occ=80%, fund=33826 RMB, oop=21779 RMB.",
+            "sim_id": "exp3_cf_subsidy_reform"
+          }
+        }
+      }
+    },
+    "cf_clinic_stockout": {
+      "fork_info": {
+        "sim_id": "exp3_cf_clinic_stockout",
+        "parent_sim_id": "exp3_med_baseline",
+        "from_block_height": 5,
+        "fork_genesis_hash": "2d63ed074ced377a2b835bd19ae11874cb61f00a948bb3d3362b7016343f7d94",
+        "starting_watermark_step": 3,
+        "total_steps": 7
+      },
+      "metrics": {
+        "sim_id": "exp3_cf_clinic_stockout",
+        "domain": "med_jev_care",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 240,
+        "num_shards": 8,
+        "total_steps": 7,
+        "staleness_window_s": 2,
+        "watermark_min_step": 7,
+        "wall_time_sec": 21.483,
+        "cluster_throughput_ag_per_sec": 43.29,
+        "total_agent_decisions": 930,
+        "partition": {
+          "mode": "community",
+          "num_shards": 8,
+          "min_shard_size": 30,
+          "max_shard_size": 30,
+          "avg_shard_size": 30.0,
+          "total_edges": 1619,
+          "cross_shard_edges": 15,
+          "cut_ratio": 0.0093,
+          "random_baseline_cut_ratio": 0.8758
+        },
+        "system15_summary": {
+          "s1_total_calls": 930,
+          "s2_total_calls": 930,
+          "s2_escalation_rate": 1.0,
+          "s1_s2_mean_jsd": 0.03132
+        },
+        "worker_contributions": {
+          "h100_bfloat16-ref-pool": {
+            "worker_id": "wk_local_cuda_534c7053",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 20,
+            "agents": 600,
+            "s1_calls": 600,
+            "s2_calls": 600,
+            "elapsed_ms_total": 19677.49,
+            "share_pct": 64.52,
+            "effective_agents_per_sec": 30.49
+          },
+          "rtx5090_bfloat16-peer-pool": {
+            "worker_id": "wk_local_cuda_85eca54c",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0001,
+            "shards": 11,
+            "agents": 330,
+            "s1_calls": 330,
+            "s2_calls": 330,
+            "elapsed_ms_total": 20562.64,
+            "share_pct": 35.48,
+            "effective_agents_per_sec": 16.05
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 22,
+          "head_block_height": 21,
+          "head_block_hash": "76b57797de7865fb2bb5f548d1d33c13586103402bd8861e2221ab50ae8ed313",
+          "disk_bytes": 6277658
+        },
+        "step_metrics": {
+          "3": {
+            "domain": "med_jev_care",
+            "step": 3,
+            "month": 2,
+            "day": 12,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1917,
+              "primary_clinic": 0.3083,
+              "tertiary_hospital": 0.5
+            },
+            "macro_action_counts": {
+              "self_care": 46,
+              "primary_clinic": 74,
+              "tertiary_hospital": 120
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.3,
+            "tertiary_occupancy": 0.98,
+            "medicare_fund_spend_rmb": 38193.6,
+            "patient_oop_spend_rmb": 38026.4,
+            "catastrophic_oop_rate": 0.0958,
+            "public_news": "ALERT: Community primary clinics report acute essential-drug shortages and empty pharmacy shelves.",
+            "summary": "Step 3: self_care=19.2%, primary=30.8%, tertiary=50.0%, occ=98%, fund=38194 RMB, oop=38026 RMB.",
+            "sim_id": "exp3_cf_clinic_stockout"
+          },
+          "4": {
+            "domain": "med_jev_care",
+            "step": 4,
+            "month": 2,
+            "day": 15,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1833,
+              "primary_clinic": 0.2167,
+              "tertiary_hospital": 0.6
+            },
+            "macro_action_counts": {
+              "self_care": 44,
+              "primary_clinic": 52,
+              "tertiary_hospital": 144
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.3,
+            "tertiary_occupancy": 1.052,
+            "medicare_fund_spend_rmb": 41313.6,
+            "patient_oop_spend_rmb": 43686.4,
+            "catastrophic_oop_rate": 0.125,
+            "public_news": "ALERT: Community primary clinics report acute essential-drug shortages and empty pharmacy shelves.",
+            "summary": "Step 4: self_care=18.3%, primary=21.7%, tertiary=60.0%, occ=105%, fund=41314 RMB, oop=43686 RMB.",
+            "sim_id": "exp3_cf_clinic_stockout"
+          },
+          "5": {
+            "domain": "med_jev_care",
+            "step": 5,
+            "month": 2,
+            "day": 18,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1083,
+              "primary_clinic": 0.2083,
+              "tertiary_hospital": 0.6833
+            },
+            "macro_action_counts": {
+              "self_care": 26,
+              "primary_clinic": 50,
+              "tertiary_hospital": 164
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.3,
+            "tertiary_occupancy": 1.112,
+            "medicare_fund_spend_rmb": 47024.4,
+            "patient_oop_spend_rmb": 47415.6,
+            "catastrophic_oop_rate": 0.1417,
+            "public_news": "ALERT: Community primary clinics report acute essential-drug shortages and empty pharmacy shelves.",
+            "summary": "Step 5: self_care=10.8%, primary=20.8%, tertiary=68.3%, occ=111%, fund=47024 RMB, oop=47416 RMB.",
+            "sim_id": "exp3_cf_clinic_stockout"
+          },
+          "6": {
+            "domain": "med_jev_care",
+            "step": 6,
+            "month": 3,
+            "day": 21,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1417,
+              "primary_clinic": 0.1833,
+              "tertiary_hospital": 0.675
+            },
+            "macro_action_counts": {
+              "self_care": 34,
+              "primary_clinic": 44,
+              "tertiary_hospital": 162
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.3,
+            "tertiary_occupancy": 1.106,
+            "medicare_fund_spend_rmb": 45685.2,
+            "patient_oop_spend_rmb": 47004.8,
+            "catastrophic_oop_rate": 0.1542,
+            "public_news": "ALERT: Community primary clinics report acute essential-drug shortages and empty pharmacy shelves.",
+            "summary": "Step 6: self_care=14.2%, primary=18.3%, tertiary=67.5%, occ=111%, fund=45685 RMB, oop=47005 RMB.",
+            "sim_id": "exp3_cf_clinic_stockout"
+          },
+          "7": {
+            "domain": "med_jev_care",
+            "step": 7,
+            "month": 3,
+            "day": 24,
+            "population_size": 240,
+            "macro_action_ratios": {
+              "self_care": 0.1542,
+              "primary_clinic": 0.1917,
+              "tertiary_hospital": 0.6542
+            },
+            "macro_action_counts": {
+              "self_care": 37,
+              "primary_clinic": 46,
+              "tertiary_hospital": 157
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.3,
+            "tertiary_occupancy": 1.091,
+            "medicare_fund_spend_rmb": 44607.2,
+            "patient_oop_spend_rmb": 45917.8,
+            "catastrophic_oop_rate": 0.15,
+            "public_news": "ALERT: Community primary clinics report acute essential-drug shortages and empty pharmacy shelves.",
+            "summary": "Step 7: self_care=15.4%, primary=19.2%, tertiary=65.4%, occ=109%, fund=44607 RMB, oop=45918 RMB.",
+            "sim_id": "exp3_cf_clinic_stockout"
+          }
+        }
+      }
+    },
+    "live_churn": {
+      "timeline": [
+        {
+          "t_sec": 0.0,
+          "event": "START_H100_BFLOAT16_ONLY",
+          "watermark": 0
+        },
+        {
+          "t_sec": 3.12,
+          "event": "HOT_JOIN_RTX5090_BFLOAT16",
+          "watermark": 1
+        },
+        {
+          "t_sec": 5.14,
+          "event": "KILL_RTX5090_BFLOAT16_PREEMPT",
+          "watermark": 3
+        },
+        {
+          "t_sec": 9.44,
+          "event": "COMPLETED_ZERO_LOSS",
+          "watermark": 6
+        }
+      ],
+      "metrics": {
+        "sim_id": "exp3_live_churn",
+        "domain": "med_jev_care",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 320,
+        "num_shards": 17,
+        "total_steps": 6,
+        "staleness_window_s": 2,
+        "watermark_min_step": 6,
+        "wall_time_sec": 9.31,
+        "cluster_throughput_ag_per_sec": 206.23,
+        "total_agent_decisions": 1920,
+        "partition": {
+          "mode": "community",
+          "num_shards": 17,
+          "min_shard_size": 2,
+          "max_shard_size": 30,
+          "avg_shard_size": 18.82,
+          "total_edges": 2736,
+          "cross_shard_edges": 1016,
+          "cut_ratio": 0.3713,
+          "random_baseline_cut_ratio": 0.917
+        },
+        "system15_summary": {
+          "s1_total_calls": 1920,
+          "s2_total_calls": 0,
+          "s2_escalation_rate": 0.0,
+          "s1_s2_mean_jsd": 0.0
+        },
+        "worker_contributions": {
+          "h100_bfloat16-churn-primary": {
+            "worker_id": "wk_local_cuda_fae47827",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 92,
+            "agents": 1720,
+            "s1_calls": 1720,
+            "s2_calls": 0,
+            "elapsed_ms_total": 7876.75,
+            "share_pct": 89.58,
+            "effective_agents_per_sec": 218.36
+          },
+          "rtx5090_bfloat16-hotjoin": {
+            "worker_id": "wk_local_cuda_86e3d33d",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 7e-05,
+            "shards": 10,
+            "agents": 200,
+            "s1_calls": 200,
+            "s2_calls": 0,
+            "elapsed_ms_total": 2126.62,
+            "share_pct": 10.42,
+            "effective_agents_per_sec": 94.05
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 10,
+          "head_block_height": 9,
+          "head_block_hash": "ec6ec71417bfd3588e80236825b8214d59f1b164c612ff4359c792f94042fb72",
+          "disk_bytes": 7279339
+        },
+        "step_metrics": {
+          "0": {
+            "domain": "med_jev_care",
+            "step": 0,
+            "month": 1,
+            "day": 3,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2906,
+              "primary_clinic": 0.3688,
+              "tertiary_hospital": 0.3406
+            },
+            "macro_action_counts": {
+              "self_care": 93,
+              "primary_clinic": 118,
+              "tertiary_hospital": 109
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.865,
+            "medicare_fund_spend_rmb": 40568.4,
+            "patient_oop_spend_rmb": 38836.6,
+            "catastrophic_oop_rate": 0.0906,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 0: self_care=29.1%, primary=36.9%, tertiary=34.1%, occ=86%, fund=40568 RMB, oop=38837 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "1": {
+            "domain": "med_jev_care",
+            "step": 1,
+            "month": 1,
+            "day": 6,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2375,
+              "primary_clinic": 0.375,
+              "tertiary_hospital": 0.3875
+            },
+            "macro_action_counts": {
+              "self_care": 76,
+              "primary_clinic": 120,
+              "tertiary_hospital": 124
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.899,
+            "medicare_fund_spend_rmb": 44990.8,
+            "patient_oop_spend_rmb": 41949.2,
+            "catastrophic_oop_rate": 0.0875,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 1: self_care=23.8%, primary=37.5%, tertiary=38.8%, occ=90%, fund=44991 RMB, oop=41949 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "2": {
+            "domain": "med_jev_care",
+            "step": 2,
+            "month": 1,
+            "day": 9,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2125,
+              "primary_clinic": 0.3531,
+              "tertiary_hospital": 0.4344
+            },
+            "macro_action_counts": {
+              "self_care": 68,
+              "primary_clinic": 113,
+              "tertiary_hospital": 139
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.933,
+            "medicare_fund_spend_rmb": 47743.6,
+            "patient_oop_spend_rmb": 45561.4,
+            "catastrophic_oop_rate": 0.1,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 2: self_care=21.2%, primary=35.3%, tertiary=43.4%, occ=93%, fund=47744 RMB, oop=45561 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "3": {
+            "domain": "med_jev_care",
+            "step": 3,
+            "month": 2,
+            "day": 12,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.1969,
+              "primary_clinic": 0.3594,
+              "tertiary_hospital": 0.4437
+            },
+            "macro_action_counts": {
+              "self_care": 63,
+              "primary_clinic": 115,
+              "tertiary_hospital": 142
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.939,
+            "medicare_fund_spend_rmb": 49032.8,
+            "patient_oop_spend_rmb": 45987.2,
+            "catastrophic_oop_rate": 0.1125,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 3: self_care=19.7%, primary=35.9%, tertiary=44.4%, occ=94%, fund=49033 RMB, oop=45987 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "4": {
+            "domain": "med_jev_care",
+            "step": 4,
+            "month": 2,
+            "day": 15,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2,
+              "primary_clinic": 0.4,
+              "tertiary_hospital": 0.4
+            },
+            "macro_action_counts": {
+              "self_care": 64,
+              "primary_clinic": 128,
+              "tertiary_hospital": 128
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.908,
+            "medicare_fund_spend_rmb": 46333.2,
+            "patient_oop_spend_rmb": 43586.8,
+            "catastrophic_oop_rate": 0.1062,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 4: self_care=20.0%, primary=40.0%, tertiary=40.0%, occ=91%, fund=46333 RMB, oop=43587 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "5": {
+            "domain": "med_jev_care",
+            "step": 5,
+            "month": 2,
+            "day": 18,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2,
+              "primary_clinic": 0.3875,
+              "tertiary_hospital": 0.4125
+            },
+            "macro_action_counts": {
+              "self_care": 64,
+              "primary_clinic": 124,
+              "tertiary_hospital": 132
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.917,
+            "medicare_fund_spend_rmb": 47137.2,
+            "patient_oop_spend_rmb": 44202.8,
+            "catastrophic_oop_rate": 0.0969,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 5: self_care=20.0%, primary=38.8%, tertiary=41.2%, occ=92%, fund=47137 RMB, oop=44203 RMB.",
+            "sim_id": "exp3_live_churn"
+          },
+          "6": {
+            "domain": "med_jev_care",
+            "step": 6,
+            "month": 3,
+            "day": 21,
+            "population_size": 320,
+            "macro_action_ratios": {
+              "self_care": 0.2031,
+              "primary_clinic": 0.4,
+              "tertiary_hospital": 0.3969
+            },
+            "macro_action_counts": {
+              "self_care": 65,
+              "primary_clinic": 128,
+              "tertiary_hospital": 127
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.906,
+            "medicare_fund_spend_rmb": 46002.0,
+            "patient_oop_spend_rmb": 43433.0,
+            "catastrophic_oop_rate": 0.0875,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 6: self_care=20.3%, primary=40.0%, tertiary=39.7%, occ=91%, fund=46002 RMB, oop=43433 RMB.",
+            "sim_id": "exp3_live_churn"
+          }
+        }
+      }
+    }
+  },
+  "exp4_scaling_law": [
+    {
+      "num_agents": 100,
+      "num_seeds": 3,
+      "mean_wall_sec": 2.207,
+      "mean_throughput_ag_per_sec": 181.92,
+      "mean_primary_share": 0.3633,
+      "std_primary_share": 0.04619,
+      "mean_tertiary_share": 0.4233,
+      "std_tertiary_share": 0.05033,
+      "mean_self_care_share": 0.2133,
+      "std_self_care_share": 0.03055,
+      "mean_disk_kb": 920.84,
+      "bytes_per_agent_step": 2357.4,
+      "runs": [
+        {
+          "seed": 11,
+          "wall_time_sec": 2.365,
+          "throughput_ag_per_sec": 169.13,
+          "final_ratios": {
+            "self_care": 0.22,
+            "primary_clinic": 0.31,
+            "tertiary_hospital": 0.47
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 12,
+              "agents": 300,
+              "s1_calls": 300,
+              "s2_calls": 0,
+              "elapsed_ms_total": 1682.5,
+              "share_pct": 75.0,
+              "effective_agents_per_sec": 178.31
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 4,
+              "agents": 100,
+              "s1_calls": 100,
+              "s2_calls": 0,
+              "elapsed_ms_total": 1081.18,
+              "share_pct": 25.0,
+              "effective_agents_per_sec": 92.49
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 943.5
+        },
+        {
+          "seed": 22,
+          "wall_time_sec": 2.031,
+          "throughput_ag_per_sec": 196.95,
+          "final_ratios": {
+            "self_care": 0.24,
+            "primary_clinic": 0.39,
+            "tertiary_hospital": 0.37
+          },
+          "worker_contributions": {
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 8,
+              "agents": 200,
+              "s1_calls": 200,
+              "s2_calls": 0,
+              "elapsed_ms_total": 1952.94,
+              "share_pct": 50.0,
+              "effective_agents_per_sec": 102.41
+            },
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 8,
+              "agents": 200,
+              "s1_calls": 200,
+              "s2_calls": 0,
+              "elapsed_ms_total": 950.42,
+              "share_pct": 50.0,
+              "effective_agents_per_sec": 210.43
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 858.86
+        },
+        {
+          "seed": 33,
+          "wall_time_sec": 2.226,
+          "throughput_ag_per_sec": 179.69,
+          "final_ratios": {
+            "self_care": 0.18,
+            "primary_clinic": 0.39,
+            "tertiary_hospital": 0.43
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 10,
+              "agents": 250,
+              "s1_calls": 250,
+              "s2_calls": 0,
+              "elapsed_ms_total": 1194.15,
+              "share_pct": 62.5,
+              "effective_agents_per_sec": 209.35
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 6,
+              "agents": 150,
+              "s1_calls": 150,
+              "s2_calls": 0,
+              "elapsed_ms_total": 1436.17,
+              "share_pct": 37.5,
+              "effective_agents_per_sec": 104.44
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 960.15
+        }
+      ]
+    },
+    {
+      "num_agents": 300,
+      "num_seeds": 3,
+      "mean_wall_sec": 4.348,
+      "mean_throughput_ag_per_sec": 276.59,
+      "mean_primary_share": 0.3778,
+      "std_primary_share": 0.01264,
+      "mean_tertiary_share": 0.4033,
+      "std_tertiary_share": 0.01767,
+      "mean_self_care_share": 0.2189,
+      "std_self_care_share": 0.01951,
+      "mean_disk_kb": 3448.1,
+      "bytes_per_agent_step": 2942.4,
+      "runs": [
+        {
+          "seed": 11,
+          "wall_time_sec": 4.117,
+          "throughput_ag_per_sec": 291.47,
+          "final_ratios": {
+            "self_care": 0.2267,
+            "primary_clinic": 0.3633,
+            "tertiary_hospital": 0.41
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 23,
+              "agents": 861,
+              "s1_calls": 861,
+              "s2_calls": 0,
+              "elapsed_ms_total": 3843.31,
+              "share_pct": 71.75,
+              "effective_agents_per_sec": 224.03
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 9,
+              "agents": 339,
+              "s1_calls": 339,
+              "s2_calls": 0,
+              "elapsed_ms_total": 3114.72,
+              "share_pct": 28.25,
+              "effective_agents_per_sec": 108.84
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 3442.51
+        },
+        {
+          "seed": 22,
+          "wall_time_sec": 4.322,
+          "throughput_ag_per_sec": 277.65,
+          "final_ratios": {
+            "self_care": 0.1967,
+            "primary_clinic": 0.3867,
+            "tertiary_hospital": 0.4167
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 26,
+              "agents": 821,
+              "s1_calls": 821,
+              "s2_calls": 0,
+              "elapsed_ms_total": 4079.77,
+              "share_pct": 68.42,
+              "effective_agents_per_sec": 201.24
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 14,
+              "agents": 379,
+              "s1_calls": 379,
+              "s2_calls": 0,
+              "elapsed_ms_total": 3349.93,
+              "share_pct": 31.58,
+              "effective_agents_per_sec": 113.14
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 3414.9
+        },
+        {
+          "seed": 33,
+          "wall_time_sec": 4.604,
+          "throughput_ag_per_sec": 260.64,
+          "final_ratios": {
+            "self_care": 0.2333,
+            "primary_clinic": 0.3833,
+            "tertiary_hospital": 0.3833
+          },
+          "worker_contributions": {
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 13,
+              "agents": 486,
+              "s1_calls": 486,
+              "s2_calls": 0,
+              "elapsed_ms_total": 4351.09,
+              "share_pct": 40.5,
+              "effective_agents_per_sec": 111.7
+            },
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 19,
+              "agents": 714,
+              "s1_calls": 714,
+              "s2_calls": 0,
+              "elapsed_ms_total": 3453.67,
+              "share_pct": 59.5,
+              "effective_agents_per_sec": 206.74
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 3486.89
+        }
+      ]
+    },
+    {
+      "num_agents": 600,
+      "num_seeds": 3,
+      "mean_wall_sec": 8.249,
+      "mean_throughput_ag_per_sec": 291.44,
+      "mean_primary_share": 0.3689,
+      "std_primary_share": 0.00255,
+      "mean_tertiary_share": 0.3994,
+      "std_tertiary_share": 0.01503,
+      "mean_self_care_share": 0.2317,
+      "std_self_care_share": 0.01587,
+      "mean_disk_kb": 8305.11,
+      "bytes_per_agent_step": 3543.5,
+      "runs": [
+        {
+          "seed": 11,
+          "wall_time_sec": 7.783,
+          "throughput_ag_per_sec": 308.36,
+          "final_ratios": {
+            "self_care": 0.2483,
+            "primary_clinic": 0.3667,
+            "tertiary_hospital": 0.385
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 32,
+              "agents": 1600,
+              "s1_calls": 1600,
+              "s2_calls": 0,
+              "elapsed_ms_total": 7002.97,
+              "share_pct": 66.67,
+              "effective_agents_per_sec": 228.47
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 16,
+              "agents": 800,
+              "s1_calls": 800,
+              "s2_calls": 0,
+              "elapsed_ms_total": 6908.67,
+              "share_pct": 33.33,
+              "effective_agents_per_sec": 115.8
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 8040.48
+        },
+        {
+          "seed": 22,
+          "wall_time_sec": 8.449,
+          "throughput_ag_per_sec": 284.06,
+          "final_ratios": {
+            "self_care": 0.2167,
+            "primary_clinic": 0.3683,
+            "tertiary_hospital": 0.415
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 31,
+              "agents": 1550,
+              "s1_calls": 1550,
+              "s2_calls": 0,
+              "elapsed_ms_total": 7234.88,
+              "share_pct": 64.58,
+              "effective_agents_per_sec": 214.24
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 17,
+              "agents": 850,
+              "s1_calls": 850,
+              "s2_calls": 0,
+              "elapsed_ms_total": 7394.25,
+              "share_pct": 35.42,
+              "effective_agents_per_sec": 114.95
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 8695.57
+        },
+        {
+          "seed": 33,
+          "wall_time_sec": 8.514,
+          "throughput_ag_per_sec": 281.89,
+          "final_ratios": {
+            "self_care": 0.23,
+            "primary_clinic": 0.3717,
+            "tertiary_hospital": 0.3983
+          },
+          "worker_contributions": {
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 18,
+              "agents": 900,
+              "s1_calls": 900,
+              "s2_calls": 0,
+              "elapsed_ms_total": 8205.41,
+              "share_pct": 37.5,
+              "effective_agents_per_sec": 109.68
+            },
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 30,
+              "agents": 1500,
+              "s1_calls": 1500,
+              "s2_calls": 0,
+              "elapsed_ms_total": 7025.48,
+              "share_pct": 62.5,
+              "effective_agents_per_sec": 213.51
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 8179.27
+        }
+      ]
+    },
+    {
+      "num_agents": 1200,
+      "num_seeds": 1,
+      "mean_wall_sec": 15.581,
+      "mean_throughput_ag_per_sec": 308.07,
+      "mean_primary_share": 0.3567,
+      "std_primary_share": 0.0,
+      "mean_tertiary_share": 0.425,
+      "std_tertiary_share": 0.0,
+      "mean_self_care_share": 0.2183,
+      "std_self_care_share": 0.0,
+      "mean_disk_kb": 14419.9,
+      "bytes_per_agent_step": 3076.2,
+      "runs": [
+        {
+          "seed": 11,
+          "wall_time_sec": 15.581,
+          "throughput_ag_per_sec": 308.07,
+          "final_ratios": {
+            "self_care": 0.2183,
+            "primary_clinic": 0.3567,
+            "tertiary_hospital": 0.425
+          },
+          "worker_contributions": {
+            "h100_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_31b19695",
+              "provider": "local_cuda",
+              "device": "NVIDIA H100 80GB HBM3",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 0.0,
+              "shards": 42,
+              "agents": 3150,
+              "s1_calls": 3150,
+              "s2_calls": 0,
+              "elapsed_ms_total": 14079.34,
+              "share_pct": 65.62,
+              "effective_agents_per_sec": 223.73
+            },
+            "rtx5090_bfloat16-scale": {
+              "worker_id": "wk_local_cuda_8f856029",
+              "provider": "local_cuda",
+              "device": "NVIDIA GeForce RTX 5090",
+              "trust_grade": "A",
+              "calib_jsd_vs_ref": 5e-05,
+              "shards": 22,
+              "agents": 1650,
+              "s1_calls": 1650,
+              "s2_calls": 0,
+              "elapsed_ms_total": 14617.14,
+              "share_pct": 34.38,
+              "effective_agents_per_sec": 112.88
+            }
+          },
+          "merkle_verified": true,
+          "disk_kb": 14419.9
+        }
+      ]
+    }
+  ],
+  "total_showcase_wall_sec": 428.19
+}

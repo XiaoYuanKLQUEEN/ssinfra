@@ -1,0 +1,1104 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir_core_v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "xiaohongshu_media_feed_v1",
+    "title": "Xiaohongshu Algorithmic Media Recommendation & Geo-Tag Viral Pool Benchmark",
+    "description": "Domain L (Parsons 1951 Latency) algorithmic feed exposure benchmark with AGIL-calibrated Xiaohongshu roles, Merton (1957) role-set relations, Bourdieu (1986) 4-form capitals, 3-layer multiplex topology, and K6 pure integer basis-point feed ranking + viral traffic-pool tier promotion (Bakshy et al. 2015; Vosoughi et al. 2018; Simon 1971).",
+    "domain": "L",
+    "version": "1.0.0",
+    "authors": [
+      "SocietyIR Benchmark Suite"
+    ],
+    "tags": [
+      "domain_L",
+      "K6",
+      "media_feed",
+      "xiaohongshu",
+      "geo_tag_ab",
+      "viral_pool"
+    ],
+    "root_seed": 202601,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": 10000,
+    "system_accounts": [
+      "@treasury",
+      "@sink",
+      "@escrow",
+      "@tax_pool",
+      "@external_source",
+      "@external_sink"
+    ]
+  },
+  "types": {
+    "currency_cents": {
+      "name": "currency_cents",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0,
+      "description": "Exact integer CNY cents (100 cents = 1 RMB)."
+    },
+    "basis_points": {
+      "name": "basis_points",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 4,
+      "min_value": 0,
+      "max_value": 10000,
+      "description": "Fixed-point basis points (10000 bp = 1.00)."
+    },
+    "attention_slot": {
+      "name": "attention_slot",
+      "kind": "count",
+      "unit": "slot",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Per-tick bounded human attention slots (Simon 1971)."
+    },
+    "exposure_count": {
+      "name": "exposure_count",
+      "kind": "count",
+      "unit": "exposure",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Monotonic feed impression counter."
+    }
+  },
+  "population": {
+    "mode": "agil_calibrated",
+    "generator": "agil_calibrated",
+    "seed": 202601,
+    "total_agents": 60,
+    "total": 60,
+    "agil_domain": "L",
+    "domain": "L",
+    "domains": [
+      "L"
+    ],
+    "agil_pack_dir": "e:\\01_科研\\ssinfra-ui\\public\\agil_packs",
+    "role_ids": [
+      "shenzhen_white_collar",
+      "lifestyle_seeding_kol",
+      "silent_lurker",
+      "intercity_travel_planner",
+      "trend_chasing_student",
+      "marketing_astroturfer"
+    ],
+    "role_weights": {
+      "shenzhen_white_collar": 18,
+      "lifestyle_seeding_kol": 5,
+      "silent_lurker": 14,
+      "intercity_travel_planner": 10,
+      "trend_chasing_student": 8,
+      "marketing_astroturfer": 5
+    },
+    "roles": {
+      "shenzhen_white_collar": {
+        "role_id": "shenzhen_white_collar",
+        "name": "Shenzhen Local Young Professional",
+        "quota": 18,
+        "is_hub": false,
+        "psych_baseline": {
+          "authority_trust": 0.56,
+          "risk_tolerance": 0.58,
+          "loss_sensitivity": 0.64,
+          "conformity": 0.54,
+          "deliberation_threshold": 0.52,
+          "attention_slots": 6
+        }
+      },
+      "lifestyle_seeding_kol": {
+        "role_id": "lifestyle_seeding_kol",
+        "name": "Lifestyle Seeding Creator",
+        "quota": 5,
+        "is_hub": true,
+        "psych_baseline": {
+          "authority_trust": 0.48,
+          "risk_tolerance": 0.68,
+          "loss_sensitivity": 0.58,
+          "conformity": 0.46,
+          "deliberation_threshold": 0.55,
+          "attention_slots": 9
+        }
+      },
+      "silent_lurker": {
+        "role_id": "silent_lurker",
+        "name": "Silent Lurker",
+        "quota": 14,
+        "is_hub": false,
+        "psych_baseline": {
+          "authority_trust": 0.58,
+          "risk_tolerance": 0.28,
+          "loss_sensitivity": 0.68,
+          "conformity": 0.7,
+          "deliberation_threshold": 0.62,
+          "attention_slots": 5
+        }
+      },
+      "intercity_travel_planner": {
+        "role_id": "intercity_travel_planner",
+        "name": "Intercity Travel Planner",
+        "quota": 10,
+        "is_hub": false,
+        "psych_baseline": {
+          "authority_trust": 0.52,
+          "risk_tolerance": 0.48,
+          "loss_sensitivity": 0.72,
+          "conformity": 0.62,
+          "deliberation_threshold": 0.66,
+          "attention_slots": 7
+        }
+      },
+      "trend_chasing_student": {
+        "role_id": "trend_chasing_student",
+        "name": "Trend-Chasing University Student",
+        "quota": 8,
+        "is_hub": false,
+        "psych_baseline": {
+          "authority_trust": 0.48,
+          "risk_tolerance": 0.72,
+          "loss_sensitivity": 0.52,
+          "conformity": 0.76,
+          "deliberation_threshold": 0.34,
+          "attention_slots": 8
+        }
+      },
+      "marketing_astroturfer": {
+        "role_id": "marketing_astroturfer",
+        "name": "Marketing Seed & Astroturfer",
+        "quota": 5,
+        "is_hub": false,
+        "psych_baseline": {
+          "authority_trust": 0.38,
+          "risk_tolerance": 0.76,
+          "loss_sensitivity": 0.42,
+          "conformity": 0.5,
+          "deliberation_threshold": 0.28,
+          "attention_slots": 7
+        }
+      }
+    },
+    "role_relations": [
+      {
+        "source_role": "shenzhen_white_collar",
+        "target_role": "lifestyle_seeding_kol",
+        "relation": "follows_creator",
+        "symmetric": false,
+        "layer_id": "kol_follower_graph",
+        "strength_bp": 7800
+      },
+      {
+        "source_role": "intercity_travel_planner",
+        "target_role": "lifestyle_seeding_kol",
+        "relation": "searches_local_guides",
+        "symmetric": false,
+        "layer_id": "kol_follower_graph",
+        "strength_bp": 7400
+      },
+      {
+        "source_role": "shenzhen_white_collar",
+        "target_role": "shenzhen_white_collar",
+        "relation": "local_peer_circle",
+        "symmetric": true,
+        "layer_id": "interest_circles",
+        "strength_bp": 7000
+      },
+      {
+        "source_role": "marketing_astroturfer",
+        "target_role": "trend_chasing_student",
+        "relation": "promotional_seeding",
+        "symmetric": false,
+        "layer_id": "algo_feed_exposure",
+        "strength_bp": 4500
+      }
+    ],
+    "capitals": {
+      "economic": {
+        "name": "economic",
+        "kind": "CONSERVED_RESOURCE",
+        "unit": "CNY_cent",
+        "description": "Bourdieu (1986) economic capital mirrored into currency_cents ledger."
+      },
+      "cultural": {
+        "name": "cultural",
+        "kind": "NONCONSERVED_ATTRIBUTE",
+        "unit": "bp",
+        "description": "Bourdieu (1986) cultural capital (aesthetic taste & local literacy)."
+      },
+      "social": {
+        "name": "social",
+        "kind": "RELATIONAL_MEASURE",
+        "unit": "bp",
+        "description": "Bourdieu (1986) social capital (network reach & peer trust)."
+      },
+      "symbolic": {
+        "name": "symbolic",
+        "kind": "SYMBOLIC_STATUS",
+        "unit": "bp",
+        "description": "Bourdieu (1986) symbolic capital (KOL prestige & endorsement authority)."
+      }
+    },
+    "functional_links": [
+      {
+        "source": "L",
+        "target": "A",
+        "medium": "value_commitments_to_consumption",
+        "agil_axis": "L",
+        "weight_bp": 2500,
+        "description": "Parsons (1951) L->A coupling: lifestyle seeding translates attention into local consumption."
+      },
+      {
+        "source": "L",
+        "target": "I",
+        "medium": "symbolic_norms",
+        "agil_axis": "I",
+        "weight_bp": 3000,
+        "description": "Parsons (1951) L->I coupling: peer circles reinforce authenticity norms."
+      }
+    ]
+  },
+  "resources": {
+    "currency_cents": {
+      "name": "currency_cents",
+      "asset": "currency_cents",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "description": "Conserved agent economic capital initialized from AGIL Domain L pack."
+    },
+    "attention_slots": {
+      "name": "attention_slots",
+      "asset": "attention_slot",
+      "kind": "EPHEMERAL",
+      "unit": "slot",
+      "reset_each_tick": true,
+      "description": "Per-tick user cognitive attention budget K_i."
+    },
+    "impressions": {
+      "name": "impressions",
+      "asset": "exposure_count",
+      "kind": "MONOTONIC_COUNTER",
+      "unit": "exposure",
+      "description": "Cumulative ranked feed exposures."
+    }
+  },
+  "public_state": {
+    "platform": "xiaohongshu_local_life",
+    "focal_post_id": "post_sz_cafe_01",
+    "geo_tag_treatment_active": false,
+    "contents": {
+      "post_sz_cafe_01": {
+        "content_id": "post_sz_cafe_01",
+        "author_id": "l_lifestyle_seeding_kol_0000",
+        "title": "Nanshan Hi-Tech Park Hidden Pour-Over Coffee & Metro Exit Guide",
+        "quality_bp": 7600,
+        "engagement_bp": 1900,
+        "tags": [
+          "coffee",
+          "weekend",
+          "lifestyle"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier0",
+        "removed": false
+      },
+      "post_sz_metro_02": {
+        "content_id": "post_sz_metro_02",
+        "author_id": "l_lifestyle_seeding_kol_0001",
+        "title": "Futian Line-2 Rainy-Day Indoor Walk & Brunch Map",
+        "quality_bp": 7900,
+        "engagement_bp": 5400,
+        "tags": [
+          "#Shenzhen",
+          "metro",
+          "weekend",
+          "food"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      },
+      "post_sz_bay_03": {
+        "content_id": "post_sz_bay_03",
+        "author_id": "l_lifestyle_seeding_kol_0002",
+        "title": "Shenzhen Bay Park Sunset Cycling Route + Pitfall Checklist",
+        "quality_bp": 8300,
+        "engagement_bp": 7800,
+        "tags": [
+          "#Shenzhen",
+          "travel",
+          "weekend",
+          "guide"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "viral",
+        "removed": false
+      },
+      "post_gba_trip_04": {
+        "content_id": "post_gba_trip_04",
+        "author_id": "l_lifestyle_seeding_kol_0003",
+        "title": "48-Hour Shenzhen + Hong Kong Budget Itinerary",
+        "quality_bp": 7700,
+        "engagement_bp": 4800,
+        "tags": [
+          "#Shenzhen",
+          "travel",
+          "guide",
+          "metro"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier1",
+        "removed": false
+      },
+      "post_ootd_05": {
+        "content_id": "post_ootd_05",
+        "author_id": "l_lifestyle_seeding_kol_0004",
+        "title": "Minimalist Office Commute Capsule Wardrobe",
+        "quality_bp": 7400,
+        "engagement_bp": 5600,
+        "tags": [
+          "ootd",
+          "lifestyle",
+          "metro"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      },
+      "post_campus_06": {
+        "content_id": "post_campus_06",
+        "author_id": "l_trend_chasing_student_0000",
+        "title": "University Town 15-RMB Matcha Latte & Film Camera Spots",
+        "quality_bp": 7200,
+        "engagement_bp": 5100,
+        "tags": [
+          "campus",
+          "coffee",
+          "photo",
+          "weekend"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      },
+      "post_local_noodle_07": {
+        "content_id": "post_local_noodle_07",
+        "author_id": "l_shenzhen_white_collar_0000",
+        "title": "Bao'an Late-Night Beef Offal Stalls Rated by Locals",
+        "quality_bp": 7500,
+        "engagement_bp": 4900,
+        "tags": [
+          "#Shenzhen",
+          "food",
+          "lifestyle"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier1",
+        "removed": false
+      },
+      "post_commute_hack_08": {
+        "content_id": "post_commute_hack_08",
+        "author_id": "l_shenzhen_white_collar_0001",
+        "title": "Nanshan Rush-Hour Metro Transfer Shortcuts",
+        "quality_bp": 7300,
+        "engagement_bp": 5300,
+        "tags": [
+          "#Shenzhen",
+          "metro",
+          "lifestyle"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      },
+      "post_promo_09": {
+        "content_id": "post_promo_09",
+        "author_id": "l_marketing_astroturfer_0000",
+        "title": "Flash Deal: Luxury Skincare Gift Box",
+        "quality_bp": 5200,
+        "engagement_bp": 3400,
+        "tags": [
+          "promo",
+          "beauty",
+          "lifestyle"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier1",
+        "removed": false
+      },
+      "post_promo_10": {
+        "content_id": "post_promo_10",
+        "author_id": "l_marketing_astroturfer_0001",
+        "title": "Sponsored Instant Cold Brew Pack Review",
+        "quality_bp": 5600,
+        "engagement_bp": 3900,
+        "tags": [
+          "promo",
+          "coffee",
+          "lifestyle"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier1",
+        "removed": false
+      },
+      "post_travel_pitfall_11": {
+        "content_id": "post_travel_pitfall_11",
+        "author_id": "l_intercity_travel_planner_0000",
+        "title": "Avoid These 3 Overhyped Photo Traps on Holiday Weekends",
+        "quality_bp": 7800,
+        "engagement_bp": 6200,
+        "tags": [
+          "#Shenzhen",
+          "travel",
+          "guide",
+          "photo"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      },
+      "post_desk_setup_12": {
+        "content_id": "post_desk_setup_12",
+        "author_id": "l_lifestyle_seeding_kol_0001",
+        "title": "Ergonomic WFH Desk Setup Under 1200 RMB",
+        "quality_bp": 7100,
+        "engagement_bp": 4600,
+        "tags": [
+          "lifestyle",
+          "tech",
+          "coffee"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier1",
+        "removed": false
+      },
+      "post_dorm_meme_13": {
+        "content_id": "post_dorm_meme_13",
+        "author_id": "l_trend_chasing_student_0001",
+        "title": "Finals Week Campus Coffee Survival Tier List",
+        "quality_bp": 7000,
+        "engagement_bp": 7600,
+        "tags": [
+          "campus",
+          "coffee",
+          "photo"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "viral",
+        "removed": false
+      },
+      "post_lurker_save_14": {
+        "content_id": "post_lurker_save_14",
+        "author_id": "l_lifestyle_seeding_kol_0002",
+        "title": "Quiet Public Libraries & Free Reading Corners in Shenzhen",
+        "quality_bp": 8000,
+        "engagement_bp": 5800,
+        "tags": [
+          "#Shenzhen",
+          "lifestyle",
+          "metro",
+          "weekend"
+        ],
+        "created_tick": 0,
+        "traffic_tier": "tier2",
+        "removed": false
+      }
+    },
+    "viral_pool": [
+      "post_sz_bay_03",
+      "post_dorm_meme_13"
+    ],
+    "exposures": []
+  },
+  "clock": {
+    "unit": "tick",
+    "total_ticks": 10,
+    "step_minutes": 60,
+    "phases": [
+      "activate",
+      "observe",
+      "decide",
+      "admit",
+      "resolve",
+      "settle",
+      "publish"
+    ],
+    "max_microsteps": 16,
+    "start_tick": 0
+  },
+  "communication": {
+    "layers": {
+      "kol_follower_graph": {
+        "layer_id": "kol_follower_graph",
+        "generator": "power_law_hub",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "weight_bp": 7200,
+        "params": {
+          "mode": "chung_lu",
+          "hub_roles": [
+            "lifestyle_seeding_kol"
+          ],
+          "hub_boost": 6.0,
+          "mean_degree": 6.0
+        }
+      },
+      "interest_circles": {
+        "layer_id": "interest_circles",
+        "generator": "sbm_community",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "weight_bp": 6800,
+        "params": {
+          "intra_p": 0.28,
+          "inter_p": 0.04
+        }
+      },
+      "algo_feed_exposure": {
+        "layer_id": "algo_feed_exposure",
+        "generator": "dynamic_rank_exposure",
+        "representation": "EPHEMERAL_TICK",
+        "directed": true,
+        "weight_bp": 7500,
+        "params": {
+          "top_k": 5,
+          "creator_roles": [
+            "lifestyle_seeding_kol",
+            "marketing_astroturfer",
+            "shenzhen_white_collar"
+          ]
+        }
+      }
+    },
+    "default_delay": 0,
+    "exposure_funnel": {
+      "default_attention_slots": 6,
+      "wearout_threshold": 3,
+      "w_tie": 3000,
+      "w_urg": 2000,
+      "w_rel": 3500,
+      "w_rec": 1500
+    }
+  },
+  "observations": {
+    "default": {
+      "view_id": "default",
+      "roles": [
+        "shenzhen_white_collar",
+        "lifestyle_seeding_kol",
+        "silent_lurker",
+        "intercity_travel_planner",
+        "trend_chasing_student",
+        "marketing_astroturfer"
+      ],
+      "public_fields": [
+        "platform",
+        "focal_post_id",
+        "contents",
+        "viral_pool",
+        "exposures"
+      ],
+      "self_fields": [
+        "agent_id",
+        "role",
+        "psych_baseline",
+        "capitals",
+        "attention_slots"
+      ],
+      "ledgers": [
+        "currency_cents"
+      ],
+      "layers": [
+        "kol_follower_graph",
+        "interest_circles",
+        "algo_feed_exposure"
+      ],
+      "snapshot_lag": 0,
+      "attention_slots": 6,
+      "include_last_intent": true,
+      "include_last_outcome": true
+    }
+  },
+  "intents": {
+    "request_feed": {
+      "intent_type": "request_feed",
+      "allowed_roles": [
+        "shenzhen_white_collar",
+        "lifestyle_seeding_kol",
+        "silent_lurker",
+        "intercity_travel_planner",
+        "trend_chasing_student",
+        "marketing_astroturfer"
+      ],
+      "fields": {
+        "action": {
+          "type": "str",
+          "default": "REQUEST_FEED"
+        },
+        "interest_tags": {
+          "type": "array"
+        },
+        "attention_budget_k": {
+          "type": "int",
+          "min": 1,
+          "max": 12,
+          "default": 5
+        }
+      },
+      "description": "Viewer requests Top-K_i ranked algorithmic feed exposure."
+    },
+    "publish": {
+      "intent_type": "publish",
+      "allowed_roles": [
+        "lifestyle_seeding_kol",
+        "marketing_astroturfer",
+        "shenzhen_white_collar",
+        "trend_chasing_student",
+        "intercity_travel_planner"
+      ],
+      "fields": {
+        "action": {
+          "type": "str",
+          "default": "PUBLISH"
+        },
+        "content_id": {
+          "type": "str"
+        },
+        "quality_bp": {
+          "type": "int",
+          "min": 0,
+          "max": 10000
+        },
+        "engagement_bp": {
+          "type": "int",
+          "min": 0,
+          "max": 10000
+        },
+        "tags": {
+          "type": "array"
+        }
+      },
+      "description": "Creator publishes or updates content into the K6 ranking pool."
+    }
+  },
+  "decisions": {
+    "media_feed_decision": {
+      "decision_id": "media_feed_decision",
+      "roles": [
+        "shenzhen_white_collar",
+        "lifestyle_seeding_kol",
+        "silent_lurker",
+        "intercity_travel_planner",
+        "trend_chasing_student",
+        "marketing_astroturfer"
+      ],
+      "cognitive_mode": "rule_based",
+      "observation_view": "default",
+      "allowed_intents": [
+        "request_feed",
+        "publish"
+      ],
+      "priority": 10,
+      "enabled": true
+    }
+  },
+  "constraints": {
+    "hard": [
+      {
+        "id": "valid_attention_budget",
+        "kind": "hard",
+        "scope": "item",
+        "intent_types": [
+          "request_feed"
+        ],
+        "expr": "intent.attention_budget_k >= 1 and intent.attention_budget_k <= 12",
+        "on_violation": "reject",
+        "message": "Per-user attention budget K_i must lie in [1, 12]."
+      }
+    ]
+  },
+  "institutions": {
+    "xiaohongshu_feed_ranker": {
+      "institution_id": "xiaohongshu_feed_ranker",
+      "version": 1,
+      "phase": "resolve",
+      "priority": 10,
+      "kernel": "std.rank.feed_exposure@1",
+      "intent_types": [
+        "request_feed",
+        "publish"
+      ],
+      "input_intents": [
+        "request_feed",
+        "publish"
+      ],
+      "staleness_class": "DYNAMIC_TIGHTEN",
+      "params": {
+        "w_quality": 2500,
+        "w_engagement": 2800,
+        "w_tag": 3700,
+        "w_explore": 1000,
+        "tier1_threshold_bp": 2200,
+        "tier2_threshold_bp": 5000,
+        "viral_threshold_bp": 7200,
+        "viral_pool_limit": 8,
+        "creator_diversity_cap": 2,
+        "default_k": 5,
+        "allow_self_content": false,
+        "full_corpus_recall": true,
+        "graph_layer": "algo_feed_exposure",
+        "follow_graph": {
+          "l_intercity_travel_planner_0000": [
+            "l_intercity_travel_planner_0001",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0004",
+            "l_shenzhen_white_collar_0005",
+            "l_silent_lurker_0010"
+          ],
+          "l_intercity_travel_planner_0001": [
+            "l_intercity_travel_planner_0000",
+            "l_intercity_travel_planner_0003",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004",
+            "l_trend_chasing_student_0000"
+          ],
+          "l_intercity_travel_planner_0003": [
+            "l_intercity_travel_planner_0001",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_silent_lurker_0001",
+            "l_trend_chasing_student_0005"
+          ],
+          "l_intercity_travel_planner_0004": [
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_intercity_travel_planner_0005": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0004",
+            "l_shenzhen_white_collar_0008"
+          ],
+          "l_intercity_travel_planner_0006": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_intercity_travel_planner_0007": [
+            "l_lifestyle_seeding_kol_0003",
+            "l_shenzhen_white_collar_0001",
+            "l_shenzhen_white_collar_0013"
+          ],
+          "l_intercity_travel_planner_0008": [
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_intercity_travel_planner_0009": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_lifestyle_seeding_kol_0000": [
+            "l_intercity_travel_planner_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004",
+            "l_shenzhen_white_collar_0000",
+            "l_shenzhen_white_collar_0005",
+            "l_shenzhen_white_collar_0007",
+            "l_shenzhen_white_collar_0012",
+            "l_shenzhen_white_collar_0013",
+            "l_silent_lurker_0000",
+            "l_silent_lurker_0001",
+            "l_silent_lurker_0002",
+            "l_trend_chasing_student_0000",
+            "l_trend_chasing_student_0006"
+          ],
+          "l_lifestyle_seeding_kol_0001": [
+            "l_intercity_travel_planner_0003",
+            "l_intercity_travel_planner_0005",
+            "l_intercity_travel_planner_0006",
+            "l_intercity_travel_planner_0009",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004",
+            "l_marketing_astroturfer_0004",
+            "l_shenzhen_white_collar_0005",
+            "l_shenzhen_white_collar_0006",
+            "l_shenzhen_white_collar_0011",
+            "l_shenzhen_white_collar_0017",
+            "l_silent_lurker_0010",
+            "l_trend_chasing_student_0000"
+          ],
+          "l_lifestyle_seeding_kol_0002": [
+            "l_intercity_travel_planner_0001",
+            "l_intercity_travel_planner_0003",
+            "l_intercity_travel_planner_0006",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004",
+            "l_marketing_astroturfer_0003",
+            "l_marketing_astroturfer_0004",
+            "l_shenzhen_white_collar_0002",
+            "l_silent_lurker_0003",
+            "l_silent_lurker_0007",
+            "l_trend_chasing_student_0003"
+          ],
+          "l_lifestyle_seeding_kol_0003": [
+            "l_intercity_travel_planner_0001",
+            "l_intercity_travel_planner_0007",
+            "l_intercity_travel_planner_0008",
+            "l_intercity_travel_planner_0009",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0004",
+            "l_marketing_astroturfer_0000",
+            "l_marketing_astroturfer_0002",
+            "l_marketing_astroturfer_0003",
+            "l_marketing_astroturfer_0004",
+            "l_shenzhen_white_collar_0005",
+            "l_shenzhen_white_collar_0011",
+            "l_shenzhen_white_collar_0016",
+            "l_silent_lurker_0001",
+            "l_silent_lurker_0005",
+            "l_silent_lurker_0007",
+            "l_trend_chasing_student_0000",
+            "l_trend_chasing_student_0004",
+            "l_trend_chasing_student_0007"
+          ],
+          "l_lifestyle_seeding_kol_0004": [
+            "l_intercity_travel_planner_0000",
+            "l_intercity_travel_planner_0001",
+            "l_intercity_travel_planner_0004",
+            "l_intercity_travel_planner_0005",
+            "l_intercity_travel_planner_0006",
+            "l_intercity_travel_planner_0009",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_marketing_astroturfer_0000",
+            "l_marketing_astroturfer_0004",
+            "l_shenzhen_white_collar_0002",
+            "l_shenzhen_white_collar_0003",
+            "l_shenzhen_white_collar_0009",
+            "l_shenzhen_white_collar_0014",
+            "l_shenzhen_white_collar_0015",
+            "l_silent_lurker_0001",
+            "l_silent_lurker_0002",
+            "l_silent_lurker_0003",
+            "l_silent_lurker_0007",
+            "l_trend_chasing_student_0001",
+            "l_trend_chasing_student_0003"
+          ],
+          "l_marketing_astroturfer_0000": [
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_marketing_astroturfer_0002": [
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_marketing_astroturfer_0003": [
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_silent_lurker_0008"
+          ],
+          "l_marketing_astroturfer_0004": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_shenzhen_white_collar_0000": [
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_shenzhen_white_collar_0001": [
+            "l_intercity_travel_planner_0007"
+          ],
+          "l_shenzhen_white_collar_0002": [
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_shenzhen_white_collar_0003": [
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_shenzhen_white_collar_0005": [
+            "l_intercity_travel_planner_0000",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_shenzhen_white_collar_0006": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_trend_chasing_student_0005"
+          ],
+          "l_shenzhen_white_collar_0007": [
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_shenzhen_white_collar_0008": [
+            "l_intercity_travel_planner_0005"
+          ],
+          "l_shenzhen_white_collar_0009": [
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_shenzhen_white_collar_0011": [
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_shenzhen_white_collar_0012": [
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_shenzhen_white_collar_0013": [
+            "l_intercity_travel_planner_0007",
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_shenzhen_white_collar_0014": [
+            "l_lifestyle_seeding_kol_0004",
+            "l_trend_chasing_student_0007"
+          ],
+          "l_shenzhen_white_collar_0015": [
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_shenzhen_white_collar_0016": [
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_shenzhen_white_collar_0017": [
+            "l_lifestyle_seeding_kol_0001"
+          ],
+          "l_silent_lurker_0000": [
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_silent_lurker_0001": [
+            "l_intercity_travel_planner_0003",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_silent_lurker_0002": [
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_silent_lurker_0003": [
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_silent_lurker_0005": [
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_silent_lurker_0007": [
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0003",
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_silent_lurker_0008": [
+            "l_marketing_astroturfer_0003"
+          ],
+          "l_silent_lurker_0009": [
+            "l_trend_chasing_student_0003"
+          ],
+          "l_silent_lurker_0010": [
+            "l_intercity_travel_planner_0000",
+            "l_lifestyle_seeding_kol_0001"
+          ],
+          "l_trend_chasing_student_0000": [
+            "l_intercity_travel_planner_0001",
+            "l_lifestyle_seeding_kol_0000",
+            "l_lifestyle_seeding_kol_0001",
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_trend_chasing_student_0001": [
+            "l_lifestyle_seeding_kol_0004"
+          ],
+          "l_trend_chasing_student_0003": [
+            "l_lifestyle_seeding_kol_0002",
+            "l_lifestyle_seeding_kol_0004",
+            "l_silent_lurker_0009"
+          ],
+          "l_trend_chasing_student_0004": [
+            "l_lifestyle_seeding_kol_0003"
+          ],
+          "l_trend_chasing_student_0005": [
+            "l_intercity_travel_planner_0003",
+            "l_shenzhen_white_collar_0006"
+          ],
+          "l_trend_chasing_student_0006": [
+            "l_lifestyle_seeding_kol_0000"
+          ],
+          "l_trend_chasing_student_0007": [
+            "l_lifestyle_seeding_kol_0003",
+            "l_shenzhen_white_collar_0014"
+          ]
+        }
+      },
+      "description": "K6 pure integer basis-point algorithmic feed ranker with creator diversity cap=2, per-user attention budget K_i, and viral pool tier promotion."
+    }
+  },
+  "events": [],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": [
+      "xiaohongshu_feed_ranker"
+    ],
+    "default_escrow_account": "@escrow",
+    "default_sink_account": "@sink",
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_currency_balanced",
+      "kind": "balanced_journal",
+      "asset": "currency_cents",
+      "severity": "fatal",
+      "description": "Zero-drift double-entry conservation of currency_cents."
+    },
+    {
+      "invariant_id": "inv_currency_nonneg",
+      "kind": "nonnegative",
+      "resource": "currency_cents",
+      "asset": "currency_cents",
+      "severity": "fatal",
+      "description": "All agent currency_cents balances remain non-negative."
+    }
+  ],
+  "evaluation": {
+    "sample_every_ticks": 1,
+    "checkpoints": [
+      0,
+      3,
+      6,
+      9
+    ],
+    "metrics": [
+      {
+        "metric_id": "focal_post_exposures",
+        "name": "focal_post_exposures",
+        "kind": "exposure_count",
+        "description": "Per-tick ranked exposures of post_sz_cafe_01."
+      },
+      {
+        "metric_id": "viral_pool_jump_rate",
+        "name": "viral_pool_jump_rate",
+        "kind": "tier_promotion",
+        "description": "Whether post_sz_cafe_01 promotes from tier0 into viral_pool."
+      }
+    ],
+    "counterfactuals": [
+      {
+        "id": "cf_shenzhen_geo_tag_boost",
+        "fork_tick": 0,
+        "description": "Add #Shenzhen local geo-tag to focal post post_sz_cafe_01 under identical CRN RNG stream."
+      }
+    ]
+  }
+}

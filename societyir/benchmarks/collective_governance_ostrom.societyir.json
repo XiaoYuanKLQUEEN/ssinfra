@@ -1,0 +1,509 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir_core_v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "collective_governance_ostrom_v1",
+    "title": "Ostrom Common-Pool Compute Governance & Quorum Rule-Enactment Benchmark",
+    "description": "Domain I (Parsons 1951 Integration; Ostrom 1990 Governing the Commons) multi-mechanism composition coupling K7 CollectiveChoiceKernel (with explicit abstention_mode, quorum, threshold, and Enact rule-version upgrade) with K8 ComplexContagionFlowKernel (cpr_harvest_sanction mode) and exact conserved double-entry penalty & harvest revenue ledgers.",
+    "domain": "I",
+    "version": "1.0.0",
+    "authors": [
+      "SocietyIR Benchmark Suite"
+    ],
+    "tags": [
+      "domain_I",
+      "K7",
+      "K8",
+      "ostrom_cpr",
+      "multi_mechanism",
+      "abstention_mode"
+    ],
+    "root_seed": 202602,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": 10000,
+    "system_accounts": [
+      "@treasury",
+      "@sink",
+      "@escrow",
+      "@tax_pool",
+      "@external_source",
+      "@external_sink"
+    ]
+  },
+  "types": {
+    "currency_cents": {
+      "name": "currency_cents",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0,
+      "description": "Exact integer minor units for harvest payouts and graduated sanctions."
+    },
+    "gpu_hours": {
+      "name": "gpu_hours",
+      "kind": "count",
+      "unit": "gpu_hour",
+      "scale": 0,
+      "min_value": 0,
+      "max_value": 1500,
+      "description": "Shared open-source compute commons resource units."
+    }
+  },
+  "population": {
+    "mode": "agil_calibrated",
+    "generator": "agil_calibrated",
+    "seed": 202602,
+    "total_agents": 40,
+    "total": 40,
+    "agil_domain": "I",
+    "domain": "I",
+    "domains": [
+      "I"
+    ],
+    "agil_pack_dir": "e:\\01_科研\\ssinfra-ui\\public\\agil_packs",
+    "role_ids": [
+      "role_oss_core_maintainer",
+      "I_lab_volunteer_compute_contributor",
+      "role_oss_active_contributor",
+      "role_community_freerider",
+      "I_compute_pool_arbitrage_prober"
+    ],
+    "role_weights": {
+      "role_oss_core_maintainer": 6,
+      "I_lab_volunteer_compute_contributor": 10,
+      "role_oss_active_contributor": 14,
+      "role_community_freerider": 6,
+      "I_compute_pool_arbitrage_prober": 4
+    },
+    "roles": {
+      "role_oss_core_maintainer": {
+        "role_id": "role_oss_core_maintainer",
+        "name": "Open-Source Core Maintainer",
+        "quota": 6,
+        "is_hub": true
+      },
+      "I_lab_volunteer_compute_contributor": {
+        "role_id": "I_lab_volunteer_compute_contributor",
+        "name": "University Lab Volunteer Compute Contributor",
+        "quota": 10,
+        "is_hub": false
+      },
+      "role_oss_active_contributor": {
+        "role_id": "role_oss_active_contributor",
+        "name": "Active Open-Source Contributor",
+        "quota": 14,
+        "is_hub": false
+      },
+      "role_community_freerider": {
+        "role_id": "role_community_freerider",
+        "name": "Community Free-Rider & Heavy Consumer",
+        "quota": 6,
+        "is_hub": false
+      },
+      "I_compute_pool_arbitrage_prober": {
+        "role_id": "I_compute_pool_arbitrage_prober",
+        "name": "Crowdsourced Compute Pool Arbitrage Prober",
+        "quota": 4,
+        "is_hub": false
+      }
+    },
+    "role_relations": [
+      {
+        "source_role": "role_oss_core_maintainer",
+        "target_role": "role_oss_active_contributor",
+        "relation": "governance_proposal_broadcast",
+        "symmetric": false,
+        "layer_id": "committee_proposal_broadcast",
+        "strength_bp": 8500
+      },
+      {
+        "source_role": "I_lab_volunteer_compute_contributor",
+        "target_role": "role_oss_active_contributor",
+        "relation": "working_group_collaboration",
+        "symmetric": true,
+        "layer_id": "working_group_cliques",
+        "strength_bp": 7800
+      }
+    ],
+    "capitals": {
+      "economic": {
+        "name": "economic",
+        "kind": "CONSERVED_RESOURCE",
+        "unit": "CNY_cent",
+        "description": "Conserved stake & penalty account (currency_cents)."
+      },
+      "social": {
+        "name": "social",
+        "kind": "RELATIONAL_MEASURE",
+        "unit": "bp",
+        "description": "Working-group reciprocity and peer trust."
+      },
+      "symbolic": {
+        "name": "symbolic",
+        "kind": "SYMBOLIC_STATUS",
+        "unit": "bp",
+        "description": "Maintainer governance legitimacy and community reputation."
+      }
+    },
+    "functional_links": [
+      {
+        "source": "I",
+        "target": "G",
+        "medium": "influence_to_collective_rules",
+        "agil_axis": "I",
+        "weight_bp": 3500,
+        "description": "Ostrom (1990) collective-choice arena translating community norms into enforceable CPR rules."
+      }
+    ]
+  },
+  "resources": {
+    "currency_cents": {
+      "name": "currency_cents",
+      "asset": "currency_cents",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "description": "Conserved double-entry ledger for CPR harvest revenue (@external_source) and sanction fines (@treasury)."
+    },
+    "compute_commons_stock": {
+      "name": "compute_commons_stock",
+      "asset": "gpu_hours",
+      "kind": "CAPACITATED",
+      "unit": "gpu_hour",
+      "capacity": 1500,
+      "description": "Renewable shared compute commons bounded by carrying capacity 1500 GPU-hours."
+    }
+  },
+  "public_state": {
+    "commons_name": "OpenSource_AI_Compute_Commons",
+    "cpr_stock:compute_commons": 1200,
+    "referendum_tick": 1,
+    "active_proposal": "prop_cpr_conservation_v2"
+  },
+  "clock": {
+    "unit": "tick",
+    "total_ticks": 12,
+    "step_minutes": 1440,
+    "phases": [
+      "activate",
+      "observe",
+      "decide",
+      "admit",
+      "resolve",
+      "settle",
+      "publish"
+    ],
+    "max_microsteps": 16,
+    "start_tick": 0
+  },
+  "communication": {
+    "layers": {
+      "working_group_cliques": {
+        "layer_id": "working_group_cliques",
+        "generator": "cliques",
+        "representation": "GROUP_MAILBOX",
+        "directed": false,
+        "weight_bp": 8200,
+        "params": {
+          "partition_by": "role",
+          "group_size": 8,
+          "clique_threshold": 12
+        }
+      },
+      "committee_proposal_broadcast": {
+        "layer_id": "committee_proposal_broadcast",
+        "generator": "broadcast",
+        "representation": "IMPLICIT_DESCRIPTOR",
+        "directed": true,
+        "weight_bp": 8500,
+        "source_roles": [
+          "role_oss_core_maintainer"
+        ],
+        "params": {
+          "sender_roles": [
+            "role_oss_core_maintainer"
+          ]
+        }
+      }
+    },
+    "default_delay": 0,
+    "exposure_funnel": {
+      "default_attention_slots": 5,
+      "wearout_threshold": 3
+    }
+  },
+  "observations": {
+    "default": {
+      "view_id": "default",
+      "roles": [
+        "role_oss_core_maintainer",
+        "I_lab_volunteer_compute_contributor",
+        "role_oss_active_contributor",
+        "role_community_freerider",
+        "I_compute_pool_arbitrage_prober"
+      ],
+      "public_fields": [
+        "commons_name",
+        "cpr_stock:compute_commons",
+        "referendum_tick",
+        "active_proposal",
+        "proposal_result:prop_cpr_conservation_v2"
+      ],
+      "self_fields": [
+        "agent_id",
+        "role",
+        "psych_baseline",
+        "capitals"
+      ],
+      "ledgers": [
+        "currency_cents"
+      ],
+      "layers": [
+        "working_group_cliques",
+        "committee_proposal_broadcast"
+      ],
+      "snapshot_lag": 0,
+      "include_last_outcome": true,
+      "include_last_settlement": true
+    }
+  },
+  "intents": {
+    "cast_vote": {
+      "intent_type": "cast_vote",
+      "allowed_roles": [
+        "role_oss_core_maintainer",
+        "I_lab_volunteer_compute_contributor",
+        "role_oss_active_contributor",
+        "role_community_freerider",
+        "I_compute_pool_arbitrage_prober"
+      ],
+      "fields": {
+        "proposal_id": {
+          "type": "str"
+        },
+        "choice": {
+          "type": "enum",
+          "enum": [
+            "YES",
+            "NO",
+            "ABSTAIN"
+          ]
+        }
+      },
+      "description": "Cast a governance referendum ballot on CPR conservation rules."
+    },
+    "harvest_cpr": {
+      "intent_type": "harvest_cpr",
+      "allowed_roles": [
+        "role_oss_core_maintainer",
+        "I_lab_volunteer_compute_contributor",
+        "role_oss_active_contributor",
+        "role_community_freerider",
+        "I_compute_pool_arbitrage_prober"
+      ],
+      "fields": {
+        "action": {
+          "type": "str",
+          "default": "HARVEST"
+        },
+        "harvest_qty": {
+          "type": "int",
+          "min": 0,
+          "max": 40
+        }
+      },
+      "description": "Request GPU-hour allocation from the shared compute commons."
+    }
+  },
+  "decisions": {
+    "commons_member_decision": {
+      "decision_id": "commons_member_decision",
+      "roles": [
+        "role_oss_core_maintainer",
+        "I_lab_volunteer_compute_contributor",
+        "role_oss_active_contributor",
+        "role_community_freerider",
+        "I_compute_pool_arbitrage_prober"
+      ],
+      "cognitive_mode": "rule_based",
+      "observation_view": "default",
+      "policy_binding": {
+        "type": "rule",
+        "domain": "ostrom_cpr",
+        "mode": "ostrom_cpr"
+      },
+      "allowed_intents": [
+        "cast_vote",
+        "harvest_cpr"
+      ],
+      "priority": 10,
+      "enabled": true
+    }
+  },
+  "constraints": {
+    "hard": [
+      {
+        "id": "valid_harvest_request",
+        "kind": "hard",
+        "scope": "item",
+        "intent_types": [
+          "harvest_cpr"
+        ],
+        "expr": "intent.harvest_qty >= 0 and intent.harvest_qty <= 40",
+        "on_violation": "reject",
+        "message": "Single-tick CPR harvest request must be in [0, 40]."
+      }
+    ]
+  },
+  "institutions": {
+    "governance_vote": {
+      "institution_id": "governance_vote",
+      "version": 1,
+      "phase": "resolve",
+      "priority": 10,
+      "kernel": "std.vote.collective@1",
+      "enacts_rule": true,
+      "intent_types": [
+        "cast_vote"
+      ],
+      "input_intents": [
+        "cast_vote"
+      ],
+      "staleness_class": "STRICT_LOGICAL_BATCH",
+      "params": {
+        "proposal_id": "prop_cpr_conservation_v2",
+        "abstention_mode": "exclude_from_denom",
+        "quorum_denominator": "eligible",
+        "quorum_bp": 5000,
+        "threshold_bp": 5500,
+        "strict_majority": true,
+        "tie_rule": "status_quo",
+        "enact_patch": {
+          "target_kind": "institution",
+          "target_id": "cpr_compute_commons",
+          "field": "params",
+          "value": {
+            "params": {
+              "quota_per_agent": 5,
+              "monitor_prob_bp": 8500,
+              "base_fine": 1500,
+              "per_unit_fine": 600
+            }
+          }
+        }
+      },
+      "description": "K7 Collective Choice referendum with explicit abstention_mode, exact integer cross-multiplication quorum/threshold tests, and Enact mutation upgrading cpr_compute_commons from v1 to v2."
+    },
+    "cpr_compute_commons": {
+      "institution_id": "cpr_compute_commons",
+      "version": 1,
+      "phase": "resolve",
+      "priority": 20,
+      "depends_on": [
+        "governance_vote"
+      ],
+      "kernel": "std.flow.contagion@1",
+      "intent_types": [
+        "harvest_cpr"
+      ],
+      "input_intents": [
+        "harvest_cpr"
+      ],
+      "resource_scope": [
+        "currency_cents"
+      ],
+      "staleness_class": "STRICT_CONSISTENT_OR_QUOTA",
+      "params": {
+        "mode": "cpr_harvest_sanction",
+        "cpr_id": "compute_commons",
+        "cash_asset": "currency_cents",
+        "commons_pool_account": "@treasury",
+        "harvest_source_account": "@external_source",
+        "carrying_capacity": 1500,
+        "regen_rate_bp": 2200,
+        "unit_revenue": 100,
+        "quota_per_agent": 18,
+        "monitor_prob_bp": 1000,
+        "base_fine": 0,
+        "per_unit_fine": 0
+      },
+      "description": "K8 Ostrom CPR harvest, logistic-style stock regeneration, and graduated sanction institution settling into exact conserved currency_cents ledger."
+    }
+  },
+  "events": [],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": [
+      "governance_vote",
+      "cpr_compute_commons"
+    ],
+    "default_escrow_account": "@escrow",
+    "default_sink_account": "@sink",
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_currency_balanced",
+      "kind": "balanced_journal",
+      "asset": "currency_cents",
+      "severity": "fatal",
+      "description": "Every CPR harvest payout and sanction fine entry is strictly zero-sum."
+    },
+    {
+      "invariant_id": "inv_currency_nonneg",
+      "kind": "nonnegative",
+      "resource": "currency_cents",
+      "asset": "currency_cents",
+      "severity": "fatal",
+      "description": "No non-system agent account can become negative."
+    },
+    {
+      "invariant_id": "inv_cpr_capacity",
+      "kind": "capacity_bound",
+      "resource": "compute_commons_stock",
+      "asset": "gpu_hours",
+      "max_value": 1500,
+      "severity": "fatal",
+      "description": "Compute commons stock never exceeds carrying capacity 1500."
+    }
+  ],
+  "evaluation": {
+    "sample_every_ticks": 1,
+    "checkpoints": [
+      0,
+      1,
+      2,
+      6,
+      11
+    ],
+    "metrics": [
+      {
+        "metric_id": "cpr_stock_trajectory",
+        "name": "cpr_stock_trajectory",
+        "kind": "stock_level",
+        "description": "Renewable compute_commons stock across ticks."
+      },
+      {
+        "metric_id": "sanction_treasury_balance",
+        "name": "sanction_treasury_balance",
+        "kind": "ledger_balance",
+        "description": "Graduated sanctions collected in @treasury."
+      }
+    ],
+    "counterfactuals": [
+      {
+        "id": "cf_abstention_mode_flip",
+        "fork_tick": 1,
+        "description": "Flip K7 abstention_mode from exclude_from_denom to count_as_no on the exact same referendum votes and RNG seed."
+      }
+    ]
+  }
+}

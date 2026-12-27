@@ -1,0 +1,250 @@
+{
+  "timestamp_utc": "2026-12-27T01:26:37Z",
+  "cpu_host": "app-d5cebc72ad014990818a35e623b0dea3-57b65bb6cb-nw86w",
+  "live_pods": [
+    {
+      "node_tag": "stress-h100-1",
+      "gpu_name": "NVIDIA H100 80GB HBM3",
+      "endpoint": "http://10.120.6.171:30101",
+      "model": "yn9b-generalist-final",
+      "precision": "bf16+fp32head"
+    },
+    {
+      "node_tag": "stress-5090-1",
+      "gpu_name": "NVIDIA GeForce RTX 5090",
+      "endpoint": "http://10.120.5.153:30103",
+      "model": "yn9b-generalist-final",
+      "precision": "bf16+fp32head"
+    },
+    {
+      "node_tag": "stress-5090-2",
+      "gpu_name": "NVIDIA GeForce RTX 5090",
+      "endpoint": "http://10.120.5.186:30104",
+      "model": "yn9b-generalist-final",
+      "precision": "bf16+fp32head"
+    }
+  ],
+  "S4_cpu_brain_multisim_failover": {
+    "concurrent_sims": 3,
+    "agents_per_sim": 180,
+    "steps": 4,
+    "total_real_llm_decisions": 2160,
+    "expected_decisions": 2160,
+    "zero_lost_decisions": true,
+    "total_slow_decisions": 1055,
+    "overall_slow_rate": 0.4884,
+    "total_wall_s": 253.49,
+    "aggregate_throughput_ag_s": 8.52,
+    "canary_calibration": [
+      {
+        "node_tag": "stress-h100-1",
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "is_reference": true,
+        "status": "ACTIVE",
+        "report": {
+          "mean_jsd_vs_ref": 0.0,
+          "max_jsd_vs_ref": 0.0,
+          "top1_agreement": 1.0,
+          "trust_grade": "A",
+          "measured_agents_per_sec": 10.4,
+          "recommended_shards_per_pull": 2,
+          "diagnostic": "Passed strict calibration (Grade A)."
+        }
+      },
+      {
+        "node_tag": "stress-5090-1",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "is_reference": false,
+        "status": "ACTIVE",
+        "report": {
+          "mean_jsd_vs_ref": 1e-05,
+          "max_jsd_vs_ref": 3e-05,
+          "top1_agreement": 1.0,
+          "trust_grade": "A",
+          "measured_agents_per_sec": 6.1,
+          "recommended_shards_per_pull": 1,
+          "diagnostic": "Passed strict calibration (Grade A)."
+        }
+      },
+      {
+        "node_tag": "stress-5090-2",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "is_reference": false,
+        "status": "ACTIVE",
+        "report": {
+          "mean_jsd_vs_ref": 1e-05,
+          "max_jsd_vs_ref": 3e-05,
+          "top1_agreement": 1.0,
+          "trust_grade": "A",
+          "measured_agents_per_sec": 6.08,
+          "recommended_shards_per_pull": 1,
+          "diagnostic": "Passed strict calibration (Grade A)."
+        }
+      }
+    ],
+    "adversarial_poison_worker_rejected": true,
+    "fault_injection": {
+      "victim_wid": "wk_local_cuda_3a49ff73",
+      "killed_at_step": true,
+      "zombie_409_status": 409,
+      "zombie_409_error": "STALE_FENCING_TOKEN_OR_EXPIRED_LEASE",
+      "rejoined": true,
+      "http_200_commits": 36,
+      "http_409_conflicts": 36,
+      "errors": []
+    },
+    "merkle_verification": {
+      "live_med_jev_care": {
+        "status": "COMPLETED",
+        "blocks_verified": 13,
+        "chain_valid": true,
+        "detail": "chain_verified_ok",
+        "committed_decisions": 720,
+        "s1_calls": 720,
+        "s2_calls": 189,
+        "s2_rate": 0.2625
+      },
+      "live_info_cascade": {
+        "status": "COMPLETED",
+        "blocks_verified": 13,
+        "chain_valid": true,
+        "detail": "chain_verified_ok",
+        "committed_decisions": 720,
+        "s1_calls": 720,
+        "s2_calls": 367,
+        "s2_rate": 0.5097
+      },
+      "live_fin_market_run": {
+        "status": "COMPLETED",
+        "blocks_verified": 13,
+        "chain_valid": true,
+        "detail": "chain_verified_ok",
+        "committed_decisions": 720,
+        "s1_calls": 720,
+        "s2_calls": 499,
+        "s2_rate": 0.6931
+      }
+    },
+    "counterfactual_fork": {
+      "sim_id": "live_med_jev_care_cf_fork",
+      "valid": true,
+      "blocks": 1,
+      "detail": "chain_verified_ok"
+    },
+    "remote_cpu_telemetry": {
+      "rss_start_mb": 34.41,
+      "rss_peak_mb": 44.11,
+      "cgroup_mem_start_mb": 2052.41,
+      "cgroup_mem_end_mb": 2073.23,
+      "cgroup_limit_mb": 8192.0
+    }
+  },
+  "S5_hybrid_societyir_v11": {
+    "gpu_pod": "NVIDIA H100 80GB HBM3",
+    "worlds": [
+      {
+        "world_file": "01_concert_scalpers_vs_lottery.societyir.json",
+        "ticks": 8,
+        "theorem1_schedule_invariant": true,
+        "merkle_root_seq": "5d4653adf136e85e",
+        "merkle_root_reord": "5d4653adf136e85e",
+        "cpu_kernel_ms": 412.7,
+        "llm_scenario": "market_ticket",
+        "llm_base_target_p": 0.4463,
+        "llm_reform_target_p": 0.8127,
+        "llm_target_lift": 0.3664,
+        "llm_reform_s2_rate": 1.0
+      },
+      {
+        "world_file": "02_workplace_involution_and_anxiety.societyir.json",
+        "ticks": 8,
+        "theorem1_schedule_invariant": true,
+        "merkle_root_seq": "d1337706fdf3f8cd",
+        "merkle_root_reord": "d1337706fdf3f8cd",
+        "cpu_kernel_ms": 126.2,
+        "llm_scenario": "workplace_org",
+        "llm_base_target_p": 0.21,
+        "llm_reform_target_p": 0.6827,
+        "llm_target_lift": 0.4727,
+        "llm_reform_s2_rate": 1.0
+      },
+      {
+        "world_file": "03_ecommerce_escrow_and_reputation.societyir.json",
+        "ticks": 8,
+        "theorem1_schedule_invariant": true,
+        "merkle_root_seq": "23bb956d358c4b67",
+        "merkle_root_reord": "23bb956d358c4b67",
+        "cpu_kernel_ms": 97.8,
+        "llm_scenario": "fin_market_run",
+        "llm_base_target_p": 0.5741,
+        "llm_reform_target_p": 0.7082,
+        "llm_target_lift": 0.1341,
+        "llm_reform_s2_rate": 1.0
+      }
+    ]
+  },
+  "S6_endurance_burst_and_audit": {
+    "target_agents": 1536,
+    "completed_decisions": 1536,
+    "slow_decisions": 1273,
+    "slow_rate": 0.8288,
+    "wall_s": 68.4,
+    "sustained_pool_ag_s": 22.46,
+    "p50_ms": 32393.6,
+    "p95_ms": 35859.5,
+    "p99_ms": 48116.7,
+    "errors": 0,
+    "invalid_simplex": 0,
+    "final_pod_health": [
+      {
+        "node_tag": "stress-h100-1",
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "vram_allocated_mb": 18049.0,
+        "vram_peak_mb": 51287.5,
+        "vram_total_gb": 79.18,
+        "total_rows_served": 15459,
+        "slow_rows_served": 6760,
+        "slow_trigger_ratio": 0.4373,
+        "requests": 292,
+        "coalesced_batches": 257,
+        "padding_waste_pct": 2.26,
+        "oom_backoffs": 0,
+        "effective_tokens_per_sec": 14259.5,
+        "decisions_per_sec": 10.04
+      },
+      {
+        "node_tag": "stress-5090-1",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "vram_allocated_mb": 18025.1,
+        "vram_peak_mb": 30817.9,
+        "vram_total_gb": 31.36,
+        "total_rows_served": 7827,
+        "slow_rows_served": 3836,
+        "slow_trigger_ratio": 0.4901,
+        "requests": 154,
+        "coalesced_batches": 123,
+        "padding_waste_pct": 0.83,
+        "oom_backoffs": 155,
+        "effective_tokens_per_sec": 7308.6,
+        "decisions_per_sec": 5.21
+      },
+      {
+        "node_tag": "stress-5090-2",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "vram_allocated_mb": 18025.1,
+        "vram_peak_mb": 30504.6,
+        "vram_total_gb": 31.36,
+        "total_rows_served": 7699,
+        "slow_rows_served": 3504,
+        "slow_trigger_ratio": 0.4551,
+        "requests": 154,
+        "coalesced_batches": 126,
+        "padding_waste_pct": 0.69,
+        "oom_backoffs": 136,
+        "effective_tokens_per_sec": 7221.7,
+        "decisions_per_sec": 5.24
+      }
+    ]
+  },
+  "total_benchmark_wall_s": 343.72
+}

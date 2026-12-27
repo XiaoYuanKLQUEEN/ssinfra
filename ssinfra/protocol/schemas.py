@@ -246,6 +246,7 @@ class DecisionRecord:
     rng_seed: int
     utterance: Optional[str] = None
     fallback_flag: bool = False
+    cognitive_state: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

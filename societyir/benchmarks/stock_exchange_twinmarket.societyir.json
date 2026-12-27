@@ -1,0 +1,558 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "stock_exchange_twinmarket_v1",
+    "title": "TwinMarket Stock Exchange Uniform Call Auction Benchmark",
+    "description": "AGIL Domain A financial market benchmark with stratified Retail/Institution/Analyst Hub investors, multiplex broadcast+SBM+Chung-Lu communication, uniform call auction (K3 via macro.stock_call_auction@1) with +-20% SafeExpr price limits, exact integer cash/shares ledgers, Day 5 earnings shock, and bounded endogenous panic trigger.",
+    "domain": "A",
+    "version": "1.0.0",
+    "authors": ["SocietyIR Research Group"],
+    "tags": ["finance", "AGIL-A", "K3", "uniform_call_auction", "TwinMarket", "multiplex"],
+    "root_seed": 202601,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": {
+      "cash": 2,
+      "shares": 0
+    },
+    "system_accounts": ["@treasury", "@escrow", "@sink", "@press"]
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0,
+      "description": "Exact integer cash balance in CNY fen (cents)."
+    },
+    "shares": {
+      "name": "shares",
+      "kind": "count",
+      "unit": "share",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Exact integer equity share inventory."
+    },
+    "price_cent": {
+      "name": "price_cent",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 1,
+      "description": "Order limit price in integer cents per share."
+    },
+    "bp": {
+      "name": "bp",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 0,
+      "description": "Basis points (10000 bp = 100%)."
+    }
+  },
+  "population": {
+    "mode": "exact_quota_stratified",
+    "size": 1000,
+    "total_agents": 1000,
+    "roles": {
+      "retail": {
+        "role_id": "retail",
+        "name": "Retail Investor",
+        "weight_bp": 9000,
+        "is_hub": false
+      },
+      "institution": {
+        "role_id": "institution",
+        "name": "Institutional Investor",
+        "weight_bp": 900,
+        "is_hub": false
+      },
+      "analyst_hub": {
+        "role_id": "analyst_hub",
+        "name": "Market Analyst Hub",
+        "weight_bp": 100,
+        "is_hub": true
+      }
+    },
+    "strata": [
+      {
+        "name": "retail",
+        "role": "retail",
+        "prefix": "ret",
+        "weight": 9000,
+        "attributes": {
+          "attention_slots": 4,
+          "confidence_bound_bp": 7500,
+          "source_trust_bp": 8000,
+          "belief_bp": 0
+        }
+      },
+      {
+        "name": "institution",
+        "role": "institution",
+        "prefix": "ins",
+        "weight": 900,
+        "attributes": {
+          "attention_slots": 8,
+          "confidence_bound_bp": 6500,
+          "source_trust_bp": 7000,
+          "belief_bp": 0
+        }
+      },
+      {
+        "name": "analyst_hub",
+        "role": "analyst_hub",
+        "prefix": "hub",
+        "weight": 100,
+        "attributes": {
+          "is_hub": true,
+          "attention_slots": 10,
+          "confidence_bound_bp": 6000,
+          "source_trust_bp": 7500,
+          "belief_bp": 0
+        }
+      }
+    ],
+    "attribute_dag": [
+      {
+        "name": "cash_init",
+        "parent": "role",
+        "kind": "lognormal_int",
+        "mu": 12.6,
+        "sigma": 0.4,
+        "min": 80000,
+        "max": 800000,
+        "by_parent": {
+          "retail": { "kind": "lognormal_int", "mu": 12.6, "sigma": 0.4, "min": 80000, "max": 800000 },
+          "institution": { "kind": "lognormal_int", "mu": 16.0, "sigma": 0.35, "min": 4000000, "max": 25000000 },
+          "analyst_hub": { "kind": "lognormal_int", "mu": 14.8, "sigma": 0.3, "min": 1500000, "max": 8000000 }
+        }
+      },
+      {
+        "name": "shares_init",
+        "parent": "role",
+        "kind": "uniform_int",
+        "min": 8,
+        "max": 45,
+        "by_parent": {
+          "retail": { "kind": "uniform_int", "min": 8, "max": 45 },
+          "institution": { "kind": "uniform_int", "min": 120, "max": 450 },
+          "analyst_hub": { "kind": "uniform_int", "min": 40, "max": 160 }
+        }
+      },
+      {
+        "name": "risk_tolerance_bp",
+        "parent": "role",
+        "kind": "fixed_bp",
+        "mean_bp": 5000,
+        "std_bp": 1400,
+        "min_bp": 1000,
+        "max_bp": 9500,
+        "by_parent": {
+          "retail": { "kind": "fixed_bp", "mean_bp": 4600, "std_bp": 1600, "min_bp": 1000, "max_bp": 9200 },
+          "institution": { "kind": "fixed_bp", "mean_bp": 6400, "std_bp": 1000, "min_bp": 3000, "max_bp": 9500 },
+          "analyst_hub": { "kind": "fixed_bp", "mean_bp": 5800, "std_bp": 900, "min_bp": 3000, "max_bp": 9000 }
+        }
+      },
+      {
+        "name": "loss_aversion_bp",
+        "parent": "role",
+        "kind": "fixed_bp",
+        "mean_bp": 22500,
+        "std_bp": 3500,
+        "min_bp": 11000,
+        "max_bp": 35000,
+        "by_parent": {
+          "retail": { "kind": "fixed_bp", "mean_bp": 24000, "std_bp": 3500, "min_bp": 13000, "max_bp": 35000 },
+          "institution": { "kind": "fixed_bp", "mean_bp": 15500, "std_bp": 2000, "min_bp": 11000, "max_bp": 22000 },
+          "analyst_hub": { "kind": "fixed_bp", "mean_bp": 18000, "std_bp": 2000, "min_bp": 12000, "max_bp": 24000 }
+        }
+      },
+      {
+        "name": "strategy",
+        "parent": "role",
+        "kind": "categorical",
+        "choices": ["noise", "momentum", "value"],
+        "weights": [0.6, 0.3, 0.1],
+        "by_parent": {
+          "retail": { "kind": "categorical", "choices": ["noise", "momentum", "value"], "weights": [0.6, 0.25, 0.15] },
+          "institution": { "kind": "categorical", "choices": ["value", "momentum", "noise"], "weights": [0.7, 0.2, 0.1] },
+          "analyst_hub": { "kind": "categorical", "choices": ["value", "momentum"], "weights": [0.8, 0.2] }
+        }
+      }
+    ],
+    "ledger_mapping": {
+      "cash_init": "cash",
+      "shares_init": "shares"
+    }
+  },
+  "resources": {
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "description": "Conserved investor cash ledger in exact integer CNY cents."
+    },
+    "shares": {
+      "name": "shares",
+      "asset": "shares",
+      "kind": "CONSERVED",
+      "unit": "share",
+      "scale": 0,
+      "allow_negative": false,
+      "description": "Conserved equity share inventory ledger."
+    }
+  },
+  "public_state": {
+    "symbol": "TWIN_EQ",
+    "asset_id": "shares",
+    "ref_price": 10000,
+    "last_price": 10000,
+    "prev_price": 10000,
+    "fundamental_value": 10000,
+    "clearing_price:shares": 10000,
+    "clearing_volume:shares": 0,
+    "tick_size": 1,
+    "market_halted": false,
+    "panic_active": false,
+    "panic_triggered_count": 0,
+    "earnings_surprise_bp": 0
+  },
+  "clock": {
+    "unit": "trading_day",
+    "total_ticks": 10,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "communication": {
+    "exposure_funnel": {
+      "max_delay_ticks": 8,
+      "default_attention_slots": 6,
+      "default_confidence_bound_bp": 7500,
+      "default_trust_bp": 8000
+    },
+    "layers": {
+      "press_broadcast": {
+        "layer_id": "press_broadcast",
+        "generator": "broadcast",
+        "representation": "IMPLICIT_DESCRIPTOR",
+        "directed": true,
+        "source_roles": ["analyst_hub"],
+        "p_deliver_bp": 10000,
+        "delay_ticks": 0,
+        "weight_bp": 9000,
+        "fidelity_bp": 9800
+      },
+      "investor_circles": {
+        "layer_id": "investor_circles",
+        "generator": "sbm_community",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "p_deliver_bp": 9000,
+        "delay_ticks": 1,
+        "weight_bp": 6500,
+        "fidelity_bp": 9000,
+        "params": {
+          "intra_p": 0.004,
+          "inter_p": 0.0005
+        }
+      },
+      "analyst_followers": {
+        "layer_id": "analyst_followers",
+        "generator": "power_law_hub",
+        "representation": "CSR_STATIC",
+        "directed": true,
+        "p_deliver_bp": 9500,
+        "delay_ticks": 0,
+        "weight_bp": 7500,
+        "fidelity_bp": 9500,
+        "params": {
+          "mode": "chung_lu",
+          "gamma": 2.4,
+          "mean_degree": 6.0,
+          "hub_roles": ["analyst_hub"],
+          "hub_boost": 8.0
+        }
+      }
+    }
+  },
+  "observations": {
+    "retail": {
+      "view_id": "retail",
+      "role": "retail",
+      "public_fields": [
+        "symbol",
+        "asset_id",
+        "ref_price",
+        "last_price",
+        "prev_price",
+        "fundamental_value",
+        "clearing_price:shares",
+        "clearing_volume:shares",
+        "market_halted",
+        "panic_active"
+      ],
+      "self_fields": ["strategy", "risk_tolerance_bp", "loss_aversion_bp", "belief_bp"],
+      "ledgers": ["cash", "shares"],
+      "layers": ["press_broadcast", "investor_circles", "analyst_followers"],
+      "attention_slots": 4
+    },
+    "institution": {
+      "view_id": "institution",
+      "role": "institution",
+      "public_fields": [
+        "symbol",
+        "asset_id",
+        "ref_price",
+        "last_price",
+        "prev_price",
+        "fundamental_value",
+        "clearing_price:shares",
+        "clearing_volume:shares",
+        "market_halted",
+        "panic_active"
+      ],
+      "self_fields": ["strategy", "risk_tolerance_bp", "loss_aversion_bp", "belief_bp"],
+      "ledgers": ["cash", "shares"],
+      "layers": ["press_broadcast", "investor_circles", "analyst_followers"],
+      "attention_slots": 8
+    },
+    "analyst_hub": {
+      "view_id": "analyst_hub",
+      "role": "analyst_hub",
+      "public_fields": [
+        "symbol",
+        "asset_id",
+        "ref_price",
+        "last_price",
+        "prev_price",
+        "fundamental_value",
+        "clearing_price:shares",
+        "clearing_volume:shares",
+        "market_halted",
+        "panic_active"
+      ],
+      "self_fields": ["strategy", "risk_tolerance_bp", "loss_aversion_bp", "belief_bp"],
+      "ledgers": ["cash", "shares"],
+      "layers": ["press_broadcast", "investor_circles", "analyst_followers"],
+      "attention_slots": 10
+    }
+  },
+  "intents": {
+    "place_order": {
+      "intent_type": "place_order",
+      "allowed_roles": ["retail", "institution", "analyst_hub"],
+      "fields": {
+        "symbol": { "type": "str", "required": true },
+        "side": { "type": "enum", "enum": ["BUY", "SELL"], "required": true },
+        "price": { "type": "fixed", "unit": "CNY_cent", "min": 1, "required": true },
+        "qty": { "type": "int", "unit": "share", "min": 1, "required": true }
+      }
+    },
+    "hold": {
+      "intent_type": "hold",
+      "allowed_roles": ["retail", "institution", "analyst_hub"],
+      "fields": {
+        "symbol": { "type": "str", "required": false }
+      }
+    }
+  },
+  "decisions": {
+    "retail_trading": {
+      "decision_id": "retail_trading",
+      "role": "retail",
+      "cognitive_mode": "rule_based",
+      "observation_view": "retail",
+      "allowed_intents": ["place_order", "hold"],
+      "policy_binding": {
+        "domain": "stock_trading",
+        "asset_id": "shares",
+        "symbol": "TWIN_EQ",
+        "lot_size": 1,
+        "max_qty": 8,
+        "threshold_bp": 120,
+        "noise_sigma_bp": 480,
+        "signal_jitter_bp": 180,
+        "news_weight_bp": 3200,
+        "panic_sell_bp": 550,
+        "max_aggressiveness_bp": 700
+      }
+    },
+    "institution_trading": {
+      "decision_id": "institution_trading",
+      "role": "institution",
+      "cognitive_mode": "rule_based",
+      "observation_view": "institution",
+      "allowed_intents": ["place_order", "hold"],
+      "policy_binding": {
+        "domain": "stock_trading",
+        "asset_id": "shares",
+        "symbol": "TWIN_EQ",
+        "lot_size": 1,
+        "max_qty": 45,
+        "threshold_bp": 90,
+        "noise_sigma_bp": 300,
+        "signal_jitter_bp": 160,
+        "news_weight_bp": 2200,
+        "panic_sell_bp": 250,
+        "max_aggressiveness_bp": 550
+      }
+    },
+    "analyst_hub_trading": {
+      "decision_id": "analyst_hub_trading",
+      "role": "analyst_hub",
+      "cognitive_mode": "rule_based",
+      "observation_view": "analyst_hub",
+      "allowed_intents": ["place_order", "hold"],
+      "policy_binding": {
+        "domain": "stock_trading",
+        "asset_id": "shares",
+        "symbol": "TWIN_EQ",
+        "lot_size": 1,
+        "max_qty": 25,
+        "threshold_bp": 80,
+        "noise_sigma_bp": 220,
+        "signal_jitter_bp": 140,
+        "news_weight_bp": 2500,
+        "panic_sell_bp": 200,
+        "max_aggressiveness_bp": 500
+      }
+    }
+  },
+  "institutions": {
+    "twinmarket_call_auction": {
+      "institution_id": "twinmarket_call_auction",
+      "version": 1,
+      "macro": "macro.stock_call_auction@1",
+      "intent_types": ["place_order"],
+      "resource_scope": ["cash", "shares"],
+      "params": {
+        "cash_resource": "cash",
+        "shares_resource": "shares",
+        "asset_id": "shares",
+        "cash_asset": "cash",
+        "price_limit_bp": 2000,
+        "tick_size": 1,
+        "allocation_policy": "PRO_RATA",
+        "enforce_balances": true,
+        "session_gate_expr": "not public.market_halted",
+        "price_limit_expr": "intent.price >= mul_bp(public.ref_price, 8000) and intent.price <= mul_bp(public.ref_price, 12000)"
+      }
+    }
+  },
+  "events": [
+    {
+      "event_id": "day5_earnings_fundamental_shock",
+      "kind": "emit",
+      "topic": "shock",
+      "tick": 5,
+      "target_phase": 0,
+      "payload": {
+        "public_state": {
+          "fundamental_value": 8600,
+          "earnings_surprise_bp": -1400
+        }
+      }
+    },
+    {
+      "event_id": "day5_press_earnings_broadcast",
+      "kind": "emit",
+      "topic": "broadcast",
+      "tick": 5,
+      "target_phase": 1,
+      "payload": {
+        "sender_id": "@press",
+        "layer_id": "press_broadcast",
+        "msg_topic": "earnings_q4",
+        "stance_bp": -6500,
+        "urgency_bp": 9200,
+        "headline": "Major Q4 earnings miss triggers sector repricing"
+      }
+    },
+    {
+      "event_id": "endogenous_panic_trigger",
+      "kind": "trigger_emit",
+      "topic": "public_patch",
+      "condition": "not public.panic_active and public['clearing_price:shares'] > 0 and public['clearing_price:shares'] <= mul_bp(public.ref_price, 9500)",
+      "max_microsteps": 4,
+      "overflow": "abort_with_trace",
+      "payload": {
+        "public_state": {
+          "panic_active": true,
+          "panic_triggered_count": 1
+        }
+      }
+    }
+  ],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["twinmarket_call_auction"],
+    "default_escrow_account": "@escrow",
+    "default_sink_account": "@sink",
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_shares_balanced",
+      "kind": "balanced_journal",
+      "asset": "shares",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_cash_nonneg",
+      "kind": "nonnegative",
+      "resource": "cash",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_shares_nonneg",
+      "kind": "nonnegative",
+      "resource": "shares",
+      "asset": "shares",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_clearing_price_positive",
+      "kind": "custom_assert",
+      "expr": "public['clearing_price:shares'] > 0",
+      "severity": "fatal"
+    }
+  ],
+  "evaluation": {
+    "metrics": [
+      {
+        "metric_id": "clearing_price",
+        "name": "clearing_price",
+        "expr": "public['clearing_price:shares']"
+      },
+      {
+        "metric_id": "clearing_volume",
+        "name": "clearing_volume",
+        "expr": "public['clearing_volume:shares']"
+      },
+      {
+        "metric_id": "panic_triggered",
+        "name": "panic_triggered",
+        "expr": "public.panic_triggered_count"
+      }
+    ]
+  }
+}

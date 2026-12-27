@@ -1,0 +1,338 @@
+{
+  "causal_tests": {
+    "med_y3_stockout_vs_baseline": {
+      "mean_before": 35.93,
+      "mean_after": 32.14,
+      "diff": -3.79,
+      "t_stat": -1.94,
+      "p_value": 0.05293139641318295,
+      "p_str": "0.0529",
+      "cohens_d": -0.92
+    },
+    "med_y4_6_reform_vs_y3_crisis": {
+      "mean_before": 32.14,
+      "mean_after": 57.31,
+      "diff": 25.16,
+      "t_stat": 11.31,
+      "p_value": 1.2186977344838348e-29,
+      "p_str": "< 0.0001",
+      "cohens_d": 3.72
+    },
+    "med_y4_6_reform_vs_baseline": {
+      "mean_before": 35.93,
+      "mean_after": 57.31,
+      "diff": 21.37,
+      "t_stat": 17.76,
+      "p_value": 1.4184454266212797e-70,
+      "p_str": "< 0.0001",
+      "cohens_d": 3.94
+    },
+    "info_y3_rumor_vs_baseline": {
+      "mean_before": 46.45,
+      "mean_after": 66.95,
+      "diff": 20.5,
+      "t_stat": 12.72,
+      "p_value": 4.370311941347678e-37,
+      "p_str": "< 0.0001",
+      "cohens_d": 5.82
+    },
+    "info_y4_6_debunk_vs_y3_rumor": {
+      "mean_before": 66.95,
+      "mean_after": 6.14,
+      "diff": -60.81,
+      "t_stat": -38.27,
+      "p_value": 1.8093e-320,
+      "p_str": "< 0.0001",
+      "cohens_d": -19.09
+    },
+    "info_y7_deepfake_vs_y4_6": {
+      "mean_before": 6.14,
+      "mean_after": 58.99,
+      "diff": 52.85,
+      "t_stat": 28.73,
+      "p_value": 1.642553665509805e-181,
+      "p_str": "< 0.0001",
+      "cohens_d": 14.88
+    },
+    "fin_y3_run_vs_baseline_reserve": {
+      "mean_before": 17.71,
+      "mean_after": 2.57,
+      "diff": -15.14,
+      "t_stat": -23.33,
+      "p_value": 2.094729078790933e-120,
+      "p_str": "< 0.0001",
+      "cohens_d": -9.09
+    },
+    "fin_y3_run_vs_baseline_withdraw": {
+      "mean_before": 30.27,
+      "mean_after": 58.18,
+      "diff": 27.92,
+      "t_stat": 9.83,
+      "p_value": 8.669519192117934e-23,
+      "p_str": "< 0.0001",
+      "cohens_d": 4.3
+    },
+    "fin_y4_6_backstop_vs_y3_run": {
+      "mean_before": 2.57,
+      "mean_after": 35.35,
+      "diff": 32.78,
+      "t_stat": 53.13,
+      "p_value": 0.0,
+      "p_str": "< 0.0001",
+      "cohens_d": 21.32
+    },
+    "fin_y7_ratehike_vs_y4_6": {
+      "mean_before": 35.35,
+      "mean_after": 16.81,
+      "diff": -18.54,
+      "t_stat": -40.27,
+      "p_value": 0.0,
+      "p_str": "< 0.0001",
+      "cohens_d": -13.52
+    }
+  },
+  "habituation_fidelity": {
+    "hab_vs_full_s2_pearson_r": 0.9555,
+    "hab_vs_full_s2_mae_pp": 4.49,
+    "fast_vs_full_s2_pearson_r": 0.5461,
+    "fast_vs_full_s2_mae_pp": 21.47,
+    "s2_compute_saved_pct": 85.2,
+    "wall_time_speedup_x": 4.69,
+    "med_y4_to_y6_decay_pp": -13.63
+  },
+  "reality_gap": {
+    "healthcare_nhc": {
+      "real_world_truth": "China NHC 2023-24: ~52% primary care share",
+      "sim_baseline_y1_2_pct": 35.93,
+      "sim_reform_y4_6_pct": 57.31,
+      "baseline_gap_pp": -16.07,
+      "reform_gap_pp": 5.31,
+      "verdict": "DIRECTION_RIGHT_BASELINE_URBAN_BIASED"
+    },
+    "rumor_science2018": {
+      "real_world_truth": "MIT Science 2018: panic rumors surge & show demographic asymmetry; authority debunking reverses panic",
+      "sim_baseline_panic": 46.45,
+      "sim_crisis_y3_panic": 66.95,
+      "sim_debunk_y4_6_panic": 6.14,
+      "verdict": "MECHANISM_RIGHT_BASELINE_INTERCEPT_HIGH"
+    },
+    "finance_svb2023": {
+      "real_world_truth": "Fed/FDIC 2023 SVB: ~25% sudden deposit outflow breaks liquidity; 100% backstop restores solvency",
+      "sim_baseline_withdraw_pct": 30.27,
+      "sim_crisis_y3_withdraw_pct": 58.18,
+      "sim_crisis_y3_reserve_pct": 2.57,
+      "sim_backstop_y4_6_reserve_pct": 35.35,
+      "verdict": "MECHANISM_RIGHT_BASELINE_WITHDRAW_HIGH"
+    }
+  },
+  "reliability_and_axioms": {
+    "scale_100_std_pp": 5.9749,
+    "scale_10000_std_pp": 0.2192,
+    "variance_reduction_x": 27.3,
+    "axioms_summary": {
+      "med_jev_care": {
+        "directional": {
+          "pass_rate": 1.0,
+          "passed": 13,
+          "total": 13,
+          "mean_expected_shift": 0.0536,
+          "cases": [
+            {
+              "case": "sev1_to_2_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.0351,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.1349,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0212,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.129,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0352,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.1296,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age40_q1",
+              "metric": "dP(primary)",
+              "delta": 0.019,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age62_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0287,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age55_q2",
+              "metric": "dP(primary)",
+              "delta": 0.0343,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age38",
+              "metric": "-dP(primary)",
+              "delta": 0.0487,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age60",
+              "metric": "-dP(primary)",
+              "delta": 0.0422,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev1",
+              "metric": "dP(self_care)",
+              "delta": 0.025,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev2",
+              "metric": "dP(self_care)",
+              "delta": 0.0142,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "pass_rate": 1.0,
+          "passed": 15,
+          "total": 15,
+          "mean_jsd": 0.00032,
+          "max_jsd": 0.00107,
+          "top1_flip_rate": 0.0
+        },
+        "transitivity": {
+          "transitivity_violation_rate": 0.0,
+          "violations": 0,
+          "total_triples": 5,
+          "details": [
+            {
+              "age": 28,
+              "p_tert_sev1": 0.3531,
+              "p_tert_sev2": 0.3823,
+              "p_tert_sev3": 0.5278,
+              "pass": true
+            },
+            {
+              "age": 48,
+              "p_tert_sev1": 0.3825,
+              "p_tert_sev2": 0.4034,
+              "p_tert_sev3": 0.5277,
+              "pass": true
+            },
+            {
+              "age": 65,
+              "p_tert_sev1": 0.3828,
+              "p_tert_sev2": 0.4206,
+              "p_tert_sev3": 0.5681,
+              "pass": true
+            },
+            {
+              "age": 76,
+              "p_tert_sev1": 0.3675,
+              "p_tert_sev2": 0.394,
+              "p_tert_sev3": 0.5218,
+              "pass": true
+            },
+            {
+              "age": 55,
+              "p_tert_sev1": 0.3976,
+              "p_tert_sev2": 0.4206,
+              "p_tert_sev3": 0.5482,
+              "pass": true
+            }
+          ]
+        },
+        "sampling_reliability": {
+          "dominant_consistency": 1.0,
+          "individual_repeat_mean_jsd": 7.5e-05,
+          "iid_cohort_size": 32,
+          "cohort_a_macro": {
+            "self_care": 0.2381,
+            "primary_clinic": 0.3563,
+            "tertiary_hospital": 0.4056
+          },
+          "cohort_b_macro": {
+            "self_care": 0.2397,
+            "primary_clinic": 0.3512,
+            "tertiary_hospital": 0.409
+          },
+          "iid_cohort_macro_jsd": 2e-05
+        },
+        "cross_hardware": {
+          "mean_jsd": 0.000113,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      },
+      "info_cascade": {
+        "domain": "info_cascade",
+        "directional": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_prob_delta": 0.0428
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 0.000375
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 0.000394,
+          "max_jsd": 0.000643,
+          "top1_agreement": 0.5,
+          "grade": "A"
+        }
+      },
+      "fin_market_run": {
+        "domain": "fin_market_run",
+        "directional": {
+          "passed": 8,
+          "total": 10,
+          "pass_rate": 0.8,
+          "mean_prob_delta": 0.0381
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 7.7e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 8.8e-05,
+          "max_jsd": 0.00017,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      }
+    }
+  }
+}

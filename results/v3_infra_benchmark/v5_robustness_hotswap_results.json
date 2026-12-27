@@ -1,0 +1,233 @@
+{
+  "timestamp": "2026-12-12 22:53:01",
+  "exp_r1_admission_matrix": {
+    "rows": [
+      {
+        "profile": "H100-Ref (BF16)",
+        "worker_id": "wk_local_cuda_5315cf2c",
+        "status": "ACTIVE",
+        "trust_grade": "A",
+        "mean_jsd": 0.0,
+        "admitted": true
+      },
+      {
+        "profile": "RTX5090-Spot (BF16)",
+        "worker_id": "wk_local_cuda_6ae8f4c9",
+        "status": "ACTIVE",
+        "trust_grade": "A",
+        "mean_jsd": 1e-05,
+        "admitted": true
+      },
+      {
+        "profile": "Ascend-910C (BF16)",
+        "worker_id": "wk_local_npu_42e7dfc8",
+        "status": "ACTIVE",
+        "trust_grade": "A",
+        "mean_jsd": 3e-05,
+        "admitted": true
+      },
+      {
+        "profile": "Volunteer-4060 (INT8)",
+        "worker_id": "wk_local_cuda_ba519b5e",
+        "status": "ACTIVE",
+        "trust_grade": "A",
+        "mean_jsd": 0.01595,
+        "admitted": true
+      },
+      {
+        "profile": "Rogue-Drift (Corrupt LoRA)",
+        "worker_id": "wk_remote_api_9ed72b17",
+        "status": "REJECTED",
+        "trust_grade": "REJECT",
+        "mean_jsd": 0.3416,
+        "admitted": false
+      },
+      {
+        "profile": "Attack-IncompleteProbes (1/6)",
+        "worker_id": "wk_remote_api_ecdb0812",
+        "status": "REJECTED",
+        "trust_grade": "REJECT",
+        "mean_jsd": -1.0,
+        "admitted": false
+      },
+      {
+        "profile": "Attack-AnchorTamper",
+        "worker_id": "wk_remote_api_5f8f27e9",
+        "status": "REJECTED",
+        "trust_grade": "REJECT",
+        "mean_jsd": -1.0,
+        "admitted": false
+      }
+    ],
+    "malicious_rejection_rate": 1.0,
+    "honest_admission_rate": 1.0
+  },
+  "exp_r2_live_hotswap": {
+    "sim_id": "robust_r2_hotswap",
+    "status": "COMPLETED",
+    "wall_s": 8.788,
+    "total_decisions": 4800,
+    "cluster_ag_per_sec": 555.56,
+    "merkle_verified": true,
+    "num_blocks": 31,
+    "worker_contributions": {
+      "Hot-Node-1": {
+        "worker_id": "wk_local_cuda_3c30d642",
+        "provider": "local_cuda",
+        "device": "NVIDIA H100 80GB HBM3 (SM90)",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 0.0,
+        "shards": 147,
+        "agents": 2062,
+        "s1_calls": 2062,
+        "s2_calls": 0,
+        "elapsed_ms_total": 3125.19,
+        "share_pct": 42.96,
+        "effective_agents_per_sec": 659.8
+      },
+      "Hot-Node-2": {
+        "worker_id": "wk_local_cuda_f6c0bdb4",
+        "provider": "local_cuda",
+        "device": "NVIDIA GeForce RTX 5090 (SM120)",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 1e-05,
+        "shards": 102,
+        "agents": 1190,
+        "s1_calls": 1190,
+        "s2_calls": 0,
+        "elapsed_ms_total": 3226.78,
+        "share_pct": 24.79,
+        "effective_agents_per_sec": 368.79
+      },
+      "Hot-Join-Ascend": {
+        "worker_id": "wk_local_npu_381df967",
+        "provider": "local_npu",
+        "device": "Huawei Ascend 910C 64GB (CANN)",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 3e-05,
+        "shards": 37,
+        "agents": 467,
+        "s1_calls": 467,
+        "s2_calls": 0,
+        "elapsed_ms_total": 1516.14,
+        "share_pct": 9.73,
+        "effective_agents_per_sec": 308.02
+      },
+      "Hot-Join-5090": {
+        "worker_id": "wk_local_cuda_b9b080d5",
+        "provider": "local_cuda",
+        "device": "NVIDIA GeForce RTX 5090 (SM120)",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 1e-05,
+        "shards": 84,
+        "agents": 1081,
+        "s1_calls": 1081,
+        "s2_calls": 0,
+        "elapsed_ms_total": 2907.95,
+        "share_pct": 22.52,
+        "effective_agents_per_sec": 371.74
+      }
+    },
+    "lifecycle_events": [
+      {
+        "event": "hot_join_2_nodes",
+        "at_watermark": 2,
+        "elapsed_s": 2.35
+      },
+      {
+        "event": "pause_yield_node2",
+        "at_watermark": 4,
+        "elapsed_s": 3.85
+      },
+      {
+        "event": "resume_node2_and_drain_node3",
+        "at_watermark": 6,
+        "elapsed_s": 5.37
+      }
+    ]
+  },
+  "exp_r3_stepwise_hard_kill": [
+    {
+      "kill_fraction_label": "0%",
+      "killed_nodes": 0,
+      "surviving_nodes": 4,
+      "ttl_sec": 3,
+      "status": "COMPLETED",
+      "wall_s": 3.571,
+      "total_decisions": 2880,
+      "throughput_ag_s": 806.5,
+      "merkle_verified": true,
+      "zero_step_loss": true
+    },
+    {
+      "kill_fraction_label": "25%",
+      "killed_nodes": 1,
+      "surviving_nodes": 3,
+      "ttl_sec": 3,
+      "status": "COMPLETED",
+      "wall_s": 3.986,
+      "total_decisions": 2880,
+      "throughput_ag_s": 722.53,
+      "merkle_verified": true,
+      "zero_step_loss": true
+    },
+    {
+      "kill_fraction_label": "50%",
+      "killed_nodes": 2,
+      "surviving_nodes": 2,
+      "ttl_sec": 3,
+      "status": "COMPLETED",
+      "wall_s": 6.233,
+      "total_decisions": 2880,
+      "throughput_ag_s": 462.06,
+      "merkle_verified": true,
+      "zero_step_loss": true
+    }
+  ],
+  "exp_r4_fork_scaling": [
+    {
+      "num_agents": 120,
+      "num_shards": 6,
+      "from_block_height": 2,
+      "fork_latency_ms_mean": 57.03,
+      "fork_latency_samples_ms": [
+        66.47,
+        57.92,
+        46.7
+      ]
+    },
+    {
+      "num_agents": 300,
+      "num_shards": 23,
+      "from_block_height": 7,
+      "fork_latency_ms_mean": 95.79,
+      "fork_latency_samples_ms": [
+        88.15,
+        108.8,
+        90.42
+      ]
+    },
+    {
+      "num_agents": 600,
+      "num_shards": 41,
+      "from_block_height": 12,
+      "fork_latency_ms_mean": 139.41,
+      "fork_latency_samples_ms": [
+        129.7,
+        163.96,
+        124.58
+      ]
+    },
+    {
+      "num_agents": 1200,
+      "num_shards": 82,
+      "from_block_height": 19,
+      "fork_latency_ms_mean": 237.9,
+      "fork_latency_samples_ms": [
+        251.18,
+        232.53,
+        230.0
+      ]
+    }
+  ]
+}

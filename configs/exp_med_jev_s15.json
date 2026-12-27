@@ -1,0 +1,29 @@
+{
+  "sim_id": "med_ewm_hetero_s15",
+  "domain": "med_jev_care",
+  "model_id": "med-jev-llama3-8b",
+  "num_agents": 320,
+  "num_communities": 8,
+  "min_shard_size": 24,
+  "max_shard_size": 48,
+  "partition_mode": "community",
+  "total_steps": 6,
+  "staleness_window_s": 2,
+  "seed": 42,
+  "action_anchors": {
+    "A": "self_care",
+    "B": "primary_clinic",
+    "C": "tertiary_hospital"
+  },
+  "interventions": [
+    {
+      "step": 4,
+      "end_step": 6,
+      "type": "primary_subsidy_reform",
+      "primary_reimb_rate": 0.85,
+      "primary_reliability": 0.96,
+      "strength": 0.85,
+      "message": "PUBLIC POLICY REFORM: Primary clinics upgraded to 85% URRBMI reimbursement with full essential-drug restocking."
+    }
+  ]
+}

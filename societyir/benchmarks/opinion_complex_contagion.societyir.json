@@ -1,0 +1,2150 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir_core_v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "opinion_complex_contagion_v1",
+    "title": "Opinion & Complex Contagion Rumor Diffusion vs Official Debunk Benchmark",
+    "description": "Domain L/G stratified trust-conformity complex contagion benchmark on a Watts-Strogatz (1998) small-world + Holland et al. (1983) SBM + official broadcast multiplex network using K8 double-buffered Granovetter (1978) + Centola (2010/2018) complex contagion (fractional AND absolute reinforcement thresholds, zero Read-After-Write hazards).",
+    "domain": "L/G",
+    "version": "1.0.0",
+    "authors": [
+      "SocietyIR Benchmark Suite"
+    ],
+    "tags": [
+      "domain_L",
+      "domain_G",
+      "K8",
+      "complex_contagion",
+      "watts_strogatz",
+      "debunk"
+    ],
+    "root_seed": 202603,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": 10000,
+    "system_accounts": [
+      "@treasury",
+      "@sink",
+      "@escrow",
+      "@tax_pool",
+      "@external_source",
+      "@external_sink"
+    ]
+  },
+  "types": {
+    "attention_tokens": {
+      "name": "attention_tokens",
+      "kind": "count",
+      "unit": "token",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Conserved citizen verification attention budget."
+    },
+    "basis_points": {
+      "name": "basis_points",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 4,
+      "min_value": 0,
+      "max_value": 10000,
+      "description": "Fixed-point fractional threshold / trust scale."
+    },
+    "debunk_reach_count": {
+      "name": "debunk_reach_count",
+      "kind": "count",
+      "unit": "citizen",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Count of citizens reached by authoritative debunk broadcasts."
+    }
+  },
+  "population": {
+    "mode": "exact_quota_stratified",
+    "generator": "exact_quota_stratified",
+    "seed": 202603,
+    "total_agents": 48,
+    "total": 48,
+    "roles": {
+      "low_trust_conformist": {
+        "role_id": "low_trust_conformist",
+        "name": "Low-Trust High-Conformity Citizen",
+        "quota": 16,
+        "is_hub": false
+      },
+      "medium_trust_moderate": {
+        "role_id": "medium_trust_moderate",
+        "name": "Medium-Trust Moderate Citizen",
+        "quota": 16,
+        "is_hub": false
+      },
+      "high_trust_skeptic": {
+        "role_id": "high_trust_skeptic",
+        "name": "High-Trust Analytic Skeptic",
+        "quota": 15,
+        "is_hub": false
+      },
+      "official_media": {
+        "role_id": "official_media",
+        "name": "Authoritative Official Media Hub",
+        "quota": 1,
+        "is_hub": true
+      }
+    },
+    "strata": [
+      {
+        "name": "low_trust_conformist",
+        "role": "low_trust_conformist",
+        "prefix": "citizen_lt",
+        "weight": 16,
+        "attributes": {
+          "authority_trust_bp": 2200,
+          "conformity_bp": 8200,
+          "frac_thresh_bp": 2000,
+          "abs_thresh": 2,
+          "rumor_believed": false
+        }
+      },
+      {
+        "name": "medium_trust_moderate",
+        "role": "medium_trust_moderate",
+        "prefix": "citizen_mt",
+        "weight": 16,
+        "attributes": {
+          "authority_trust_bp": 5500,
+          "conformity_bp": 5500,
+          "frac_thresh_bp": 2600,
+          "abs_thresh": 2,
+          "rumor_believed": false
+        }
+      },
+      {
+        "name": "high_trust_skeptic",
+        "role": "high_trust_skeptic",
+        "prefix": "citizen_ht",
+        "weight": 15,
+        "attributes": {
+          "authority_trust_bp": 8400,
+          "conformity_bp": 3200,
+          "frac_thresh_bp": 3400,
+          "abs_thresh": 3,
+          "rumor_believed": false
+        }
+      },
+      {
+        "name": "official_media",
+        "role": "official_media",
+        "prefix": "media_auth",
+        "weight": 1,
+        "attributes": {
+          "authority_trust_bp": 9800,
+          "conformity_bp": 1000,
+          "frac_thresh_bp": 10000,
+          "abs_thresh": 99,
+          "rumor_believed": false
+        }
+      }
+    ],
+    "default_ledgers": {
+      "attention_tokens": 100
+    },
+    "role_relations": [
+      {
+        "source_role": "official_media",
+        "target_role": "high_trust_skeptic",
+        "relation": "authoritative_debunk_channel",
+        "symmetric": false,
+        "layer_id": "official_media_broadcast",
+        "strength_bp": 9200
+      },
+      {
+        "source_role": "official_media",
+        "target_role": "medium_trust_moderate",
+        "relation": "authoritative_debunk_channel",
+        "symmetric": false,
+        "layer_id": "official_media_broadcast",
+        "strength_bp": 7500
+      },
+      {
+        "source_role": "low_trust_conformist",
+        "target_role": "medium_trust_moderate",
+        "relation": "small_world_peer_tie",
+        "symmetric": true,
+        "layer_id": "small_world_peers",
+        "strength_bp": 7500
+      }
+    ]
+  },
+  "resources": {
+    "attention_tokens": {
+      "name": "attention_tokens",
+      "asset": "attention_tokens",
+      "kind": "CONSERVED",
+      "unit": "token",
+      "allow_negative": false,
+      "description": "Conserved citizen attention token ledger."
+    },
+    "debunk_reach": {
+      "name": "debunk_reach",
+      "asset": "debunk_reach_count",
+      "kind": "MONOTONIC_COUNTER",
+      "unit": "citizen",
+      "description": "Monotonic counter of official debunk reach."
+    }
+  },
+  "public_state": {
+    "rumor_topic": "unverified_food_additive_alarm",
+    "rumor_seeded": false,
+    "rumor_seed_tick": 1,
+    "official_debunk_active": false,
+    "debunk_broadcast_tick": null
+  },
+  "clock": {
+    "unit": "tick",
+    "total_ticks": 12,
+    "step_minutes": 30,
+    "phases": [
+      "activate",
+      "observe",
+      "decide",
+      "admit",
+      "resolve",
+      "settle",
+      "publish"
+    ],
+    "max_microsteps": 16,
+    "start_tick": 0
+  },
+  "communication": {
+    "layers": {
+      "small_world_peers": {
+        "layer_id": "small_world_peers",
+        "generator": "watts_strogatz_small_world",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "weight_bp": 7500,
+        "params": {
+          "k": 6,
+          "beta": 0.1
+        }
+      },
+      "interest_communities": {
+        "layer_id": "interest_communities",
+        "generator": "sbm_community",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "weight_bp": 6000,
+        "params": {
+          "intra_p": 0.14,
+          "inter_p": 0.025
+        }
+      },
+      "official_media_broadcast": {
+        "layer_id": "official_media_broadcast",
+        "generator": "broadcast",
+        "representation": "IMPLICIT_DESCRIPTOR",
+        "directed": true,
+        "weight_bp": 9000,
+        "source_roles": [
+          "official_media"
+        ],
+        "params": {
+          "sender_roles": [
+            "official_media"
+          ]
+        }
+      }
+    },
+    "default_delay": 0,
+    "exposure_funnel": {
+      "default_attention_slots": 6,
+      "wearout_threshold": 3
+    }
+  },
+  "observations": {
+    "default": {
+      "view_id": "default",
+      "roles": [
+        "low_trust_conformist",
+        "medium_trust_moderate",
+        "high_trust_skeptic",
+        "official_media"
+      ],
+      "public_fields": [
+        "rumor_topic",
+        "rumor_seeded",
+        "official_debunk_active",
+        "debunk_broadcast_tick"
+      ],
+      "self_fields": [
+        "agent_id",
+        "role",
+        "authority_trust_bp",
+        "conformity_bp",
+        "frac_thresh_bp",
+        "abs_thresh",
+        "rumor_believed"
+      ],
+      "ledgers": [
+        "attention_tokens"
+      ],
+      "layers": [
+        "small_world_peers",
+        "interest_communities",
+        "official_media_broadcast"
+      ],
+      "snapshot_lag": 0
+    }
+  },
+  "intents": {
+    "observe_signal": {
+      "intent_type": "observe_signal",
+      "allowed_roles": [
+        "low_trust_conformist",
+        "medium_trust_moderate",
+        "high_trust_skeptic"
+      ],
+      "fields": {
+        "action": {
+          "type": "str",
+          "default": "OBSERVE_SIGNAL"
+        },
+        "rumor_believed": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "description": "Citizen observes peer rumor signals on multiplex layers."
+    },
+    "broadcast_debunk": {
+      "intent_type": "broadcast_debunk",
+      "allowed_roles": [
+        "official_media"
+      ],
+      "fields": {
+        "action": {
+          "type": "str",
+          "default": "OBSERVE_DEBUNK"
+        },
+        "debunk_active": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "description": "Official media hub monitors or broadcasts authoritative lab verification."
+    }
+  },
+  "decisions": {
+    "citizen_contagion_decision": {
+      "decision_id": "citizen_contagion_decision",
+      "roles": [
+        "low_trust_conformist",
+        "medium_trust_moderate",
+        "high_trust_skeptic"
+      ],
+      "cognitive_mode": "rule_based",
+      "observation_view": "default",
+      "allowed_intents": [
+        "observe_signal"
+      ],
+      "priority": 10,
+      "enabled": true
+    },
+    "official_media_decision": {
+      "decision_id": "official_media_decision",
+      "roles": [
+        "official_media"
+      ],
+      "cognitive_mode": "rule_based",
+      "observation_view": "default",
+      "allowed_intents": [
+        "broadcast_debunk"
+      ],
+      "priority": 5,
+      "enabled": true
+    }
+  },
+  "constraints": {
+    "hard": [
+      {
+        "id": "valid_tick_nonneg",
+        "kind": "hard",
+        "scope": "batch",
+        "expr": "tick >= 0",
+        "on_violation": "reject",
+        "message": "Logical tick must be non-negative."
+      }
+    ]
+  },
+  "institutions": {
+    "rumor_complex_contagion": {
+      "institution_id": "rumor_complex_contagion",
+      "version": 1,
+      "phase": "resolve",
+      "priority": 10,
+      "kernel": "std.flow.contagion@1",
+      "intent_types": [
+        "observe_signal",
+        "broadcast_debunk"
+      ],
+      "input_intents": [
+        "observe_signal",
+        "broadcast_debunk"
+      ],
+      "staleness_class": "DYNAMIC_TIGHTEN",
+      "params": {
+        "mode": "complex_contagion",
+        "contagion_mode": "complex",
+        "rule": "AND",
+        "state_field": "rumor_believed",
+        "default_frac_thresh_bp": 2600,
+        "default_abs_thresh": 2,
+        "graph_layer": "small_world_peers",
+        "in_edges": {
+          "citizen_ht_0000": [
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              6000
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_ht_0001": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0004",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              6000
+            ],
+            [
+              "citizen_mt_0015",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_ht_0002": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              6000
+            ],
+            [
+              "citizen_ht_0011",
+              6000
+            ],
+            [
+              "citizen_ht_0014",
+              6000
+            ],
+            [
+              "citizen_lt_0005",
+              6000
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_ht_0003": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_ht_0004",
+              7500
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ]
+          ],
+          "citizen_ht_0004": [
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_ht_0012",
+              6000
+            ],
+            [
+              "citizen_mt_0002",
+              6000
+            ],
+            [
+              "citizen_mt_0009",
+              6000
+            ]
+          ],
+          "citizen_ht_0005": [
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0004",
+              7500
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0004",
+              6000
+            ],
+            [
+              "citizen_mt_0005",
+              6000
+            ],
+            [
+              "citizen_mt_0006",
+              6000
+            ],
+            [
+              "citizen_mt_0007",
+              6000
+            ]
+          ],
+          "citizen_ht_0006": [
+            [
+              "citizen_ht_0003",
+              7500
+            ],
+            [
+              "citizen_ht_0004",
+              7500
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_ht_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0004",
+              7500
+            ]
+          ],
+          "citizen_ht_0007": [
+            [
+              "citizen_ht_0004",
+              7500
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_ht_0008": [
+            [
+              "citizen_ht_0000",
+              6000
+            ],
+            [
+              "citizen_ht_0001",
+              6000
+            ],
+            [
+              "citizen_ht_0005",
+              7500
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_ht_0009",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0000",
+              6000
+            ]
+          ],
+          "citizen_ht_0009": [
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_ht_0012",
+              7500
+            ]
+          ],
+          "citizen_ht_0010": [
+            [
+              "citizen_ht_0002",
+              6000
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_ht_0009",
+              7500
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_ht_0012",
+              7500
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ]
+          ],
+          "citizen_ht_0011": [
+            [
+              "citizen_ht_0002",
+              6000
+            ],
+            [
+              "citizen_ht_0008",
+              7500
+            ],
+            [
+              "citizen_ht_0009",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ],
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ]
+          ],
+          "citizen_ht_0012": [
+            [
+              "citizen_ht_0004",
+              6000
+            ],
+            [
+              "citizen_ht_0009",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ],
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              6000
+            ]
+          ],
+          "citizen_ht_0013": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_ht_0010",
+              7500
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_ht_0012",
+              7500
+            ],
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              6000
+            ]
+          ],
+          "citizen_ht_0014": [
+            [
+              "citizen_ht_0002",
+              6000
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_ht_0012",
+              7500
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0000",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0002",
+              7500
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ]
+          ],
+          "citizen_lt_0000": [
+            [
+              "citizen_ht_0008",
+              6000
+            ],
+            [
+              "citizen_ht_0012",
+              7500
+            ],
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0003",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              6000
+            ],
+            [
+              "citizen_lt_0011",
+              6000
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ]
+          ],
+          "citizen_lt_0001": [
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_ht_0013",
+              7500
+            ],
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0000",
+              7500
+            ],
+            [
+              "citizen_lt_0002",
+              7500
+            ],
+            [
+              "citizen_lt_0003",
+              6000
+            ],
+            [
+              "citizen_lt_0004",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              6000
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ],
+            [
+              "citizen_lt_0015",
+              6000
+            ]
+          ],
+          "citizen_lt_0002": [
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0003",
+              7500
+            ],
+            [
+              "citizen_lt_0004",
+              7500
+            ],
+            [
+              "citizen_lt_0005",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              6000
+            ],
+            [
+              "citizen_lt_0014",
+              6000
+            ]
+          ],
+          "citizen_lt_0003": [
+            [
+              "citizen_lt_0000",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              6000
+            ],
+            [
+              "citizen_lt_0002",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              6000
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ]
+          ],
+          "citizen_lt_0004": [
+            [
+              "citizen_ht_0005",
+              6000
+            ],
+            [
+              "citizen_ht_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0002",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ]
+          ],
+          "citizen_lt_0005": [
+            [
+              "citizen_ht_0002",
+              6000
+            ],
+            [
+              "citizen_lt_0002",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              6000
+            ]
+          ],
+          "citizen_lt_0006": [
+            [
+              "citizen_lt_0000",
+              6000
+            ],
+            [
+              "citizen_lt_0003",
+              7500
+            ],
+            [
+              "citizen_lt_0004",
+              7500
+            ],
+            [
+              "citizen_lt_0005",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              6000
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ],
+            [
+              "citizen_mt_0000",
+              6000
+            ],
+            [
+              "citizen_mt_0015",
+              6000
+            ]
+          ],
+          "citizen_lt_0007": [
+            [
+              "citizen_lt_0001",
+              6000
+            ],
+            [
+              "citizen_lt_0003",
+              6000
+            ],
+            [
+              "citizen_lt_0004",
+              7500
+            ],
+            [
+              "citizen_lt_0005",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ]
+          ],
+          "citizen_lt_0008": [
+            [
+              "citizen_ht_0013",
+              6000
+            ],
+            [
+              "citizen_lt_0005",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ]
+          ],
+          "citizen_lt_0009": [
+            [
+              "citizen_lt_0002",
+              6000
+            ],
+            [
+              "citizen_lt_0005",
+              6000
+            ],
+            [
+              "citizen_lt_0006",
+              7500
+            ],
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              6000
+            ],
+            [
+              "citizen_mt_0015",
+              7500
+            ]
+          ],
+          "citizen_lt_0010": [
+            [
+              "citizen_lt_0007",
+              7500
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              6000
+            ],
+            [
+              "citizen_mt_0012",
+              6000
+            ],
+            [
+              "citizen_mt_0014",
+              6000
+            ]
+          ],
+          "citizen_lt_0011": [
+            [
+              "citizen_lt_0000",
+              6000
+            ],
+            [
+              "citizen_lt_0006",
+              6000
+            ],
+            [
+              "citizen_lt_0008",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              6000
+            ]
+          ],
+          "citizen_lt_0012": [
+            [
+              "citizen_ht_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0000",
+              7500
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ]
+          ],
+          "citizen_lt_0013": [
+            [
+              "citizen_ht_0002",
+              6000
+            ],
+            [
+              "citizen_ht_0003",
+              6000
+            ],
+            [
+              "citizen_lt_0000",
+              6000
+            ],
+            [
+              "citizen_lt_0001",
+              6000
+            ],
+            [
+              "citizen_lt_0004",
+              6000
+            ],
+            [
+              "citizen_lt_0006",
+              6000
+            ],
+            [
+              "citizen_lt_0010",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              6000
+            ]
+          ],
+          "citizen_lt_0014": [
+            [
+              "citizen_lt_0002",
+              6000
+            ],
+            [
+              "citizen_lt_0003",
+              7500
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ]
+          ],
+          "citizen_lt_0015": [
+            [
+              "citizen_lt_0001",
+              6000
+            ],
+            [
+              "citizen_lt_0010",
+              6000
+            ],
+            [
+              "citizen_lt_0012",
+              7500
+            ],
+            [
+              "citizen_lt_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              6000
+            ]
+          ],
+          "citizen_mt_0000": [
+            [
+              "citizen_lt_0006",
+              6000
+            ],
+            [
+              "citizen_lt_0009",
+              6000
+            ],
+            [
+              "citizen_lt_0013",
+              7500
+            ],
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ]
+          ],
+          "citizen_mt_0001": [
+            [
+              "citizen_lt_0014",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ]
+          ],
+          "citizen_mt_0002": [
+            [
+              "citizen_ht_0004",
+              6000
+            ],
+            [
+              "citizen_lt_0015",
+              7500
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              6000
+            ],
+            [
+              "citizen_mt_0008",
+              6000
+            ]
+          ],
+          "citizen_mt_0003": [
+            [
+              "citizen_ht_0012",
+              6000
+            ],
+            [
+              "citizen_mt_0000",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              6000
+            ],
+            [
+              "citizen_mt_0010",
+              6000
+            ]
+          ],
+          "citizen_mt_0004": [
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ]
+          ],
+          "citizen_mt_0005": [
+            [
+              "citizen_ht_0005",
+              6000
+            ],
+            [
+              "citizen_lt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              7500
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              6000
+            ]
+          ],
+          "citizen_mt_0006": [
+            [
+              "citizen_ht_0005",
+              6000
+            ],
+            [
+              "citizen_lt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0002",
+              6000
+            ],
+            [
+              "citizen_mt_0003",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              6000
+            ]
+          ],
+          "citizen_mt_0007": [
+            [
+              "citizen_ht_0005",
+              6000
+            ],
+            [
+              "citizen_ht_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0004",
+              7500
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              6000
+            ],
+            [
+              "media_auth_0000",
+              6000
+            ]
+          ],
+          "citizen_mt_0008": [
+            [
+              "citizen_lt_0011",
+              6000
+            ],
+            [
+              "citizen_mt_0002",
+              6000
+            ],
+            [
+              "citizen_mt_0005",
+              7500
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ]
+          ],
+          "citizen_mt_0009": [
+            [
+              "citizen_ht_0004",
+              6000
+            ],
+            [
+              "citizen_mt_0003",
+              6000
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              6000
+            ]
+          ],
+          "citizen_mt_0010": [
+            [
+              "citizen_mt_0003",
+              6000
+            ],
+            [
+              "citizen_mt_0007",
+              7500
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              6000
+            ]
+          ],
+          "citizen_mt_0011": [
+            [
+              "citizen_mt_0007",
+              6000
+            ],
+            [
+              "citizen_mt_0008",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              7500
+            ]
+          ],
+          "citizen_mt_0012": [
+            [
+              "citizen_lt_0010",
+              6000
+            ],
+            [
+              "citizen_lt_0013",
+              6000
+            ],
+            [
+              "citizen_mt_0006",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              7500
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              7500
+            ]
+          ],
+          "citizen_mt_0013": [
+            [
+              "citizen_mt_0001",
+              7500
+            ],
+            [
+              "citizen_mt_0009",
+              6000
+            ],
+            [
+              "citizen_mt_0010",
+              7500
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_mt_0014": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_lt_0010",
+              6000
+            ],
+            [
+              "citizen_mt_0006",
+              6000
+            ],
+            [
+              "citizen_mt_0011",
+              7500
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "citizen_mt_0015": [
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_lt_0006",
+              6000
+            ],
+            [
+              "citizen_lt_0009",
+              7500
+            ],
+            [
+              "citizen_lt_0015",
+              6000
+            ],
+            [
+              "citizen_mt_0005",
+              6000
+            ],
+            [
+              "citizen_mt_0010",
+              6000
+            ],
+            [
+              "citizen_mt_0012",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              7500
+            ],
+            [
+              "media_auth_0000",
+              7500
+            ]
+          ],
+          "media_auth_0000": [
+            [
+              "citizen_ht_0000",
+              7500
+            ],
+            [
+              "citizen_ht_0001",
+              7500
+            ],
+            [
+              "citizen_ht_0002",
+              7500
+            ],
+            [
+              "citizen_ht_0007",
+              7500
+            ],
+            [
+              "citizen_mt_0007",
+              6000
+            ],
+            [
+              "citizen_mt_0013",
+              7500
+            ],
+            [
+              "citizen_mt_0014",
+              7500
+            ],
+            [
+              "citizen_mt_0015",
+              7500
+            ]
+          ]
+        }
+      },
+      "description": "K8 double-buffered synchronous Granovetter + Centola complex contagion (requires BOTH fractional weight threshold AND absolute neighbor count >= k)."
+    }
+  },
+  "events": [
+    {
+      "event_id": "ev_rumor_seed_tick1",
+      "kind": "emit",
+      "topic": "exogenous_emit",
+      "tick": 1,
+      "phase": 0,
+      "payload": {
+        "public_state": {
+          "rumor_seeded": true,
+          "rumor_seed_tick": 1
+        },
+        "agent_patch": {
+          "citizen_lt_0000": {
+            "rumor_believed": true
+          },
+          "citizen_lt_0001": {
+            "rumor_believed": true
+          },
+          "citizen_lt_0002": {
+            "rumor_believed": true
+          },
+          "citizen_lt_0003": {
+            "rumor_believed": true
+          }
+        }
+      }
+    }
+  ],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": [
+      "rumor_complex_contagion"
+    ],
+    "default_escrow_account": "@escrow",
+    "default_sink_account": "@sink",
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_attention_balanced",
+      "kind": "balanced_journal",
+      "asset": "attention_tokens",
+      "severity": "fatal",
+      "description": "Attention tokens remain strictly conserved."
+    },
+    {
+      "invariant_id": "inv_attention_nonneg",
+      "kind": "nonnegative",
+      "resource": "attention_tokens",
+      "asset": "attention_tokens",
+      "severity": "fatal",
+      "description": "No negative citizen attention token balance."
+    }
+  ],
+  "evaluation": {
+    "sample_every_ticks": 1,
+    "checkpoints": [
+      0,
+      1,
+      3,
+      6,
+      11
+    ],
+    "metrics": [
+      {
+        "metric_id": "rumor_believer_count",
+        "name": "rumor_believer_count",
+        "kind": "contagion_prevalence",
+        "description": "Cumulative citizens believing the rumor at each tick."
+      }
+    ],
+    "counterfactuals": [
+      {
+        "id": "cf_official_debunk_tick3",
+        "fork_tick": 3,
+        "description": "Authoritative official_media debunk broadcast at tick 3 elevating epistemic activation thresholds stratified by authority_trust_bp."
+      }
+    ]
+  }
+}

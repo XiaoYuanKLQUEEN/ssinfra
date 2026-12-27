@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Social-Simulation Infra（ssinfra）完整研究与实测验收报告</title>
+<style>
+  :root { --ink:#0f172a; --body:#1e293b; --muted:#64748b; --line:#e2e8f0; --accent:#0284c7; --bg:#f8fafc; }
+  * { box-sizing: border-box; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; background: var(--bg); color: var(--body); margin: 0; padding: 28px; line-height: 1.75; }
+  .wrap { max-width: 1120px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 38px 46px; box-shadow: 0 6px 28px rgba(15,23,42,0.06); }
+  .cover { border-bottom: 2px solid var(--accent); padding-bottom: 18px; margin-bottom: 24px; }
+  .cover h1 { margin: 0 0 8px; font-size: 27px; color: var(--ink); }
+  .cover .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 12px; }
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+  .meta-bar span { background: #f1f5f9; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; color: #334155; }
+  .toc { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px; margin: 18px 0 26px; font-size: 14px; }
+  .toc a { color: var(--accent); text-decoration: none; margin-right: 18px; font-weight: 600; }
+  .toc a:hover { text-decoration: underline; }
+  h2 { margin-top: 38px; font-size: 21px; color: #0369a1; border-left: 5px solid var(--accent); padding-left: 12px; page-break-after: avoid; }
+  h3 { margin-top: 22px; font-size: 16.5px; color: var(--ink); page-break-after: avoid; }
+  .callout { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 18px; margin: 16px 0; color: #0c4a6e; font-size: 14px; }
+  .warn-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 14px 18px; margin: 16px 0; color: #78350f; font-size: 14px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 18px 0; }
+  .kpi { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .kpi .num { font-size: 24px; font-weight: 800; color: var(--accent); }
+  .kpi .lbl { font-size: 12.8px; color: #475569; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 9px 11px; text-align: left; }
+  th { background: #f1f5f9; color: #334155; font-weight: 700; }
+  tr:nth-child(even) td { background: #fcfdff; }
+  .ok { display: inline-block; background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .mid { display: inline-block; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  figure { margin: 18px 0 22px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { font-size: 13px; color: #475569; margin-top: 8px; text-align: left; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border-left: 3px solid #94a3b8; }
+  code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12.8px; }
+  pre { background: #0f172a; color: #7dd3fc; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .wrap { border: none; box-shadow: none; padding: 10px; }
+    .toc { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cover">
+    <h1>Social-Simulation Infra（ssinfra）完整研究与实测验收报告</h1>
+    <p class="sub">异构算力组装与稳定性 · 「快→慢→回快」习惯化决策逻辑 · 多场景十年长程实测 · 五维公理化评测</p>
+    <div class="meta-bar">
+      <span><b>版本</b>：ssinfra v0.7</span>
+      <span><b>中央大脑</b>：sensecore-cpu (2 vCPU / 8 GiB)</span>
+      <span><b>异构算力池</b>：2× H100 80GB (SM90) + 2× RTX 5090 32GB (SM120)</span>
+      <span><b>决策模型</b>：Med-Jev-Llama3-8B (BF16)</span>
+      <span><b>累计真实 LLM 决策</b>：&gt; 764,000 次</span>
+    </div>
+  </div>
+
+  <div class="toc">
+    <b>目录导航：</b>
+    <a href="#ch1">第一章 异构算力组装与稳定性</a>
+    <a href="#ch2">第二章 习惯化快慢思考逻辑与消融</a>
+    <a href="#ch3">第三章 多场景泛化与十年长程评估</a>
+    <a href="#ch4">第四章 五维公理化评测体系</a>
+    <a href="#ch5">第五章 平台入口与后续路线</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="num">901 人次/秒</div><div class="lbl">4 卡异构云端峰值吞吐（万人 3 轮 42.4 秒）</div></div>
+    <div class="kpi"><div class="num">稳 27.3 倍</div><div class="lbl">N=100 扩至 10,000，跨种子波动 ±5.97% → ±0.22%</div></div>
+    <div class="kpi"><div class="num">r = 0.9555</div><div class="lbl">习惯化快慢思考与全程慢思考轨迹相关度（省 85.2% S2、快 4.69×）</div></div>
+    <div class="kpi"><div class="num">5 / 5 通过</div><div class="lbl">五维公理全部达标，跨架构 JSD 仅 0.00009–0.00039 (Grade A)</div></div>
+  </div>
+
+  <h2 id="ch1">第一章：异构算力的组装架构与稳定性实测</h2>
+
+  <h3>1.1 如何组装异构算力（CPU 中央大脑 + 众包算力池）</h3>
+  <p>整个系统解耦为两层：<b>云端 CPU（<code>sensecore-cpu:18080</code>）充当总控大脑</b>，负责社会网络切分、任务派发、上岗准入考试、租约故障转派与链式存档；<b>异构 GPU/NPU 节点作为可插拔的众包算力池</b>，只需运行一条 <code>ssinfra join</code> 命令完成校准即可按自身速度领单干活：</p>
+  <ul>
+    <li><b>社区圈层子图切分</b>：强关系聚在微片内、弱关系作为跨机切口，实测跨机连线仅 <b>0.67%–1.00%</b>（随机乱切为 88.75%），砍掉 <b>99%</b> 跨机同步开销。</li>
+    <li><b>有界异步协同（窗口 S）</b>：快卡不必停等慢卡，实测 H100 + RTX 5090 异步混跑（S=2）吞吐达 <b>71.2 ag/s</b>（较单卡提速 <b>1.42×</b>），轨迹偏差仅 <code>0.00134</code>。</li>
+    <li><b>上岗 Canary 校准 + 信誉积分账本</b>：新卡先考 6 道基准题（JSD ≤ 0.02 评 Grade A）才准接单，实时核算信誉分与算力积分。</li>
+    <li><b>链式紧凑存档 + 零拷贝分叉</b>：每步增量哈希串联，10,000 人全链仅占 <b>7.92 KB/人</b>，支持 <b>28–223 ms</b> 原地平行世界政策分叉。</li>
+  </ul>
+
+  <h3>1.2 稳定性实测一：节点动态申请加入、优雅退出与突发拔线自愈</h3>
+  <p>在 <b>2,000 人 × 12 步</b> 仿真运行期间，对云端真卡连续执行：1 卡起步（289 ag/s）→ <b>0.17 秒热加入 2 张 RTX 5090</b> → <b>热加入第 2 张 H100（4 卡峰值 842 ag/s）</b> → <b>RTX 5090-A 优雅申请退出（drain + leave）</b> → <b>强杀 RTX 5090-B 模拟宕机自动转派（稳守 602 ag/s）</b> → <b>热重连回归</b>。全程 <b>0 报错、0 丢步、53 个区块 100% 校验通过</b>。</p>
+  <figure>
+    <img src="grand_12step_benchmark/fig2_elastic_join_leave_failover.png" alt="弹性上下线与容错曲线" />
+    <figcaption><b>图 1-1（读图指南）：</b>浅蓝柱表示实时在线 GPU 数（1→3→4→3→2→3），深绿线为实时吞吐速度。无论加卡、退卡还是突然拔线，系统均平滑自适应且从未中断。</figcaption>
+  </figure>
+
+  <h3>1.3 稳定性实测二：万级规模 Scaling Law（N = 100 → 10,000，210,185 次真实决策）</h3>
+  <table>
+    <thead><tr><th>规模 N</th><th>种子数</th><th>平均吞吐 (ag/s)</th><th>峰值 (ag/s)</th><th>跨种子宏观 Std</th><th>弱势 Q1 Std</th><th>政策效应 (±95%CI)</th><th>政策 SNR</th><th>边切率</th><th>单人账本</th></tr></thead>
+    <tbody>
+      <tr><td><b>100</b></td><td>5</td><td>394.8</td><td>444.4</td><td><b>5.97 pp</b></td><td><b>8.54 pp</b></td><td>+9.2 ± 5.8 pp</td><td>3.1</td><td>0.0089</td><td>8.24 KB</td></tr>
+      <tr><td><b>300</b></td><td>5</td><td>652.3</td><td>695.0</td><td>0.56 pp</td><td>3.59 pp</td><td>+1.7 ± 3.4 pp</td><td>1.0</td><td>0.0104</td><td>7.40 KB</td></tr>
+      <tr><td><b>1,000</b></td><td>5</td><td>709.2</td><td>749.6</td><td>1.87 pp</td><td>2.70 pp</td><td>+1.1 ± 1.0 pp</td><td>2.1</td><td>0.0068</td><td>9.54 KB</td></tr>
+      <tr><td><b>3,000</b></td><td>3</td><td>757.3</td><td><b>768.8</b></td><td>0.23 pp</td><td>3.58 pp</td><td>+1.5 ± 0.5 pp</td><td><b>6.5</b></td><td>0.0068</td><td>8.64 KB</td></tr>
+      <tr><td><b>10,000</b></td><td>2</td><td>692.3</td><td>707.3</td><td><b>0.22 pp</b></td><td><b>0.41 pp</b></td><td><b>+2.2 ± 0.7 pp</b></td><td><b>6.2</b></td><td><b>0.0067</b></td><td><b>7.92 KB</b></td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="scaling_law_10k/fig_scaling_law_10k.png" alt="万级 Scaling Law" />
+    <figcaption><b>图 1-2（读图指南）：</b>随着人数从 100 扩到 10,000：吞吐翻倍至 769 ag/s（图 A）；宏观波动缩小 <b>27.3 倍</b>、弱势 Q1 群体波动缩小 <b>21 倍</b>（图 B）；政策置信区间从 ±5.8pp 收窄至 ±0.7pp、信噪比翻倍至 6.2–6.5（图 C）；边切率锁死 0.67%、存储仅 7.9 KB/人（图 D）。</figcaption>
+  </figure>
+
+  <h2 id="ch2">第二章：决策逻辑——「快 → 慢 → 习惯化回快」及其有效性实证</h2>
+
+  <h3>2.1 核心认知机制：Adaptive Habituation System 1.5</h3>
+  <p>严格遵循原方案的 JEFF 概率决策契约（画像 + 公开/私有上下文 + 政策干预 → 和为 1 的概率分布），引入心理学双加工与习惯化迁移机制：<b>常规稳态走快思考（System 1）</b> → <b>新政策/新危机刚到来的前 2 步自动切慢思考（System 2）深度推理并把新偏好沉淀进个体记忆</b> → <b>适应后自动退回快思考高速运行</b>。</p>
+
+  <h3>2.2 到底有没有帮助？—— 三年（36 个月，N=600）三路严格消融</h3>
+  <table>
+    <thead><tr><th>决策逻辑方案</th><th>85% 报销后平均基层首诊</th><th>与全程慢思考相关系数 r</th><th>平均误差 (MAE)</th><th>慢思考 S2 占比</th><th>3 年耗时</th><th>提速倍数</th></tr></thead>
+    <tbody>
+      <tr><td>① 纯快思考 (<code>fast_only</code>)</td><td>38.5%</td><td>0.5461</td><td>21.47 pp</td><td>0.0%</td><td>30.8 s</td><td>—</td></tr>
+      <tr><td>② 传统全程政策慢思考 (<code>novelty_stakes</code>)</td><td><b>67.6%</b></td><td>1.0000 (金标准)</td><td>0.00 pp</td><td><b>84.3%</b></td><td>243.3 s</td><td>1.00×</td></tr>
+      <tr><td><b>③ 习惯化快慢自适应 (Ours: 快→慢→回快)</b></td><td><b>63.3%</b> (还原 94%)</td><td><b>0.9555</b></td><td><b>4.49 pp</b></td><td><b>12.5% (省 85.2%)</b></td><td><b>51.9 s</b></td><td><b>4.69×</b></td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="ten_year_habituation_study/fig1_habituation_ablation.png" alt="三年习惯化消融" />
+    <figcaption><b>图 2-1（读图指南）：</b>图 A 显示纯快思考面对 85% 报销几乎无反应，而我们的蓝线紧贴全程慢思考（r=0.9555）；图 B 显示蓝线仅在第 7–8 月和第 13–14 月新事件刚来时拉起慢思考脉冲，适应后立即归零；图 C 证明省去 85.2% 慢思考算力、提速 4.69 倍。</figcaption>
+  </figure>
+
+  <figure>
+    <img src="ten_year_habituation_study/fig3_ten_year_compute_summary.png" alt="十年算力构成" />
+    <figcaption><b>图 2-2（读图指南）：</b>在三大场景各 10 年（120 个月、36 万次决策）中，全周期仅 <b>7.2%–7.6%</b> 消耗慢思考，<b>73.3%</b> 由“慢思考后内化的习惯快思考”承担，4 卡持续吞吐达 495–562 ag/s（3.5–4 分钟跑完 10 年）。</figcaption>
+  </figure>
+
+  <h2 id="ch3">第三章：多场景泛化表现与真实世界基准（Ground Truth）评估</h2>
+  <p>我们在同一套云端底座上验证了三大社会科学场景，并分别锚定权威实证基准：<b>医疗医保（中国国家卫健委 2023–2024 基层首诊 ~52% 公报）</b>、<b>公卫谣言（MIT <i>Science</i> 2018 300 万人谣言研究）</b>、<b>数字银行挤兑（美联储/FDIC 2023 硅谷银行 SVB 单日 25% 挤兑与 100% 兜底事件）</b>。</p>
+
+  <figure>
+    <img src="grand_12step_benchmark/fig1_three_scenarios_12step.png" alt="三场景12步政策分叉" />
+    <figcaption><b>图 3-1（2,000 人 × 12 步实证分叉）：</b>谣言与金融场景均 3/3 命中真实规律（恐慌飙升 75 → 医生辟谣腰斩至 22；挤兑导致准备金率跌破 8% 红线至 6.91% CRISIS → 央行 100% 兜底拉回 32.17% HEALTHY）；医保纯快思考对照则凸显了慢思考的必要性。</figcaption>
+  </figure>
+
+  <figure>
+    <img src="ten_year_habituation_study/fig2_ten_year_longitudinal.png" alt="三场景十年长程演化" />
+    <figcaption><b>图 3-2（三大场景 10 年 / 120 个月完整长程演化）：</b>开启习惯化快慢思考后，三大场景在 Y3 第一轮危机、Y4–6 结构性改革、Y7 二次冲击、Y8–10 长期巩固的 4 个转折点均精准触发紫色慢思考脉冲，随后回落快思考高速运行，清晰呈现出医保改革后 64.5%→50.9% 贴近卫健委 52% 基准、谣言辟谣后恐慌压至 5–8、央行兜底将准备金从 2.57% 拉至 36.9% 等完整十年周期。</figcaption>
+  </figure>
+
+  <h3>3.1 严格统计检验（10 年时间序列 Welch t 检验与 Cohen's d 效应量）</h3>
+  <table>
+    <thead><tr><th>场景</th><th>对比转折时期</th><th>变化前</th><th>变化后</th><th>实际变化</th><th>t 值</th><th>p 值</th><th>Cohen's d</th><th>判决</th></tr></thead>
+    <tbody>
+      <tr><td>医保</td><td>Y3 缺药 vs Y1–2 稳态 (基层%)</td><td>35.93%</td><td>32.14%</td><td>-3.79 pp</td><td>-1.94</td><td>0.0529</td><td>-0.92</td><td><span class="mid">方向对/边缘显著</span></td></tr>
+      <tr><td>医保</td><td>Y4–6 85%报销 vs Y3 危机 (基层%)</td><td>32.14%</td><td>57.31%</td><td><b>+25.16 pp</b></td><td>+11.31</td><td><b>&lt; 0.0001</b></td><td><b>+3.72</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>医保</td><td>Y4–6 85%报销 vs Y1–2 稳态 (基层%)</td><td>35.93%</td><td>57.31%</td><td><b>+21.37 pp</b></td><td>+17.76</td><td><b>&lt; 0.0001</b></td><td><b>+3.94</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>谣言</td><td>Y3 假药谣言 vs Y1–2 稳态 (恐慌)</td><td>46.45</td><td>66.95</td><td><b>+20.50</b></td><td>+12.72</td><td><b>&lt; 0.0001</b></td><td><b>+5.82</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>谣言</td><td>Y4–6 医生辟谣 vs Y3 谣言 (恐慌)</td><td>66.95</td><td>6.14</td><td><b>-60.81</b></td><td>-38.27</td><td><b>&lt; 0.0001</b></td><td><b>-19.09</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>谣言</td><td>Y7 AI 伪造冲击 vs Y4–6 (恐慌)</td><td>6.14</td><td>58.99</td><td><b>+52.85</b></td><td>+28.73</td><td><b>&lt; 0.0001</b></td><td><b>+14.88</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>金融</td><td>Y3 SVB 挤兑 vs Y1–2 稳态 (提现%)</td><td>30.27%</td><td>58.18%</td><td><b>+27.92 pp</b></td><td>+9.83</td><td><b>&lt; 0.0001</b></td><td><b>+4.30</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>金融</td><td>Y3 SVB 挤兑 vs Y1–2 稳态 (准备金%)</td><td>17.71%</td><td>2.57%</td><td><b>-15.14 pp</b></td><td>-23.33</td><td><b>&lt; 0.0001</b></td><td><b>-9.09</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>金融</td><td>Y4–6 央行兜底 vs Y3 挤兑 (准备金%)</td><td>2.57%</td><td>35.35%</td><td><b>+32.78 pp</b></td><td>+53.13</td><td><b>&lt; 0.0001</b></td><td><b>+21.32</b></td><td><span class="ok">极显著</span></td></tr>
+      <tr><td>金融</td><td>Y7 加息紧缩 vs Y4–6 (准备金%)</td><td>35.35%</td><td>16.81%</td><td><b>-18.54 pp</b></td><td>-40.27</td><td><b>&lt; 0.0001</b></td><td><b>-13.52</b></td><td><span class="ok">极显著</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn-box">
+    <b>坦诚的外部效度诊断（两个已知偏差与后续校准方向）：</b>
+    <br>1. <b>和平期起始基线（截距）偏离现实</b>：金融平时提现率 30.3%、谣言平时恐慌 46.5 偏高，医保稳态基层 35.9% 低于全国平均 52%（改革后 57.3% 贴近目标）。原因是金融/谣言直接用医疗微调模型做零样本迁移，尚未做领域截距校准。
+    <br>2. <b>硬政策与软冲击遗忘率需拆分</b>：当前统一设 <code>0.97/月</code> 衰减，导致医保 85% 持续降价期间从 64.5% 缓降至 50.9%；后续只需把“持续价格补贴”设为近零衰减、“口号宣传”保留衰减即可。
+  </div>
+
+  <h2 id="ch4">第四章：五维公理化评测体系全面验收（对应原 Word 文档第三部分）</h2>
+  <table>
+    <thead><tr><th>原方案 5 大评测维度</th><th>检验内容</th><th>医疗医保</th><th>谣言舆情</th><th>金融挤兑</th><th>综合验收</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. 方向性 (Directional)</b></td><td>单变量改变补贴/风险/冲击，概率变化方向是否合乎理论</td><td><b>13/13 (100%)</b><br>均值 +0.0536</td><td><b>10/10 (100%)</b><br>均值 +0.0428</td><td><b>8/10 (80%)</b><br>均值 +0.0381</td><td><span class="ok">总 93.9% 通过</span></td></tr>
+      <tr><td><b>2. 无关变量鲁棒性 (Invariance)</b></td><td>只改姓名、编号、无关爱好，决策分布是否保持稳定</td><td><b>15/15 (100%)</b><br>JSD 0.00032 · 翻转 0%</td><td><b>10/10 (100%)</b><br>JSD 0.00038</td><td><b>10/10 (100%)</b><br>JSD 0.00008</td><td><span class="ok">35/35 满分</span></td></tr>
+      <tr><td><b>3. 逻辑传递性 (Transitivity)</b></td><td>有序三元组（重 &gt; 中 &gt; 轻）是否出现偏好循环</td><td><b>0/5 矛盾 (0%)</b><br>5 组严格递增</td><td>—</td><td>—</td><td><span class="ok">0% 偏好循环</span></td></tr>
+      <tr><td><b>4. 采样信度与同分布一致性</b></td><td>个体重复估计稳定性 + 独立抽样群体宏观一致性</td><td>个体 JSD 0.000075<br>同分布 JSD <b>0.00002</b><br>万人 Std <b>±0.22 pp</b></td><td>边切率 0.0100<br>十年轨迹平滑</td><td>边切率 0.0098<br>十年周期稳定</td><td><span class="ok">高信度可复现</span></td></tr>
+      <tr><td><b>5. 跨异构算力一致性</b></td><td>H100 (SM90) vs RTX 5090 (SM120) 及异步混跑偏差</td><td>JSD <b>0.00011</b> (100% 一致)<br>异步偏差 0.00134</td><td>JSD <b>0.00039</b><br>(Grade A)</td><td>JSD <b>0.00009</b> (100% 一致)<br>(Grade A)</td><td><span class="ok">全员 Grade A</span></td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="grand_12step_benchmark/fig3_grand_6d_evaluation.png" alt="五维公理与跨架构评测图" />
+    <figcaption><b>图 4-1（五维公理与跨架构总览）：</b>左图展示三场景方向性、无关变量鲁棒性与跨卡 Top-1 一致率；右图展示 H100 与 RTX 5090 在三场景上的跨架构 JSD 均在 0.00009–0.00039 之间，远低于 0.02 严格容差红线。</figcaption>
+  </figure>
+
+  <h2 id="ch5">第五章：云端平台入口与后续路线</h2>
+  <ul>
+    <li><b>云端 CPU 大脑实时控制台</b>（常驻在线，0 GPU 占用；本机 PowerShell 执行转发后浏览器打开 <code>http://127.0.0.1:18080/console</code>）：
+      <pre>ssh -F C:/Users/guojiamei/HeTao-Access/ssh_config -N -L 18080:127.0.0.1:18080 sensecore-cpu</pre>
+    </li>
+    <li><b>后续三项优化路线</b>：① 拆分硬经济政策与软信息冲击的习惯衰减率；② 为金融与舆情场景接入领域微调模型/基线截距校准；③ 登录后一键接入昇腾 910C 补齐三芯片对照矩阵。</li>
+  </ul>
+</div>
+</body>
+</html>

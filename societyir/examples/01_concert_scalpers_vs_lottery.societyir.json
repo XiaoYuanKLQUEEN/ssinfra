@@ -1,0 +1,288 @@
+{
+  "_section_0_overview": "========================================================================",
+  "$comment": "SocietyIR v1.1 教学示范世界 01：演唱会黄牛外挂抢票 vs 实名公平抽签反事实对比（纯声明式 JSON，零 Python 策略代码，开箱直接 python -m societyir run 可运行！）",
+  "ir_version": "1.1",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.1"
+  },
+
+  "_section_1_world_and_population": "========== 板块一：世界元数据、计量类型与分层人群 ==========",
+  "metadata": {
+    "$comment": "固定 root_seed 确保确定性可复现（R2 种子复现 + R1 逐位精确回放）；中文注释在编译期被剥离，零哈希影响。",
+    "world_id": "showcase_01_concert_scalpers_vs_lottery",
+    "title": "演唱会黄牛外挂抢票 vs 公平抽签机制反事实实验",
+    "description": "展示 B10 Level-k 策略博弈黄牛与 B1 期望效用普通粉丝在 K2 容量分配核（std.allocate.capacity@1）下的抢票博弈：前 2 轮采用手速/外挂优先队列（priority_score），第 2 tick 通过 Enact 规则变更无缝切换为加密地址公平抽签（seeded_lottery），直观反转黄牛垄断。",
+    "domain": "A",
+    "version": "1.1.0",
+    "tags": ["showcase", "concert", "scalper", "lottery", "B10_level_k", "B1_EU", "K2"],
+    "root_seed": 20261101,
+    "determinism_level": "R2_SEEDED_REEXEC"
+  },
+  "types": {
+    "$comment": "所有货币与名额均为精确整数，杜绝浮点舍入漂移。",
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY",
+      "scale": 2,
+      "min_value": 0,
+      "description": "账户余额（单位：分，精确整数）"
+    },
+    "ticket_slot": {
+      "name": "ticket_slot",
+      "kind": "count",
+      "unit": "ticket_slot",
+      "scale": 0,
+      "min_value": 0,
+      "description": "单轮放票名额"
+    }
+  },
+  "population": {
+    "$comment": "精确配额分层抽样：6 名外挂黄牛（高 bot_speed）+ 14 名普通歌迷（低手速），共 20 名智能体。",
+    "mode": "exact_quota_stratified",
+    "total_agents": 20,
+    "roles": {
+      "scalper": {
+        "role_id": "scalper",
+        "name": "职业外挂黄牛",
+        "quota": 6
+      },
+      "fan": {
+        "role_id": "fan",
+        "name": "普通购票歌迷",
+        "quota": 14
+      }
+    },
+    "strata": [
+      {
+        "name": "scalper_stratum",
+        "role": "scalper",
+        "prefix": "scalp",
+        "weight": 6,
+        "attributes": {
+          "bot_speed": 960,
+          "label": "外挂抢票团伙"
+        }
+      },
+      {
+        "name": "fan_stratum",
+        "role": "fan",
+        "prefix": "fan",
+        "weight": 14,
+        "attributes": {
+          "bot_speed": 120,
+          "label": "普通手速歌迷"
+        }
+      }
+    ],
+    "default_ledgers": {
+      "cash": 10000
+    }
+  },
+
+  "_section_2_resources_and_topology": "========== 板块二：守恒资源账本、公共状态与观测边界 ==========",
+  "resources": {
+    "$comment": "cash 为严格复式记账守恒资源；concert_tickets 为每轮重置的稀缺容量名额（每轮放票 6 张）。",
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY",
+      "scale": 2,
+      "allow_negative": false,
+      "initial_balances": {
+        "@treasury": 0
+      }
+    },
+    "concert_tickets": {
+      "name": "concert_tickets",
+      "asset": "ticket_slot",
+      "kind": "CAPACITATED",
+      "unit": "ticket_slot",
+      "capacity": 6,
+      "reset_each_tick": true
+    }
+  },
+  "public_state": {
+    "$comment": "公开售票政策状态：tick 0-1 为手速优先（priority_score），tick 2 起切换为公平抽签（seeded_lottery）。",
+    "allocation_policy": "priority_score",
+    "ticket_price_cent": 800
+  },
+  "clock": {
+    "unit": "round",
+    "total_ticks": 4,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "observations": {
+    "$comment": "角色隔离观测视图：黄牛与歌迷只能看到公开政策、自身余额与自身属性，不可窥探他人私密状态。",
+    "scalper_view": {
+      "view_id": "scalper_view",
+      "role": "scalper",
+      "public_fields": ["allocation_policy", "ticket_price_cent"],
+      "self_fields": ["bot_speed", "label"],
+      "ledgers": ["cash"]
+    },
+    "fan_view": {
+      "view_id": "fan_view",
+      "role": "fan",
+      "public_fields": ["allocation_policy", "ticket_price_cent"],
+      "self_fields": ["bot_speed", "label"],
+      "ledgers": ["cash"]
+    }
+  },
+
+  "_section_3_behavior_and_decisions": "========== 板块三：意图接口与纯声明式心理学行为策略 ==========",
+  "intents": {
+    "$comment": "声明式动作契约：双方均提交统一格式的 request_ticket 意图，由制度核裁决分配与扣款。",
+    "request_ticket": {
+      "intent_type": "request_ticket",
+      "allowed_roles": ["scalper", "fan"],
+      "fields": {
+        "qty": { "type": "int", "min": 1, "required": true },
+        "bot_speed": { "type": "int", "min": 0, "required": true }
+      }
+    }
+  },
+  "decisions": {
+    "$comment": "纯 JSON 声明式行为代数：黄牛使用 B10 Level-k 策略博弈，歌迷使用 B1 期望效用 Logit 决策。",
+    "scalper_decision": {
+      "_comment_theory": "B10 Level-k 深度策略推理（level=2）：黄牛预判竞争对手行为，选择开启高频外挂 bot_burst（bot_speed=990）以碾压手速队列。",
+      "decision_id": "scalper_decision",
+      "role": "scalper",
+      "observation_view": "scalper_view",
+      "allowed_intents": ["request_ticket"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "bot_burst",
+            "intent_type": "request_ticket",
+            "payload": { "qty": 1, "bot_speed": 990 }
+          },
+          {
+            "action_id": "manual_click",
+            "intent_type": "request_ticket",
+            "payload": { "qty": 1, "bot_speed": 150 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "preset.level_k@1",
+        "level": 2,
+        "choice": "argmax",
+        "payoff_matrix": {
+          "bot_burst": { "bot_burst": 6.5, "manual_click": 12.0 },
+          "manual_click": { "bot_burst": 0.5, "manual_click": 4.0 }
+        }
+      }
+    },
+    "fan_decision": {
+      "_comment_theory": "B1 期望效用 Logit（preset.expected_utility_logit@1）：歌迷权衡抢票成功效用与时间成本，以理性概率参与购票。",
+      "decision_id": "fan_decision",
+      "role": "fan",
+      "observation_view": "fan_view",
+      "allowed_intents": ["request_ticket"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "join_queue",
+            "intent_type": "request_ticket",
+            "payload": { "qty": 1, "bot_speed": 120 },
+            "outcomes": [
+              { "prob": 0.45, "payoff": 150.0 },
+              { "prob": 0.55, "payoff": -5.0 }
+            ]
+          },
+          {
+            "action_id": "casual_try",
+            "intent_type": "request_ticket",
+            "payload": { "qty": 1, "bot_speed": 80 },
+            "outcomes": [
+              { "prob": 0.15, "payoff": 150.0 },
+              { "prob": 0.85, "payoff": 0.0 }
+            ]
+          }
+        ]
+      },
+      "strategy": {
+        "op": "preset.expected_utility_logit@1",
+        "temperature": 10.0,
+        "choice": "logit"
+      }
+    }
+  },
+
+  "_section_4_institutions_and_invariants": "========== 板块四：制度核（K2）、政策切换事件与守恒不变量 ==========",
+  "institutions": {
+    "box_office": {
+      "$comment": "K2 容量分配核：每轮放票 6 张，自动校验购票者余额并将 800 分票款守恒划转至 @treasury。",
+      "institution_id": "box_office",
+      "version": 1,
+      "kernel": "std.allocate.capacity@1",
+      "intent_types": ["request_ticket"],
+      "resource_scope": ["concert_tickets", "cash"],
+      "params": {
+        "resource_id": "concert_tickets",
+        "capacity": 6,
+        "method": "priority_score",
+        "score_field": "bot_speed",
+        "allow_partial": false,
+        "collect_fee": true,
+        "unit_cost": 800,
+        "cash_asset": "cash",
+        "fee_account": "@treasury",
+        "enforce_agent_cash": true
+      }
+    }
+  },
+  "events": [
+    {
+      "$comment": "制度反事实政策切换：第 2 轮 Phase 0 生效，票务系统强制由手速排序切换为实名加密公平抽签（seeded_lottery）！",
+      "event_id": "switch_to_fair_lottery_t2",
+      "kind": "emit",
+      "topic": "enact_rule",
+      "tick": 2,
+      "target_phase": 0,
+      "enact_rule": true,
+      "payload": {
+        "institution_id": "box_office",
+        "version": 2,
+        "params": {
+          "method": "seeded_lottery"
+        },
+        "public_state": {
+          "allocation_policy": "seeded_lottery"
+        }
+      }
+    }
+  ],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["box_office"],
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "$comment": "全系统现金双边复式记账零和守恒，任何一分钱不会凭空产生或消失。",
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_cash_nonneg",
+      "kind": "nonnegative",
+      "resource": "cash",
+      "asset": "cash",
+      "severity": "fatal"
+    }
+  ]
+}

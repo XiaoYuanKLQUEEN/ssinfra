@@ -3,17 +3,33 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
+.pytest_cache/
 dist/
 build/
 .venv/
 venv/
 
-# Runtime simulation ledgers & temporary data
+# Runtime simulation ledgers & temporary archives
+runtime/
 ssinfra_data/
 ssinfra_demo_*/
+*.sqlite
 *.sqlite-wal
 *.sqlite-shm
 *.wal
+*.zip
+*.tar.gz
+
+# LaTeX intermediate build artifacts (keep .tex, .bib, figures/, and compiled .pdf)
+paper/latex/*.aux
+paper/latex/*.log
+paper/latex/*.out
+paper/latex/*.bbl
+paper/latex/*.blg
+paper/latex/*.toc
+paper/latex/*.fls
+paper/latex/*.fdb_latexmk
+paper/latex/*.synctex.gz
 
 # OS / Editor
 .DS_Store

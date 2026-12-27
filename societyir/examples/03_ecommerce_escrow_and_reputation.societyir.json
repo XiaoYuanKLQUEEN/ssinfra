@@ -1,0 +1,355 @@
+{
+  "_section_0_overview": "========================================================================",
+  "$comment": "SocietyIR v1.1 教学示范世界 03：电商平台托管争议仲裁 + 商家声誉 EMA 动态衰减 + B6 EWA 经验强化学习（纯声明式 JSON，开箱直接 python -m societyir run 可运行！）",
+  "ir_version": "1.1",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.1"
+  },
+
+  "_section_1_world_and_population": "========== 板块一：世界元数据、计量类型与电商三方主体 ==========",
+  "metadata": {
+    "$comment": "完整演示 K10 跨期协议状态机（下单托管 -> 发起争议 -> 平台仲裁退款）与 macro.reputation_ema_decay@1（精确整数声誉指数移动平均衰减）以及 B6 EWA 强化学习的协同闭环。",
+    "world_id": "showcase_03_ecommerce_escrow_reputation",
+    "title": "电商担保托管争议仲裁与商家声誉 EMA 演化实验",
+    "description": "买家在 tick 0 将 300 元订单资金锁定至 @escrow 托管账户，tick 1 发现货不对板发起 DISPUTE 争议，tick 2 平台仲裁员裁决 ARBITRATE_REFUND 全额退款同时买家提交差评拉低商家声誉；商家通过 B6 EWA 强化学习在多轮评价交互中持续更新吸引力记忆（BehaviorMemoryStore）。",
+    "domain": "A",
+    "version": "1.1.0",
+    "tags": ["showcase", "ecommerce", "escrow", "reputation_ema", "B6_EWA", "K10", "macro"],
+    "root_seed": 20261103,
+    "determinism_level": "R2_SEEDED_REEXEC"
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY",
+      "scale": 2,
+      "min_value": 0,
+      "description": "电商平台资金账本（单位：元/精确整数）"
+    }
+  },
+  "population": {
+    "$comment": "三方角色：1 名消费者（buyer）、1 名电商商家（merchant）、1 名平台仲裁员（arbitrator）。",
+    "mode": "exact_quota_stratified",
+    "total_agents": 3,
+    "roles": {
+      "buyer": {
+        "role_id": "buyer",
+        "name": "平台消费者",
+        "quota": 1
+      },
+      "merchant": {
+        "role_id": "merchant",
+        "name": "入驻电商商家",
+        "quota": 1
+      },
+      "arbitrator": {
+        "role_id": "arbitrator",
+        "name": "平台客服仲裁员",
+        "quota": 1
+      }
+    },
+    "strata": [
+      {
+        "name": "buyer_stratum",
+        "role": "buyer",
+        "prefix": "buy",
+        "weight": 1,
+        "attributes": { "reputation_bp": 8000 }
+      },
+      {
+        "name": "merchant_stratum",
+        "role": "merchant",
+        "prefix": "mer",
+        "weight": 1,
+        "attributes": { "reputation_bp": 8000 }
+      },
+      {
+        "name": "arbitrator_stratum",
+        "role": "arbitrator",
+        "prefix": "arb",
+        "weight": 1,
+        "attributes": { "reputation_bp": 9500 }
+      }
+    ],
+    "default_ledgers": {
+      "cash": 500
+    }
+  },
+
+  "_section_2_resources_and_topology": "========== 板块二：资金守恒账本（含 @escrow 托管专户）与观测视图 ==========",
+  "resources": {
+    "$comment": "系统账户 @escrow 托管冻结资金，保证 下单冻结 -> 仲裁退款 全流程零和守恒。",
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY",
+      "scale": 2,
+      "allow_negative": false,
+      "initial_balances": {
+        "@escrow": 0
+      }
+    }
+  },
+  "public_state": {
+    "platform_name": "SocietyMall_Escrow_v1"
+  },
+  "clock": {
+    "unit": "day",
+    "total_ticks": 4,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "observations": {
+    "buyer_view": {
+      "view_id": "buyer_view",
+      "role": "buyer",
+      "public_fields": ["platform_name"],
+      "self_fields": ["reputation_bp"],
+      "ledgers": ["cash"]
+    },
+    "merchant_view": {
+      "view_id": "merchant_view",
+      "role": "merchant",
+      "public_fields": ["platform_name"],
+      "self_fields": ["reputation_bp"],
+      "ledgers": ["cash"]
+    },
+    "arbitrator_view": {
+      "view_id": "arbitrator_view",
+      "role": "arbitrator",
+      "public_fields": ["platform_name"],
+      "self_fields": ["reputation_bp"],
+      "ledgers": ["cash"]
+    }
+  },
+
+  "_section_3_behavior_and_decisions": "========== 板块三：跨期状态切换（regime_switch）与 B6 EWA 强化学习 ==========",
+  "intents": {
+    "escrow_op": {
+      "intent_type": "escrow_op",
+      "allowed_roles": ["buyer", "merchant", "arbitrator"]
+    },
+    "endorse": {
+      "intent_type": "endorse",
+      "allowed_roles": ["buyer", "merchant"]
+    },
+    "noop": {
+      "intent_type": "noop",
+      "allowed_roles": ["buyer", "merchant", "arbitrator"]
+    }
+  },
+  "decisions": {
+    "buyer_lifecycle": {
+      "_comment_theory": "采用 regime_switch 状态切换组合子：Day 0 创建 300 元担保托管订单 -> Day 1 发起争议 -> Day 2 起提交差评反馈（2000 bp）驱动商家声誉下降。",
+      "decision_id": "buyer_lifecycle",
+      "role": "buyer",
+      "observation_view": "buyer_view",
+      "allowed_intents": ["escrow_op", "endorse", "noop"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "create_order",
+            "intent_type": "escrow_op",
+            "payload": {
+              "action": "CREATE_ESCROW",
+              "negotiation_id": "ord_2026_001",
+              "seller": "mer_0000",
+              "amount": 300,
+              "arbitrator": "arb_0000"
+            },
+            "features": { "stage0": 10.0, "stage1": 0.0, "stage2": 0.0 }
+          },
+          {
+            "action_id": "file_dispute",
+            "intent_type": "escrow_op",
+            "payload": {
+              "action": "DISPUTE",
+              "negotiation_id": "ord_2026_001"
+            },
+            "features": { "stage0": 0.0, "stage1": 10.0, "stage2": 0.0 }
+          },
+          {
+            "action_id": "leave_low_rating",
+            "intent_type": "endorse",
+            "payload": {
+              "target_id": "mer_0000",
+              "score_bp": 2000
+            },
+            "features": { "stage0": 0.0, "stage1": 0.0, "stage2": 10.0 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.combine.regime_switch@1",
+        "branches": [
+          {
+            "name": "day0_place_order",
+            "guard": "tick == 0",
+            "strategy": {
+              "op": "std.choice.argmax@1",
+              "input": { "op": "std.value.additive@1", "terms": [{ "feature": "stage0", "weight": 1.0 }] }
+            }
+          },
+          {
+            "name": "day1_raise_dispute",
+            "guard": "tick == 1",
+            "strategy": {
+              "op": "std.choice.argmax@1",
+              "input": { "op": "std.value.additive@1", "terms": [{ "feature": "stage1", "weight": 1.0 }] }
+            }
+          }
+        ],
+        "default": {
+          "name": "post_dispute_review",
+          "strategy": {
+            "op": "std.choice.argmax@1",
+            "input": { "op": "std.value.additive@1", "terms": [{ "feature": "stage2", "weight": 1.0 }] }
+          }
+        }
+      }
+    },
+    "merchant_ewa_learning": {
+      "_comment_theory": "B6 Camerer-Ho EWA 经验加权吸引力学习（preset.ewa_learning@1）：商家在每轮评价互动中仅凭已选动作反馈（chosen_only）迭代更新引擎托管的 BehaviorMemoryStore。",
+      "decision_id": "merchant_ewa_learning",
+      "role": "merchant",
+      "observation_view": "merchant_view",
+      "allowed_intents": ["endorse"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "apologize_and_endorse",
+            "intent_type": "endorse",
+            "payload": { "target_id": "buy_0000", "score_bp": 9000 }
+          },
+          {
+            "action_id": "neutral_response",
+            "intent_type": "endorse",
+            "payload": { "target_id": "buy_0000", "score_bp": 6000 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "preset.ewa_learning@1",
+        "rho": 0.85,
+        "phi": 0.90,
+        "temperature": 0.8,
+        "feedback_mode": "chosen_only",
+        "counterfactual_source": "none"
+      },
+      "feedback": {
+        "reward_expr": "12.0 if feedback.successful else 0.0",
+        "missing": "skip_update"
+      }
+    },
+    "arbitrator_decision": {
+      "_comment_theory": "平台仲裁员在 Day 2 审理争议单 ord_2026_001，签发 ARBITRATE_REFUND 指令将 @escrow 冻结资金全额原路退回买家。",
+      "decision_id": "arbitrator_decision",
+      "role": "arbitrator",
+      "observation_view": "arbitrator_view",
+      "allowed_intents": ["escrow_op", "noop"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "rule_refund",
+            "intent_type": "escrow_op",
+            "payload": {
+              "action": "ARBITRATE_REFUND",
+              "negotiation_id": "ord_2026_001"
+            },
+            "features": { "do_refund": 10.0, "do_idle": 0.0 }
+          },
+          {
+            "action_id": "standby",
+            "intent_type": "noop",
+            "payload": {},
+            "features": { "do_refund": 0.0, "do_idle": 10.0 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.combine.regime_switch@1",
+        "branches": [
+          {
+            "name": "day2_arbitrate_refund",
+            "guard": "tick == 2",
+            "strategy": {
+              "op": "std.choice.argmax@1",
+              "input": { "op": "std.value.additive@1", "terms": [{ "feature": "do_refund", "weight": 1.0 }] }
+            }
+          }
+        ],
+        "default": {
+          "name": "standby_mode",
+          "strategy": {
+            "op": "std.choice.argmax@1",
+            "input": { "op": "std.value.additive@1", "terms": [{ "feature": "do_idle", "weight": 1.0 }] }
+          }
+        }
+      }
+    }
+  },
+
+  "_section_4_institutions_and_invariants": "========== 板块四：K10 托管仲裁协议 + 声誉 EMA 宏 + 资金守恒不变量 ==========",
+  "institutions": {
+    "escrow_service": {
+      "$comment": "K10 跨期协议状态机（escrow_contract 模式）：强制校验订单参与者权限、仲裁员权威与防重复结算。",
+      "institution_id": "escrow_service",
+      "version": 1,
+      "order": 1,
+      "kernel": "std.protocol.bargain@1",
+      "intent_types": ["escrow_op"],
+      "resource_scope": ["cash"],
+      "params": {
+        "institution_id": "escrow_service",
+        "protocol_mode": "escrow_contract",
+        "default_arbitrator": "arb_0000",
+        "escrow_account": "@escrow",
+        "cash_asset": "cash"
+      }
+    },
+    "reputation_system": {
+      "$comment": "AGIL 宏 macro.reputation_ema_decay@1（executable_verified）：按 alpha_bp=2500 对评价做精确整数 EMA 更新，无评价主体按 decay_bp=500 向基准线 5000 衰减。",
+      "institution_id": "reputation_system",
+      "version": 1,
+      "order": 2,
+      "macro": "macro.reputation_ema_decay@1",
+      "params": {
+        "alpha_bp": 2500,
+        "decay_bp": 500,
+        "baseline_bp": 5000,
+        "no_feedback": "decay_to_baseline"
+      }
+    }
+  },
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["escrow_service", "reputation_system"],
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "$comment": "保证买家、商家、仲裁员与 @escrow 账户总额严格守恒且非负。",
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_cash_nonneg",
+      "kind": "nonnegative",
+      "resource": "cash",
+      "asset": "cash",
+      "severity": "fatal"
+    }
+  ]
+}

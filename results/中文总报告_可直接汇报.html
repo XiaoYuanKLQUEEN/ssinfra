@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Social-Simulation Infra 终极中文汇报总报告</title>
+<style>
+  body { font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 28px; line-height: 1.75; }
+  .wrap { max-width: 1120px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 34px 42px; box-shadow: 0 4px 24px rgba(15,23,42,0.06); }
+  h1 { margin-top: 0; font-size: 26px; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 12px; }
+  h2 { margin-top: 34px; font-size: 20px; color: #0369a1; border-left: 4px solid #0284c7; padding-left: 12px; }
+  h3 { font-size: 16px; color: #0f172a; margin-top: 22px; }
+  .callout { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 18px; margin: 16px 0; color: #0c4a6e; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 18px 0; }
+  .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
+  .kpi .num { font-size: 24px; font-weight: 800; color: #0284c7; }
+  .kpi .lbl { font-size: 13px; color: #475569; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+  th, td { border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; }
+  th { background: #f1f5f9; color: #334155; font-weight: 700; }
+  .ok { display: inline-block; background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 10px; margin: 14px 0; }
+  pre { background: #0f172a; color: #7dd3fc; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Social-Simulation Infra（ssinfra）云端长程大规模实测与六维评估中文总报告</h1>
+  <div class="callout">
+    <b>核心总览：</b>完全按照原始三段式架构（CPU 中央大脑 + 异构众包算力池 + JEFF 概率决策与快慢思考 + 五维公理评测），在云端 <b>2× H100 80GB + 2× RTX 5090 32GB（4 卡异构）</b> 上累计完成超过 <b>34 万次真实大模型决策</b>：包括 <b>3 个锚定真实世界实证数据（Ground Truth）的 2,000 人 × 12 步复杂长程场景</b>、<b>100 → 10,000 人万级 Scaling Law</b>、以及 <b>节点动态申请加入 / 优雅退出 / 突发拔线自愈压测</b>。
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="num">901 人次/秒</div><div class="lbl">4 卡异构池实测最高吞吐（2,000 人 × 12 步仅需 26.6 秒）</div></div>
+    <div class="kpi"><div class="num">0.17 秒</div><div class="lbl">新算力节点动态申请加入并完成上岗校准耗时</div></div>
+    <div class="kpi"><div class="num">稳 27 倍</div><div class="lbl">100 人扩到 10,000 人，宏观波动从 ±6.0% 降到 ±0.22%</div></div>
+    <div class="kpi"><div class="num">全员 Grade A</div><div class="lbl">H100 vs RTX 5090 三场景跨架构偏差 0.00009–0.00039</div></div>
+  </div>
+
+  <h2>一、三大真实实证（Ground Truth）锚定场景：2,000 人 × 12 步长程演化</h2>
+  <p>每个场景均包含<b>平稳预热期 → 突发危机冲击 → 第 6 步原地零拷贝分叉对比“不干预” vs “政策介入”</b>，直接对照真实世界权威统计数据：</p>
+  <table>
+    <thead><tr><th>复杂场景</th><th>真实实证对照（Ground Truth）</th><th>速度与分叉耗时</th><th>实测核心结果</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>1. 医保分级诊疗</b><br>（12 个月年度周期）</td>
+        <td>中国国家卫健委（NHC 2023–2024 公报）基层首诊 ~52% 基准</td>
+        <td><b>762 人次/秒</b><br>分叉 0.22 秒</td>
+        <td>纯快思考模式下新政反应偏保守（36.3%→37.3%），<b>开启慢思考（System 1.5）后</b> 85% 报销改革将基层首诊拉升至 <b>64.4%</b>、缺药冲击跌至 28.9%，实证了快慢结合的必要性。</td>
+      </tr>
+      <tr>
+        <td><b>2. 公卫谣言与医生辟谣</b><br>（12 轮危机传播）</td>
+        <td>MIT <i>Science</i> (2018) 300 万人谣言传播研究（恐慌扩散更快、需权威逆转）</td>
+        <td><b>901 人次/秒</b><br>分叉 0.17 秒</td>
+        <td><b>3/3 实证规律全命中</b>：谣言爆发将恐慌从 48 推高至 <b>75</b>，老年/家长圈转发率（36–40%）显著高于医生圈（28%）；医生+疾控联合辟谣分叉将恐慌腰斩至 <b>22.3</b>。</td>
+      </tr>
+      <tr>
+        <td><b>3. 数字银行挤兑与央行兜底</b><br>（12 天金融危机）</td>
+        <td>美联储/FDIC 2023 硅谷银行（SVB）单日 25% 社交挤兑与 100% 兜底事件</td>
+        <td><b>870 人次/秒</b><br>分叉 0.17 秒</td>
+        <td><b>3/3 实证规律全命中</b>：社交圈传闻触发单期 <b>33.96%</b> 存款流失，准备金率击穿 8% 红线跌至 <b>6.91%（CRISIS）</b>；央行 100% 兜底分叉将其拉回 <b>32.17%（HEALTHY）</b>。</td>
+      </tr>
+    </tbody>
+  </table>
+  <img src="grand_12step_benchmark/fig1_three_scenarios_12step.png" alt="三场景12步长程演化" />
+
+  <h2>二、众包算力节点“随时申请加入 / 优雅退出 / 突发拔线自愈”实时压测</h2>
+  <p>在 2,000 人 × 12 步仿真进行中，连续执行 <b>1 卡起步 → 动态热加 2 张 5090 → 动态热加第 2 张 H100（4 卡峰值 842 人次/秒）→ 优雅退卡 → 强杀模拟宕机自动转派 → 热重连回归</b>，全过程 <b>0 报错、0 丢步、53 个链式区块 100% 验真通过</b>：</p>
+  <img src="grand_12step_benchmark/fig2_elastic_join_leave_failover.png" alt="节点动态扩缩容与容错自愈" />
+
+  <h2>三、万级 Scaling Law（100 → 10,000 人：人越多，仿真越稳越准越快）</h2>
+  <img src="scaling_law_10k/fig_scaling_law_10k.png" alt="万级 Scaling Law" />
+
+  <h2>四、全场景六维大型评估总成绩单（5 维公理 + 真实实证对照）</h2>
+  <table>
+    <thead><tr><th>评估维度</th><th>医疗医保</th><th>谣言舆情</th><th>金融挤兑</th><th>总体结论</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. 方向性（DIR）</b></td><td><b>13/13 (100%)</b></td><td><b>10/10 (100%)</b></td><td><b>8/10 (80%)</b></td><td><span class="ok">31/33 (93.9%) 通过</span></td></tr>
+      <tr><td><b>2. 无关变量鲁棒性（INV）</b></td><td><b>15/15 (100%)</b></td><td><b>10/10 (100%)</b></td><td><b>10/10 (100%)</b></td><td><span class="ok">35/35 (100%) 满分</span></td></tr>
+      <tr><td><b>3. 逻辑传递性</b></td><td><b>0/5 矛盾 (0%)</b></td><td>—</td><td>—</td><td><span class="ok">0% 偏好循环</span></td></tr>
+      <tr><td><b>4. 采样信度与稳定性</b></td><td>同分布差异 0.00002</td><td>边切率 0.0100</td><td>边切率 0.0098</td><td><span class="ok">万人波动仅 ±0.22%</span></td></tr>
+      <tr><td><b>5. 跨架构一致性（H100 vs 5090）</b></td><td>JSD <b>0.00011</b> (100% 一致)</td><td>JSD <b>0.00039</b> (Grade A)</td><td>JSD <b>0.00009</b> (100% 一致)</td><td><span class="ok">全员 Grade A</span></td></tr>
+      <tr><td><b>6. 真实实证 Ground Truth 复现</b></td><td>快思考 1/3；开慢思考 <b>3/3</b></td><td><b>3/3 命中 Science 2018</b></td><td><b>3/3 命中 SVB 2023</b></td><td><span class="ok">实证机制清晰</span></td></tr>
+    </tbody>
+  </table>
+  <img src="grand_12step_benchmark/fig3_grand_6d_evaluation.png" alt="六维大型评估总图" />
+
+  <h2>五、核心架构创新：十年（120 个月）长程演化与「快 → 慢 → 回快」习惯化消融</h2>
+  <p>按照双加工理论与习惯化迁移机制，升级为 <b>Adaptive Habituation System 1.5（常规走快思考 → 新事件/新政策刚来切慢思考消化 → 内化进记忆后自动回落快思考）</b>，在 4 张云端异构卡上跑完 <b>424,800 次真实大模型决策</b>：</p>
+  <ul>
+    <li><b>3 年三路消融实证</b>：纯快思考改革基层首诊仅 38.5%（反应迟钝）；传统一直慢思考 67.6% 但消耗 84.3% S2、耗时 243.3 秒；<b>我们的习惯化快慢自适应还原 63.3%（94% 政策效果），同时砍掉 85.2% 慢思考算力（S2 降至 12.5%）、提速 4.7 倍（51.9 秒）！</b></li>
+    <li><b>三大场景各 10 年（120 个月，1,000 人）长程演化</b>：医保、谣言、金融三大场景均在 3.5–4.0 分钟内跑完完整 10 年（平均 <b>495–562 人次/秒</b>），全 10 年仅消耗 <b>7.2%–7.6%</b> 慢思考、<b>73.3%</b> 自动走习惯化快思考，清晰涌现危机爆发、政策跃升与长期边际效用温和衰减规律。</li>
+  </ul>
+  <img src="ten_year_habituation_study/fig1_habituation_ablation.png" alt="三年习惯化消融对比" />
+  <img src="ten_year_habituation_study/fig2_ten_year_longitudinal.png" alt="三大场景十年120个月长程演化" />
+  <img src="ten_year_habituation_study/fig3_ten_year_compute_summary.png" alt="十年算力构成" />
+
+  <h2>六、云端总控平台随时打开方式</h2>
+  <p>云端 CPU 大脑常驻在线（0 GPU 费用），在本机 PowerShell 运行下面命令后打开浏览器访问 <code>http://127.0.0.1:18080/console</code>：</p>
+  <pre>ssh -F C:/Users/guojiamei/HeTao-Access/ssh_config -N -L 18080:127.0.0.1:18080 sensecore-cpu</pre>
+</div>
+</body>
+</html>

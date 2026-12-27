@@ -1,8 +1,12 @@
 """3-Tier Probability Distribution Extraction for Open-Source Fine-Tuned LLMs & APIs.
 
-Tier 1 (guided_logprobs): Exact candidate anchor logprobs from vLLM / vLLM-Ascend / MindIE / vLLM-ROCm.
+Tier 1 (guided_logprobs): Exact candidate anchor logprobs from vLLM / SGLang / vLLM-Ascend / MindIE.
 Tier 2 (topk_logprobs)  : Top-K logprobs from OpenAI-compatible APIs with smooth floor for unseen anchors.
 Tier 3 (mc_sampling)    : K-sample Monte Carlo empirical frequency with Laplace smoothing (black-box APIs).
+
+Fixes leading-whitespace token alignment (e.g., Llama-3 / Qwen3.5 predicting ' A', ' B', ' C' after ':')
+by combining all whitespace variants of each action letter via log-sum-exp rather than letting a
+low-probability bare token shadow the primary leading-space token.
 """
 
 from __future__ import annotations
@@ -11,6 +15,11 @@ import math
 from typing import Dict, List, Sequence, Tuple
 
 from ssinfra.protocol.schemas import normalize_probs
+
+
+def _logsumexp(values: Sequence[float]) -> float:
+    m = max(values)
+    return m + math.log(sum(math.exp(v - m) for v in values))
 
 
 def extract_probs_from_top_logprobs(
@@ -27,33 +36,29 @@ def extract_probs_from_top_logprobs(
         uniform = 1.0 / max(len(action_space), 1)
         return {act: uniform for act in action_space}, True, {}
 
-    min_lp = min(top_logprobs.values())
-    smooth_floor = min_lp - 1.0
+    min_lp = min(float(v) for v in top_logprobs.values())
+    smooth_floor = min_lp - 1.5
 
     matched_lp: Dict[str, float] = {}
     matched_tokens: Dict[str, str] = {}
     hits = 0
 
     for letter, action in sorted(action_anchors.items()):
-        # Prefer exact token match; fall back to stripped match while recording exact string for diagnosis
-        if letter in top_logprobs:
-            matched_lp[action] = float(top_logprobs[letter])
-            matched_tokens[letter] = letter
+        target_upper = letter.strip().upper()
+        variants: List[Tuple[str, float]] = []
+        for tok, lp in top_logprobs.items():
+            # Match bare letter or leading/trailing whitespace variant (e.g. "A", " A", "\nA")
+            stripped = tok.strip().upper()
+            if stripped == target_upper and len(tok) <= len(target_upper) + 2:
+                variants.append((tok, float(lp)))
+        if variants:
+            variants.sort(key=lambda kv: kv[1], reverse=True)
+            best_tok = variants[0][0]
+            matched_lp[action] = _logsumexp([v for _, v in variants])
+            matched_tokens[letter] = best_tok
             hits += 1
         else:
-            best_tok = None
-            best_val = None
-            for tok, lp in top_logprobs.items():
-                if tok.strip().upper() == letter.upper():
-                    if best_val is None or float(lp) > best_val:
-                        best_val = float(lp)
-                        best_tok = tok
-            if best_tok is not None and best_val is not None:
-                matched_lp[action] = best_val
-                matched_tokens[letter] = best_tok
-                hits += 1
-            else:
-                matched_lp[action] = smooth_floor
+            matched_lp[action] = smooth_floor
 
     max_lp = max(matched_lp.values())
     raw_weights = {act: math.exp(lp - max_lp) for act, lp in matched_lp.items()}

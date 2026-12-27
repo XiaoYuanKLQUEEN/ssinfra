@@ -1,0 +1,328 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "labor_housing_matching_v1",
+    "title": "Two-Sided Labor Market Gale-Shapley Bilateral Matching Benchmark",
+    "description": "AGIL Domain A/I two-sided labor matching benchmark with stratified Job Seekers (skill, education, private reservation wage) and 20 Employers (job slots, offered wages, minimum skill), role-scoped public resume/job-ad views, K5 std.match.bilateral@1 many-to-one Deferred Acceptance (Gale & Shapley 1962) with zero blocking pairs certificate, and atomic double-entry wage contract settlement.",
+    "domain": "A",
+    "version": "1.0.0",
+    "authors": ["SocietyIR Research Group"],
+    "tags": ["labor_market", "matching", "AGIL-A", "AGIL-I", "K5", "gale_shapley", "deferred_acceptance"],
+    "root_seed": 202603,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": {
+      "cash": 2
+    },
+    "system_accounts": ["@treasury", "@escrow", "@sink"]
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0,
+      "description": "Exact integer CNY fen (cents) for employer payroll reserves and worker earnings."
+    },
+    "bp": {
+      "name": "bp",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 0,
+      "description": "Skill index in basis points [0, 10000]."
+    }
+  },
+  "population": {
+    "mode": "exact_quota_stratified",
+    "total_agents": 140,
+    "roles": {
+      "job_seeker": { "role_id": "job_seeker", "name": "Job Seeker", "weight_bp": 8571 },
+      "employer": { "role_id": "employer", "name": "Hiring Employer", "weight_bp": 1429, "is_hub": true }
+    },
+    "cohorts": [
+      {
+        "mode": "exact_quota_stratified",
+        "size": 120,
+        "total_agents": 120,
+        "strata": [
+          {
+            "name": "high_skill",
+            "role": "job_seeker",
+            "prefix": "js_hi",
+            "weight": 2500,
+            "attributes": {
+              "skill_tier": "high",
+              "education_level": 3,
+              "side": "PROPOSER"
+            }
+          },
+          {
+            "name": "mid_skill",
+            "role": "job_seeker",
+            "prefix": "js_md",
+            "weight": 4500,
+            "attributes": {
+              "skill_tier": "mid",
+              "education_level": 2,
+              "side": "PROPOSER"
+            }
+          },
+          {
+            "name": "entry_skill",
+            "role": "job_seeker",
+            "prefix": "js_lo",
+            "weight": 3000,
+            "attributes": {
+              "skill_tier": "entry",
+              "education_level": 1,
+              "side": "PROPOSER"
+            }
+          }
+        ],
+        "attribute_dag": [
+          {
+            "name": "skill",
+            "parent": "skill_tier",
+            "kind": "uniform_int",
+            "min": 2000,
+            "max": 9800,
+            "by_parent": {
+              "high": { "kind": "uniform_int", "min": 7400, "max": 9800 },
+              "mid": { "kind": "uniform_int", "min": 4600, "max": 7300 },
+              "entry": { "kind": "uniform_int", "min": 2000, "max": 4500 }
+            }
+          },
+          {
+            "name": "reservation_wage",
+            "parent": "skill_tier",
+            "kind": "uniform_int",
+            "min": 60000,
+            "max": 185000,
+            "by_parent": {
+              "high": { "kind": "uniform_int", "min": 135000, "max": 185000 },
+              "mid": { "kind": "uniform_int", "min": 88000, "max": 130000 },
+              "entry": { "kind": "uniform_int", "min": 58000, "max": 85000 }
+            }
+          },
+          {
+            "name": "sector",
+            "kind": "categorical",
+            "choices": ["tech", "finance", "manufacturing", "services"],
+            "weights": [0.25, 0.2, 0.3, 0.25]
+          },
+          {
+            "name": "cash_init",
+            "kind": "uniform_int",
+            "min": 100000,
+            "max": 400000
+          }
+        ],
+        "ledger_mapping": {
+          "cash_init": "cash"
+        }
+      },
+      {
+        "mode": "explicit_manifest",
+        "entities": [
+          { "agent_id": "emp_01", "role": "employer", "attrs": { "name": "Apex AI Labs", "sector": "tech", "job_slots": 4, "offered_wage": 220000, "min_skill": 7200, "quality": 96, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_02", "role": "employer", "attrs": { "name": "CloudCore Systems", "sector": "tech", "job_slots": 5, "offered_wage": 200000, "min_skill": 6800, "quality": 93, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_03", "role": "employer", "attrs": { "name": "Quantum Quant Capital", "sector": "finance", "job_slots": 4, "offered_wage": 215000, "min_skill": 7000, "quality": 94, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_04", "role": "employer", "attrs": { "name": "Pacific FinTech", "sector": "finance", "job_slots": 5, "offered_wage": 185000, "min_skill": 6200, "quality": 89, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_05", "role": "employer", "attrs": { "name": "DataMesh Corp", "sector": "tech", "job_slots": 5, "offered_wage": 170000, "min_skill": 5600, "quality": 86, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_06", "role": "employer", "attrs": { "name": "Metro Commercial Bank", "sector": "finance", "job_slots": 5, "offered_wage": 160000, "min_skill": 5400, "quality": 85, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_07", "role": "employer", "attrs": { "name": "Precision Robotics Co", "sector": "manufacturing", "job_slots": 5, "offered_wage": 155000, "min_skill": 5200, "quality": 84, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_08", "role": "employer", "attrs": { "name": "EV Powertrain Group", "sector": "manufacturing", "job_slots": 6, "offered_wage": 145000, "min_skill": 4800, "quality": 82, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_09", "role": "employer", "attrs": { "name": "NextGen Software", "sector": "tech", "job_slots": 5, "offered_wage": 140000, "min_skill": 4600, "quality": 80, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_10", "role": "employer", "attrs": { "name": "Horizon Consulting", "sector": "services", "job_slots": 5, "offered_wage": 135000, "min_skill": 4500, "quality": 81, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_11", "role": "employer", "attrs": { "name": "GreenGrid Energy", "sector": "manufacturing", "job_slots": 5, "offered_wage": 128000, "min_skill": 4200, "quality": 79, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_12", "role": "employer", "attrs": { "name": "City Insurance Group", "sector": "finance", "job_slots": 5, "offered_wage": 122000, "min_skill": 4000, "quality": 78, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_13", "role": "employer", "attrs": { "name": "SmartLogix Supply", "sector": "services", "job_slots": 5, "offered_wage": 115000, "min_skill": 3600, "quality": 75, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_14", "role": "employer", "attrs": { "name": "Apex Industrial Parts", "sector": "manufacturing", "job_slots": 5, "offered_wage": 108000, "min_skill": 3200, "quality": 73, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_15", "role": "employer", "attrs": { "name": "Urban Retail Network", "sector": "services", "job_slots": 5, "offered_wage": 98000, "min_skill": 2800, "quality": 71, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_16", "role": "employer", "attrs": { "name": "Coastal Assembly Plant", "sector": "manufacturing", "job_slots": 5, "offered_wage": 94000, "min_skill": 2500, "quality": 70, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_17", "role": "employer", "attrs": { "name": "Prime Care Services", "sector": "services", "job_slots": 5, "offered_wage": 90000, "min_skill": 2400, "quality": 69, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_18", "role": "employer", "attrs": { "name": "Metro Hospitality Group", "sector": "services", "job_slots": 5, "offered_wage": 86000, "min_skill": 2200, "quality": 67, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_19", "role": "employer", "attrs": { "name": "Regional Logistics Hub", "sector": "services", "job_slots": 4, "offered_wage": 82000, "min_skill": 2000, "quality": 66, "side": "RECEIVER" }, "balances": { "cash": 50000000 } },
+          { "agent_id": "emp_20", "role": "employer", "attrs": { "name": "Valley Components Mill", "sector": "manufacturing", "job_slots": 4, "offered_wage": 78000, "min_skill": 2000, "quality": 65, "side": "RECEIVER" }, "balances": { "cash": 50000000 } }
+        ]
+      }
+    ]
+  },
+  "resources": {
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "description": "Conserved payroll and household wage cash ledger in exact CNY cents."
+    }
+  },
+  "public_state": {
+    "market_id": "regional_labor_market",
+    "minimum_wage_cent": 60000,
+    "clearing_cycle": "monthly"
+  },
+  "clock": {
+    "unit": "hiring_cycle",
+    "total_ticks": 5,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "communication": {
+    "layers": {
+      "job_board_broadcast": {
+        "layer_id": "job_board_broadcast",
+        "generator": "broadcast",
+        "representation": "IMPLICIT_DESCRIPTOR",
+        "directed": true,
+        "source_roles": ["employer"],
+        "target_roles": ["job_seeker"],
+        "p_deliver_bp": 10000,
+        "delay_ticks": 0,
+        "weight_bp": 8000
+      },
+      "referral_network": {
+        "layer_id": "referral_network",
+        "generator": "watts_strogatz_small_world",
+        "representation": "CSR_STATIC",
+        "directed": false,
+        "p_deliver_bp": 9000,
+        "delay_ticks": 0,
+        "weight_bp": 6500,
+        "params": {
+          "k": 6,
+          "beta": 0.15
+        }
+      }
+    }
+  },
+  "observations": {
+    "job_seeker": {
+      "view_id": "job_seeker",
+      "role": "job_seeker",
+      "public_fields": ["market_id", "minimum_wage_cent"],
+      "self_fields": ["skill", "education_level", "reservation_wage", "sector", "side"],
+      "ledgers": ["cash"],
+      "layers": ["job_board_broadcast", "referral_network"],
+      "public_directory_roles": {
+        "employer": ["offered_wage", "job_slots", "min_skill", "sector", "quality"]
+      }
+    },
+    "employer": {
+      "view_id": "employer",
+      "role": "employer",
+      "public_fields": ["market_id", "minimum_wage_cent"],
+      "self_fields": ["name", "sector", "job_slots", "offered_wage", "min_skill", "quality", "side"],
+      "ledgers": ["cash"],
+      "layers": ["job_board_broadcast"],
+      "public_directory_roles": {
+        "job_seeker": ["skill", "education_level", "sector"]
+      }
+    }
+  },
+  "intents": {
+    "submit_preferences": {
+      "intent_type": "submit_preferences",
+      "allowed_roles": ["job_seeker", "employer"],
+      "fields": {
+        "side": { "type": "enum", "enum": ["PROPOSER", "RECEIVER"], "required": true },
+        "preferences": { "type": "array", "required": true },
+        "capacity": { "type": "int", "min": 0, "required": false },
+        "wage": { "type": "fixed", "unit": "CNY_cent", "min": 0, "required": false }
+      }
+    }
+  },
+  "decisions": {
+    "job_seeker_ranking": {
+      "decision_id": "job_seeker_ranking",
+      "role": "job_seeker",
+      "cognitive_mode": "rule_based",
+      "observation_view": "job_seeker",
+      "allowed_intents": ["submit_preferences"],
+      "policy_binding": {
+        "domain": "bilateral_matching",
+        "side": "PROPOSER",
+        "max_rank": 15,
+        "sector_bonus": 15000.0,
+        "attribute_weights": {
+          "offered_wage": 1.0,
+          "quality": 250.0
+        }
+      }
+    },
+    "employer_ranking": {
+      "decision_id": "employer_ranking",
+      "role": "employer",
+      "cognitive_mode": "rule_based",
+      "observation_view": "employer",
+      "allowed_intents": ["submit_preferences"],
+      "policy_binding": {
+        "domain": "bilateral_matching",
+        "side": "RECEIVER",
+        "max_rank": 120,
+        "sector_bonus": 900.0,
+        "attribute_weights": {
+          "skill": 1.0,
+          "education_level": 600.0
+        }
+      }
+    }
+  },
+  "institutions": {
+    "labor_clearinghouse": {
+      "institution_id": "labor_clearinghouse",
+      "version": 1,
+      "kernel": "std.match.bilateral@1",
+      "intent_types": ["submit_preferences"],
+      "resource_scope": ["cash"],
+      "params": {
+        "market_id": "regional_labor_market",
+        "method": "deferred_acceptance",
+        "cash_asset": "cash",
+        "settle_contracts": true,
+        "payer_side": "RECEIVER"
+      }
+    }
+  },
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["labor_clearinghouse"],
+    "default_escrow_account": "@escrow",
+    "default_treasury_account": "@treasury",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_cash_nonneg",
+      "kind": "nonnegative",
+      "resource": "cash",
+      "asset": "cash",
+      "severity": "fatal"
+    }
+  ],
+  "evaluation": {
+    "metrics": [
+      {
+        "metric_id": "minimum_wage_cent",
+        "name": "minimum_wage_cent",
+        "expr": "public.minimum_wage_cent"
+      }
+    ]
+  }
+}

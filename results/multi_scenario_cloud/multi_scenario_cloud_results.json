@@ -1,0 +1,1803 @@
+{
+  "meta": {
+    "title": "Cloud Multi-Scenario Heterogeneous Showcase (Med-EWM + Info-Cascade + Fin-Market)",
+    "timestamp": "2026-12-09 12:31:25",
+    "coordinator_host": "http://127.0.0.1:18080",
+    "hardware_label": "NVIDIA H100 80GB HBM3 (SM90) + NVIDIA GeForce RTX 5090 32GB (SM120)",
+    "model_name": "med-jev-llama3-8b",
+    "num_agents": 180,
+    "steps": 4
+  },
+  "summary_text": "med_jev_care: 7.82 ag/s (JSD=9.9e-05) | info_cascade: 44.08 ag/s (JSD=0.000373) | fin_market_run: 47.15 ag/s (JSD=8.8e-05)",
+  "scenarios": {
+    "med_jev_care": {
+      "title": "医疗医保分级诊疗仿真 (Med-EWM)",
+      "cross_hardware": {
+        "domain": "med_jev_care",
+        "cases": 6,
+        "mean_jsd": 9.9e-05,
+        "max_jsd": 0.00017,
+        "top1_agreement": 1.0,
+        "grade": "A",
+        "invariance_jsd": null
+      },
+      "baseline": {
+        "sim_id": "cloud_med_jev_care_19273",
+        "domain": "med_jev_care",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 180,
+        "num_shards": 6,
+        "total_steps": 4,
+        "staleness_window_s": 2,
+        "watermark_min_step": 4,
+        "wall_time_sec": 92.044,
+        "cluster_throughput_ag_per_sec": 7.82,
+        "total_agent_decisions": 720,
+        "partition": {
+          "mode": "community",
+          "num_shards": 6,
+          "min_shard_size": 30,
+          "max_shard_size": 30,
+          "avg_shard_size": 30.0,
+          "total_edges": 1213,
+          "cross_shard_edges": 10,
+          "cut_ratio": 0.0082,
+          "random_baseline_cut_ratio": 0.8409
+        },
+        "system15_summary": {
+          "s1_total_calls": 720,
+          "s2_total_calls": 68,
+          "s2_escalation_rate": 0.0944,
+          "s1_s2_mean_jsd": 0.0313
+        },
+        "worker_contributions": {
+          "sensecore-h100-bf16": {
+            "worker_id": "wk_local_cuda_de7cc159",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 19,
+            "agents": 570,
+            "s1_calls": 570,
+            "s2_calls": 57,
+            "elapsed_ms_total": 5677.13,
+            "share_pct": 79.17,
+            "effective_agents_per_sec": 100.4
+          },
+          "sensecore-rtx5090-bf16": {
+            "worker_id": "wk_local_cuda_709c4f7b",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 6e-05,
+            "shards": 5,
+            "agents": 150,
+            "s1_calls": 150,
+            "s2_calls": 11,
+            "elapsed_ms_total": 2849.85,
+            "share_pct": 20.83,
+            "effective_agents_per_sec": 52.63
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 6,
+          "head_block_height": 5,
+          "head_block_hash": "f33b5b0b4ff909202686d2380012e8bba6d827a9e8b9a92cd1e885b0c8e4f85d",
+          "disk_bytes": 2387539
+        },
+        "step_metrics": {
+          "0": {
+            "domain": "med_jev_care",
+            "step": 0,
+            "month": 1,
+            "day": 3,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "self_care": 0.3778,
+              "primary_clinic": 0.3333,
+              "tertiary_hospital": 0.2889
+            },
+            "macro_action_counts": {
+              "self_care": 68,
+              "primary_clinic": 60,
+              "tertiary_hospital": 52
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.828,
+            "medicare_fund_spend_rmb": 18942.4,
+            "patient_oop_spend_rmb": 20377.6,
+            "catastrophic_oop_rate": 0.0667,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 0: self_care=37.8%, primary=33.3%, tertiary=28.9%, occ=83%, fund=18942 RMB, oop=20378 RMB.",
+            "sim_id": "cloud_med_jev_care_19273"
+          },
+          "1": {
+            "domain": "med_jev_care",
+            "step": 1,
+            "month": 1,
+            "day": 6,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "self_care": 0.2222,
+              "primary_clinic": 0.3722,
+              "tertiary_hospital": 0.4056
+            },
+            "macro_action_counts": {
+              "self_care": 40,
+              "primary_clinic": 67,
+              "tertiary_hospital": 73
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.912,
+            "medicare_fund_spend_rmb": 24861.6,
+            "patient_oop_spend_rmb": 25553.4,
+            "catastrophic_oop_rate": 0.0611,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 1: self_care=22.2%, primary=37.2%, tertiary=40.6%, occ=91%, fund=24862 RMB, oop=25553 RMB.",
+            "sim_id": "cloud_med_jev_care_19273"
+          },
+          "2": {
+            "domain": "med_jev_care",
+            "step": 2,
+            "month": 1,
+            "day": 9,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "self_care": 0.25,
+              "primary_clinic": 0.3333,
+              "tertiary_hospital": 0.4167
+            },
+            "macro_action_counts": {
+              "self_care": 45,
+              "primary_clinic": 60,
+              "tertiary_hospital": 75
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.92,
+            "medicare_fund_spend_rmb": 24363.2,
+            "patient_oop_spend_rmb": 26111.8,
+            "catastrophic_oop_rate": 0.0778,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 2: self_care=25.0%, primary=33.3%, tertiary=41.7%, occ=92%, fund=24363 RMB, oop=26112 RMB.",
+            "sim_id": "cloud_med_jev_care_19273"
+          },
+          "3": {
+            "domain": "med_jev_care",
+            "step": 3,
+            "month": 2,
+            "day": 12,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "self_care": 0.2333,
+              "primary_clinic": 0.2944,
+              "tertiary_hospital": 0.4722
+            },
+            "macro_action_counts": {
+              "self_care": 42,
+              "primary_clinic": 53,
+              "tertiary_hospital": 85
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.96,
+            "medicare_fund_spend_rmb": 25856.8,
+            "patient_oop_spend_rmb": 28558.2,
+            "catastrophic_oop_rate": 0.1056,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 3: self_care=23.3%, primary=29.4%, tertiary=47.2%, occ=96%, fund=25857 RMB, oop=28558 RMB.",
+            "sim_id": "cloud_med_jev_care_19273"
+          },
+          "4": {
+            "domain": "med_jev_care",
+            "step": 4,
+            "month": 2,
+            "day": 15,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "self_care": 0.1889,
+              "primary_clinic": 0.35,
+              "tertiary_hospital": 0.4611
+            },
+            "macro_action_counts": {
+              "self_care": 34,
+              "primary_clinic": 63,
+              "tertiary_hospital": 83
+            },
+            "primary_copay_rmb": 46.2,
+            "tertiary_copay_rmb": 275.6,
+            "primary_reliability": 0.92,
+            "tertiary_occupancy": 0.952,
+            "medicare_fund_spend_rmb": 26895.2,
+            "patient_oop_spend_rmb": 27849.8,
+            "catastrophic_oop_rate": 0.0889,
+            "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+            "summary": "Step 4: self_care=18.9%, primary=35.0%, tertiary=46.1%, occ=95%, fund=26895 RMB, oop=27850 RMB.",
+            "sim_id": "cloud_med_jev_care_19273"
+          }
+        }
+      },
+      "forks": [
+        {
+          "preset_id": "subsidy_85",
+          "label": "85% 基层报销改革 (Subsidy Reform)",
+          "fork_latency_ms": 32.88,
+          "fork_info": {
+            "sim_id": "cloud_med_jev_care_19273_subsidy_85",
+            "parent_sim_id": "cloud_med_jev_care_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "be13a7379f4a26b23f5fc608c41332560e53b20ecd598d337dd4275313f142cd",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_med_jev_care_19273_subsidy_85",
+            "domain": "med_jev_care",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 12.563,
+            "cluster_throughput_ag_per_sec": 45.37,
+            "total_agent_decisions": 570,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1213,
+              "cross_shard_edges": 10,
+              "cut_ratio": 0.0082,
+              "random_baseline_cut_ratio": 0.8409
+            },
+            "system15_summary": {
+              "s1_total_calls": 570,
+              "s2_total_calls": 541,
+              "s2_escalation_rate": 0.9491,
+              "s1_s2_mean_jsd": 0.03169
+            },
+            "worker_contributions": {
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 7,
+                "agents": 210,
+                "s1_calls": 210,
+                "s2_calls": 181,
+                "elapsed_ms_total": 12256.4,
+                "share_pct": 36.84,
+                "effective_agents_per_sec": 17.13
+              },
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 12,
+                "agents": 360,
+                "s1_calls": 360,
+                "s2_calls": 360,
+                "elapsed_ms_total": 12347.38,
+                "share_pct": 63.16,
+                "effective_agents_per_sec": 29.16
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 10,
+              "head_block_height": 9,
+              "head_block_hash": "cace9827e1f8eca45b785485c669efa05968fd54e3de5e500bff66ae0058f1dc",
+              "disk_bytes": 2969591
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "med_jev_care",
+                "step": 0,
+                "month": 1,
+                "day": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.3778,
+                  "primary_clinic": 0.3333,
+                  "tertiary_hospital": 0.2889
+                },
+                "macro_action_counts": {
+                  "self_care": 68,
+                  "primary_clinic": 60,
+                  "tertiary_hospital": 52
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.828,
+                "medicare_fund_spend_rmb": 18942.4,
+                "patient_oop_spend_rmb": 20377.6,
+                "catastrophic_oop_rate": 0.0667,
+                "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+                "summary": "Step 0: self_care=37.8%, primary=33.3%, tertiary=28.9%, occ=83%, fund=18942 RMB, oop=20378 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_subsidy_85"
+              },
+              "1": {
+                "domain": "med_jev_care",
+                "step": 1,
+                "month": 1,
+                "day": 6,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.2444,
+                  "primary_clinic": 0.4889,
+                  "tertiary_hospital": 0.2667
+                },
+                "macro_action_counts": {
+                  "self_care": 44,
+                  "primary_clinic": 88,
+                  "tertiary_hospital": 48
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.812,
+                "medicare_fund_spend_rmb": 21432.4,
+                "patient_oop_spend_rmb": 19587.6,
+                "catastrophic_oop_rate": 0.0222,
+                "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+                "summary": "Step 1: self_care=24.4%, primary=48.9%, tertiary=26.7%, occ=81%, fund=21432 RMB, oop=19588 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_subsidy_85"
+              },
+              "2": {
+                "domain": "med_jev_care",
+                "step": 2,
+                "month": 1,
+                "day": 9,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.1611,
+                  "primary_clinic": 0.5889,
+                  "tertiary_hospital": 0.25
+                },
+                "macro_action_counts": {
+                  "self_care": 29,
+                  "primary_clinic": 106,
+                  "tertiary_hospital": 45
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.8,
+                "medicare_fund_spend_rmb": 22830.0,
+                "patient_oop_spend_rmb": 19075.0,
+                "catastrophic_oop_rate": 0.05,
+                "public_news": "POLICY REFORM: Primary clinic reimbursement raised to 85% (copay cut to 15 RMB); chronic drug refills guaranteed.",
+                "summary": "Step 2: self_care=16.1%, primary=58.9%, tertiary=25.0%, occ=80%, fund=22830 RMB, oop=19075 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_subsidy_85"
+              },
+              "3": {
+                "domain": "med_jev_care",
+                "step": 3,
+                "month": 2,
+                "day": 12,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.1278,
+                  "primary_clinic": 0.6056,
+                  "tertiary_hospital": 0.2667
+                },
+                "macro_action_counts": {
+                  "self_care": 23,
+                  "primary_clinic": 109,
+                  "tertiary_hospital": 48
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.812,
+                "medicare_fund_spend_rmb": 23594.4,
+                "patient_oop_spend_rmb": 20155.6,
+                "catastrophic_oop_rate": 0.0667,
+                "public_news": "POLICY REFORM: Primary clinic reimbursement raised to 85% (copay cut to 15 RMB); chronic drug refills guaranteed.",
+                "summary": "Step 3: self_care=12.8%, primary=60.6%, tertiary=26.7%, occ=81%, fund=23594 RMB, oop=20156 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_subsidy_85"
+              },
+              "4": {
+                "domain": "med_jev_care",
+                "step": 4,
+                "month": 2,
+                "day": 15,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.1167,
+                  "primary_clinic": 0.6444,
+                  "tertiary_hospital": 0.2389
+                },
+                "macro_action_counts": {
+                  "self_care": 21,
+                  "primary_clinic": 116,
+                  "tertiary_hospital": 43
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.792,
+                "medicare_fund_spend_rmb": 22750.4,
+                "patient_oop_spend_rmb": 19484.6,
+                "catastrophic_oop_rate": 0.0667,
+                "public_news": "POLICY REFORM: Primary clinic reimbursement raised to 85% (copay cut to 15 RMB); chronic drug refills guaranteed.",
+                "summary": "Step 4: self_care=11.7%, primary=64.4%, tertiary=23.9%, occ=79%, fund=22750 RMB, oop=19485 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_subsidy_85"
+              }
+            }
+          }
+        },
+        {
+          "preset_id": "stockout_crisis",
+          "label": "基层缺药危机冲击 (Clinic Stockout Shock)",
+          "fork_latency_ms": 32.11,
+          "fork_info": {
+            "sim_id": "cloud_med_jev_care_19273_stockout_crisis",
+            "parent_sim_id": "cloud_med_jev_care_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "cb73d25cb53bca47c0b70767228e566002424d19a98108e7dc4ce9fc38ffef74",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_med_jev_care_19273_stockout_crisis",
+            "domain": "med_jev_care",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 12.601,
+            "cluster_throughput_ag_per_sec": 45.23,
+            "total_agent_decisions": 570,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1213,
+              "cross_shard_edges": 10,
+              "cut_ratio": 0.0082,
+              "random_baseline_cut_ratio": 0.8409
+            },
+            "system15_summary": {
+              "s1_total_calls": 570,
+              "s2_total_calls": 541,
+              "s2_escalation_rate": 0.9491,
+              "s1_s2_mean_jsd": 0.03065
+            },
+            "worker_contributions": {
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 7,
+                "agents": 210,
+                "s1_calls": 210,
+                "s2_calls": 181,
+                "elapsed_ms_total": 11250.56,
+                "share_pct": 36.84,
+                "effective_agents_per_sec": 18.67
+              },
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 12,
+                "agents": 360,
+                "s1_calls": 360,
+                "s2_calls": 360,
+                "elapsed_ms_total": 12411.25,
+                "share_pct": 63.16,
+                "effective_agents_per_sec": 29.01
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 10,
+              "head_block_height": 9,
+              "head_block_hash": "f08343a036c676450c4ecdc8a427aec8e16bf7bd948e6205abb9688e1e9a2476",
+              "disk_bytes": 2928221
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "med_jev_care",
+                "step": 0,
+                "month": 1,
+                "day": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.3778,
+                  "primary_clinic": 0.3333,
+                  "tertiary_hospital": 0.2889
+                },
+                "macro_action_counts": {
+                  "self_care": 68,
+                  "primary_clinic": 60,
+                  "tertiary_hospital": 52
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.828,
+                "medicare_fund_spend_rmb": 18942.4,
+                "patient_oop_spend_rmb": 20377.6,
+                "catastrophic_oop_rate": 0.0667,
+                "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+                "summary": "Step 0: self_care=37.8%, primary=33.3%, tertiary=28.9%, occ=83%, fund=18942 RMB, oop=20378 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_stockout_crisis"
+              },
+              "1": {
+                "domain": "med_jev_care",
+                "step": 1,
+                "month": 1,
+                "day": 6,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.2444,
+                  "primary_clinic": 0.3222,
+                  "tertiary_hospital": 0.4333
+                },
+                "macro_action_counts": {
+                  "self_care": 44,
+                  "primary_clinic": 58,
+                  "tertiary_hospital": 78
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.932,
+                "medicare_fund_spend_rmb": 25367.6,
+                "patient_oop_spend_rmb": 26302.4,
+                "catastrophic_oop_rate": 0.0611,
+                "public_news": "Routine medical supply and public insurance reimbursement remain steady with no major disruptions.",
+                "summary": "Step 1: self_care=24.4%, primary=32.2%, tertiary=43.3%, occ=93%, fund=25368 RMB, oop=26302 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_stockout_crisis"
+              },
+              "2": {
+                "domain": "med_jev_care",
+                "step": 2,
+                "month": 1,
+                "day": 9,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.2056,
+                  "primary_clinic": 0.2944,
+                  "tertiary_hospital": 0.5
+                },
+                "macro_action_counts": {
+                  "self_care": 37,
+                  "primary_clinic": 53,
+                  "tertiary_hospital": 90
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 0.98,
+                "medicare_fund_spend_rmb": 27845.2,
+                "patient_oop_spend_rmb": 28994.8,
+                "catastrophic_oop_rate": 0.0556,
+                "public_news": "ALERT: Severe essential drug stockout reported across community clinics; wait times surging.",
+                "summary": "Step 2: self_care=20.6%, primary=29.4%, tertiary=50.0%, occ=98%, fund=27845 RMB, oop=28995 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_stockout_crisis"
+              },
+              "3": {
+                "domain": "med_jev_care",
+                "step": 3,
+                "month": 2,
+                "day": 12,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.1722,
+                  "primary_clinic": 0.2722,
+                  "tertiary_hospital": 0.5556
+                },
+                "macro_action_counts": {
+                  "self_care": 31,
+                  "primary_clinic": 49,
+                  "tertiary_hospital": 100
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 1.02,
+                "medicare_fund_spend_rmb": 28874.4,
+                "patient_oop_spend_rmb": 32295.6,
+                "catastrophic_oop_rate": 0.1167,
+                "public_news": "ALERT: Severe essential drug stockout reported across community clinics; wait times surging.",
+                "summary": "Step 3: self_care=17.2%, primary=27.2%, tertiary=55.6%, occ=102%, fund=28874 RMB, oop=32296 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_stockout_crisis"
+              },
+              "4": {
+                "domain": "med_jev_care",
+                "step": 4,
+                "month": 2,
+                "day": 15,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "self_care": 0.1778,
+                  "primary_clinic": 0.2889,
+                  "tertiary_hospital": 0.5333
+                },
+                "macro_action_counts": {
+                  "self_care": 32,
+                  "primary_clinic": 52,
+                  "tertiary_hospital": 96
+                },
+                "primary_copay_rmb": 46.2,
+                "tertiary_copay_rmb": 275.6,
+                "primary_reliability": 0.92,
+                "tertiary_occupancy": 1.004,
+                "medicare_fund_spend_rmb": 28273.2,
+                "patient_oop_spend_rmb": 31346.8,
+                "catastrophic_oop_rate": 0.1222,
+                "public_news": "ALERT: Severe essential drug stockout reported across community clinics; wait times surging.",
+                "summary": "Step 4: self_care=17.8%, primary=28.9%, tertiary=53.3%, occ=100%, fund=28273 RMB, oop=31347 RMB.",
+                "sim_id": "cloud_med_jev_care_19273_stockout_crisis"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "info_cascade": {
+      "title": "社交网络谣言与公卫舆情仿真 (Info-Cascade)",
+      "cross_hardware": {
+        "domain": "info_cascade",
+        "cases": 6,
+        "mean_jsd": 0.000373,
+        "max_jsd": 0.00059,
+        "top1_agreement": 0.8333,
+        "grade": "A",
+        "invariance_jsd": 0.000542
+      },
+      "baseline": {
+        "sim_id": "cloud_info_cascade_19273",
+        "domain": "info_cascade",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 180,
+        "num_shards": 6,
+        "total_steps": 4,
+        "staleness_window_s": 2,
+        "watermark_min_step": 4,
+        "wall_time_sec": 16.334,
+        "cluster_throughput_ag_per_sec": 44.08,
+        "total_agent_decisions": 720,
+        "partition": {
+          "mode": "community",
+          "num_shards": 6,
+          "min_shard_size": 30,
+          "max_shard_size": 30,
+          "avg_shard_size": 30.0,
+          "total_edges": 1117,
+          "cross_shard_edges": 9,
+          "cut_ratio": 0.0081,
+          "random_baseline_cut_ratio": 0.8424
+        },
+        "system15_summary": {
+          "s1_total_calls": 720,
+          "s2_total_calls": 720,
+          "s2_escalation_rate": 1.0,
+          "s1_s2_mean_jsd": 0.03143
+        },
+        "worker_contributions": {
+          "sensecore-h100-bf16": {
+            "worker_id": "wk_local_cuda_de7cc159",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 15,
+            "agents": 450,
+            "s1_calls": 450,
+            "s2_calls": 450,
+            "elapsed_ms_total": 16127.18,
+            "share_pct": 62.5,
+            "effective_agents_per_sec": 27.9
+          },
+          "sensecore-rtx5090-bf16": {
+            "worker_id": "wk_local_cuda_709c4f7b",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 6e-05,
+            "shards": 9,
+            "agents": 270,
+            "s1_calls": 270,
+            "s2_calls": 270,
+            "elapsed_ms_total": 15527.65,
+            "share_pct": 37.5,
+            "effective_agents_per_sec": 17.39
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 12,
+          "head_block_height": 11,
+          "head_block_hash": "46cfe103aa504e717586e5ad5bc9f0166c3d4b1c44d0a76a2c20f1270da73aee",
+          "disk_bytes": 3559473
+        },
+        "step_metrics": {
+          "0": {
+            "domain": "info_cascade",
+            "step": 0,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "verify_debunk": 0.3333,
+              "forward_rumor": 0.3167,
+              "ignore_silent": 0.35
+            },
+            "rumor_viral_rate": 0.3167,
+            "debunk_coverage_rate": 0.3333,
+            "doctor_debunk_rate": 0.5667,
+            "public_panic_index": 0.4358,
+            "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+            "active_interventions": [],
+            "summary": "Step 0 InfoCascade: debunk=33.3%, rumor=31.7%, silent=35.0%, panic_idx=0.44.",
+            "sim_id": "cloud_info_cascade_19273"
+          },
+          "1": {
+            "domain": "info_cascade",
+            "step": 1,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "verify_debunk": 0.4222,
+              "forward_rumor": 0.35,
+              "ignore_silent": 0.2278
+            },
+            "rumor_viral_rate": 0.35,
+            "debunk_coverage_rate": 0.4222,
+            "doctor_debunk_rate": 0.5667,
+            "public_panic_index": 0.4153,
+            "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+            "active_interventions": [],
+            "summary": "Step 1 InfoCascade: debunk=42.2%, rumor=35.0%, silent=22.8%, panic_idx=0.42.",
+            "sim_id": "cloud_info_cascade_19273"
+          },
+          "2": {
+            "domain": "info_cascade",
+            "step": 2,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "verify_debunk": 0.45,
+              "forward_rumor": 0.3833,
+              "ignore_silent": 0.1667
+            },
+            "rumor_viral_rate": 0.3833,
+            "debunk_coverage_rate": 0.45,
+            "doctor_debunk_rate": 0.6333,
+            "public_panic_index": 0.4283,
+            "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+            "active_interventions": [],
+            "summary": "Step 2 InfoCascade: debunk=45.0%, rumor=38.3%, silent=16.7%, panic_idx=0.43.",
+            "sim_id": "cloud_info_cascade_19273"
+          },
+          "3": {
+            "domain": "info_cascade",
+            "step": 3,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "verify_debunk": 0.4444,
+              "forward_rumor": 0.3778,
+              "ignore_silent": 0.1778
+            },
+            "rumor_viral_rate": 0.3778,
+            "debunk_coverage_rate": 0.4444,
+            "doctor_debunk_rate": 0.5667,
+            "public_panic_index": 0.4267,
+            "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+            "active_interventions": [],
+            "summary": "Step 3 InfoCascade: debunk=44.4%, rumor=37.8%, silent=17.8%, panic_idx=0.43.",
+            "sim_id": "cloud_info_cascade_19273"
+          },
+          "4": {
+            "domain": "info_cascade",
+            "step": 4,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "verify_debunk": 0.4,
+              "forward_rumor": 0.3667,
+              "ignore_silent": 0.2333
+            },
+            "rumor_viral_rate": 0.3667,
+            "debunk_coverage_rate": 0.4,
+            "doctor_debunk_rate": 0.5667,
+            "public_panic_index": 0.4417,
+            "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+            "active_interventions": [],
+            "summary": "Step 4 InfoCascade: debunk=40.0%, rumor=36.7%, silent=23.3%, panic_idx=0.44.",
+            "sim_id": "cloud_info_cascade_19273"
+          }
+        }
+      },
+      "forks": [
+        {
+          "preset_id": "doctor_debunk_push",
+          "label": "权威医生联合辟谣置顶 (Official Debunk Push)",
+          "fork_latency_ms": 29.51,
+          "fork_info": {
+            "sim_id": "cloud_info_cascade_19273_doctor_debunk_push",
+            "parent_sim_id": "cloud_info_cascade_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "5927659d370f2d6f1fb2f19fbfd482fd43535f2938078f7e8aad9a49fd6b94d8",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_info_cascade_19273_doctor_debunk_push",
+            "domain": "info_cascade",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 15.276,
+            "cluster_throughput_ag_per_sec": 45.17,
+            "total_agent_decisions": 690,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1117,
+              "cross_shard_edges": 9,
+              "cut_ratio": 0.0081,
+              "random_baseline_cut_ratio": 0.8424
+            },
+            "system15_summary": {
+              "s1_total_calls": 690,
+              "s2_total_calls": 690,
+              "s2_escalation_rate": 1.0,
+              "s1_s2_mean_jsd": 0.03098
+            },
+            "worker_contributions": {
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 14,
+                "agents": 420,
+                "s1_calls": 420,
+                "s2_calls": 420,
+                "elapsed_ms_total": 14533.77,
+                "share_pct": 60.87,
+                "effective_agents_per_sec": 28.9
+              },
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 9,
+                "agents": 270,
+                "s1_calls": 270,
+                "s2_calls": 270,
+                "elapsed_ms_total": 15158.59,
+                "share_pct": 39.13,
+                "effective_agents_per_sec": 17.81
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 11,
+              "head_block_height": 10,
+              "head_block_hash": "7e7daa3e4f147bdf8f84a420e744c07b857301d2b861b511f0940f282559ef1f",
+              "disk_bytes": 3417321
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "info_cascade",
+                "step": 0,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.3111,
+                  "forward_rumor": 0.1944,
+                  "ignore_silent": 0.4944
+                },
+                "rumor_viral_rate": 0.1944,
+                "debunk_coverage_rate": 0.3111,
+                "doctor_debunk_rate": 0.5667,
+                "public_panic_index": 0.3442,
+                "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+                "active_interventions": [],
+                "summary": "Step 0 InfoCascade: debunk=31.1%, rumor=19.4%, silent=49.4%, panic_idx=0.34.",
+                "sim_id": "cloud_info_cascade_19273_doctor_debunk_push"
+              },
+              "1": {
+                "domain": "info_cascade",
+                "step": 1,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.4944,
+                  "forward_rumor": 0.2444,
+                  "ignore_silent": 0.2611
+                },
+                "rumor_viral_rate": 0.2444,
+                "debunk_coverage_rate": 0.4944,
+                "doctor_debunk_rate": 0.5667,
+                "public_panic_index": 0.2858,
+                "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+                "active_interventions": [],
+                "summary": "Step 1 InfoCascade: debunk=49.4%, rumor=24.4%, silent=26.1%, panic_idx=0.29.",
+                "sim_id": "cloud_info_cascade_19273_doctor_debunk_push"
+              },
+              "2": {
+                "domain": "info_cascade",
+                "step": 2,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.5111,
+                  "forward_rumor": 0.2556,
+                  "ignore_silent": 0.2333
+                },
+                "rumor_viral_rate": 0.2556,
+                "debunk_coverage_rate": 0.5111,
+                "doctor_debunk_rate": 0.4667,
+                "public_panic_index": 0.0611,
+                "public_news": "OFFICIAL FACT-CHECK: Clinical physicians and CDC verified drug supply is 100% normal; viral recall rumor is fabricated.",
+                "active_interventions": [
+                  "doctor_debunk_push"
+                ],
+                "summary": "Step 2 InfoCascade: debunk=51.1%, rumor=25.6%, silent=23.3%, panic_idx=0.06.",
+                "sim_id": "cloud_info_cascade_19273_doctor_debunk_push"
+              },
+              "3": {
+                "domain": "info_cascade",
+                "step": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.4722,
+                  "forward_rumor": 0.2778,
+                  "ignore_silent": 0.25
+                },
+                "rumor_viral_rate": 0.2778,
+                "debunk_coverage_rate": 0.4722,
+                "doctor_debunk_rate": 0.4667,
+                "public_panic_index": 0.1014,
+                "public_news": "OFFICIAL FACT-CHECK: Clinical physicians and CDC verified drug supply is 100% normal; viral recall rumor is fabricated.",
+                "active_interventions": [
+                  "doctor_debunk_push"
+                ],
+                "summary": "Step 3 InfoCascade: debunk=47.2%, rumor=27.8%, silent=25.0%, panic_idx=0.10.",
+                "sim_id": "cloud_info_cascade_19273_doctor_debunk_push"
+              },
+              "4": {
+                "domain": "info_cascade",
+                "step": 4,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.4444,
+                  "forward_rumor": 0.3,
+                  "ignore_silent": 0.2556
+                },
+                "rumor_viral_rate": 0.3,
+                "debunk_coverage_rate": 0.4444,
+                "doctor_debunk_rate": 0.4667,
+                "public_panic_index": 0.1356,
+                "public_news": "OFFICIAL FACT-CHECK: Clinical physicians and CDC verified drug supply is 100% normal; viral recall rumor is fabricated.",
+                "active_interventions": [
+                  "doctor_debunk_push"
+                ],
+                "summary": "Step 4 InfoCascade: debunk=44.4%, rumor=30.0%, silent=25.6%, panic_idx=0.14.",
+                "sim_id": "cloud_info_cascade_19273_doctor_debunk_push"
+              }
+            }
+          }
+        },
+        {
+          "preset_id": "panic_trending_shock",
+          "label": "突发恐慌热搜助推 (Viral Panic Shock)",
+          "fork_latency_ms": 27.89,
+          "fork_info": {
+            "sim_id": "cloud_info_cascade_19273_panic_trending_shock",
+            "parent_sim_id": "cloud_info_cascade_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "fb5b838d4019144d8f07c518b768ce9c3419d0280eedc61c54319eabd3a470b3",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_info_cascade_19273_panic_trending_shock",
+            "domain": "info_cascade",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 15.582,
+            "cluster_throughput_ag_per_sec": 44.28,
+            "total_agent_decisions": 690,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1117,
+              "cross_shard_edges": 9,
+              "cut_ratio": 0.0081,
+              "random_baseline_cut_ratio": 0.8424
+            },
+            "system15_summary": {
+              "s1_total_calls": 690,
+              "s2_total_calls": 690,
+              "s2_escalation_rate": 1.0,
+              "s1_s2_mean_jsd": 0.03127
+            },
+            "worker_contributions": {
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 14,
+                "agents": 420,
+                "s1_calls": 420,
+                "s2_calls": 420,
+                "elapsed_ms_total": 15255.9,
+                "share_pct": 60.87,
+                "effective_agents_per_sec": 27.53
+              },
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 9,
+                "agents": 270,
+                "s1_calls": 270,
+                "s2_calls": 270,
+                "elapsed_ms_total": 15430.64,
+                "share_pct": 39.13,
+                "effective_agents_per_sec": 17.5
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 11,
+              "head_block_height": 10,
+              "head_block_hash": "d2f226ccec04945e84cf31357ea1e2cdfa3fdd13ad73eb9286ef67fddef872be",
+              "disk_bytes": 3359567
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "info_cascade",
+                "step": 0,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.2444,
+                  "forward_rumor": 0.2111,
+                  "ignore_silent": 0.5444
+                },
+                "rumor_viral_rate": 0.2111,
+                "debunk_coverage_rate": 0.2444,
+                "doctor_debunk_rate": 0.5667,
+                "public_panic_index": 0.395,
+                "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+                "active_interventions": [],
+                "summary": "Step 0 InfoCascade: debunk=24.4%, rumor=21.1%, silent=54.4%, panic_idx=0.40.",
+                "sim_id": "cloud_info_cascade_19273_panic_trending_shock"
+              },
+              "1": {
+                "domain": "info_cascade",
+                "step": 1,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.3944,
+                  "forward_rumor": 0.3722,
+                  "ignore_silent": 0.2333
+                },
+                "rumor_viral_rate": 0.3722,
+                "debunk_coverage_rate": 0.3944,
+                "doctor_debunk_rate": 0.6,
+                "public_panic_index": 0.4494,
+                "public_news": "Unverified social media posts claim an essential clinic drug is being recalled nationwide.",
+                "active_interventions": [],
+                "summary": "Step 1 InfoCascade: debunk=39.4%, rumor=37.2%, silent=23.3%, panic_idx=0.45.",
+                "sim_id": "cloud_info_cascade_19273_panic_trending_shock"
+              },
+              "2": {
+                "domain": "info_cascade",
+                "step": 2,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.4,
+                  "forward_rumor": 0.3944,
+                  "ignore_silent": 0.2056
+                },
+                "rumor_viral_rate": 0.3944,
+                "debunk_coverage_rate": 0.4,
+                "doctor_debunk_rate": 0.6,
+                "public_panic_index": 0.7033,
+                "public_news": "TRENDING ALERT: Unverified viral videos showing pharmacy queues are flooding group chats tonight.",
+                "active_interventions": [
+                  "panic_trending_shock"
+                ],
+                "summary": "Step 2 InfoCascade: debunk=40.0%, rumor=39.4%, silent=20.6%, panic_idx=0.70.",
+                "sim_id": "cloud_info_cascade_19273_panic_trending_shock"
+              },
+              "3": {
+                "domain": "info_cascade",
+                "step": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.3944,
+                  "forward_rumor": 0.3556,
+                  "ignore_silent": 0.25
+                },
+                "rumor_viral_rate": 0.3556,
+                "debunk_coverage_rate": 0.3944,
+                "doctor_debunk_rate": 0.3667,
+                "public_panic_index": 0.6733,
+                "public_news": "TRENDING ALERT: Unverified viral videos showing pharmacy queues are flooding group chats tonight.",
+                "active_interventions": [
+                  "panic_trending_shock"
+                ],
+                "summary": "Step 3 InfoCascade: debunk=39.4%, rumor=35.6%, silent=25.0%, panic_idx=0.67.",
+                "sim_id": "cloud_info_cascade_19273_panic_trending_shock"
+              },
+              "4": {
+                "domain": "info_cascade",
+                "step": 4,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "verify_debunk": 0.4167,
+                  "forward_rumor": 0.3667,
+                  "ignore_silent": 0.2167
+                },
+                "rumor_viral_rate": 0.3667,
+                "debunk_coverage_rate": 0.4167,
+                "doctor_debunk_rate": 0.3667,
+                "public_panic_index": 0.6705,
+                "public_news": "TRENDING ALERT: Unverified viral videos showing pharmacy queues are flooding group chats tonight.",
+                "active_interventions": [
+                  "panic_trending_shock"
+                ],
+                "summary": "Step 4 InfoCascade: debunk=41.7%, rumor=36.7%, silent=21.7%, panic_idx=0.67.",
+                "sim_id": "cloud_info_cascade_19273_panic_trending_shock"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "fin_market_run": {
+      "title": "金融流动性挤兑与消费刺激仿真 (Fin-Market)",
+      "cross_hardware": {
+        "domain": "fin_market_run",
+        "cases": 6,
+        "mean_jsd": 8.8e-05,
+        "max_jsd": 0.00017,
+        "top1_agreement": 1.0,
+        "grade": "A",
+        "invariance_jsd": 0.0
+      },
+      "baseline": {
+        "sim_id": "cloud_fin_market_run_19273",
+        "domain": "fin_market_run",
+        "model_id": "med-jev-llama3-8b",
+        "status": "COMPLETED",
+        "num_agents": 180,
+        "num_shards": 6,
+        "total_steps": 4,
+        "staleness_window_s": 2,
+        "watermark_min_step": 4,
+        "wall_time_sec": 15.272,
+        "cluster_throughput_ag_per_sec": 47.15,
+        "total_agent_decisions": 720,
+        "partition": {
+          "mode": "community",
+          "num_shards": 6,
+          "min_shard_size": 30,
+          "max_shard_size": 30,
+          "avg_shard_size": 30.0,
+          "total_edges": 1074,
+          "cross_shard_edges": 12,
+          "cut_ratio": 0.0112,
+          "random_baseline_cut_ratio": 0.8389
+        },
+        "system15_summary": {
+          "s1_total_calls": 720,
+          "s2_total_calls": 574,
+          "s2_escalation_rate": 0.7972,
+          "s1_s2_mean_jsd": 0.03051
+        },
+        "worker_contributions": {
+          "sensecore-h100-bf16": {
+            "worker_id": "wk_local_cuda_de7cc159",
+            "provider": "local_cuda",
+            "device": "NVIDIA H100 80GB HBM3",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 0.0,
+            "shards": 16,
+            "agents": 480,
+            "s1_calls": 480,
+            "s2_calls": 354,
+            "elapsed_ms_total": 14357.55,
+            "share_pct": 66.67,
+            "effective_agents_per_sec": 33.43
+          },
+          "sensecore-rtx5090-bf16": {
+            "worker_id": "wk_local_cuda_709c4f7b",
+            "provider": "local_cuda",
+            "device": "NVIDIA GeForce RTX 5090",
+            "trust_grade": "A",
+            "calib_jsd_vs_ref": 6e-05,
+            "shards": 8,
+            "agents": 240,
+            "s1_calls": 240,
+            "s2_calls": 220,
+            "elapsed_ms_total": 15082.2,
+            "share_pct": 33.33,
+            "effective_agents_per_sec": 15.91
+          }
+        },
+        "merkle_chain": {
+          "verified": true,
+          "detail": "chain_verified_ok",
+          "num_blocks": 12,
+          "head_block_height": 11,
+          "head_block_hash": "f1822e033745f0774399fda132cb2bcf65a2b5129b18917f3906126f2a234cf3",
+          "disk_bytes": 3707659
+        },
+        "step_metrics": {
+          "0": {
+            "domain": "fin_market_run",
+            "step": 0,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "hold_deposit": 0.5111,
+              "withdraw_run": 0.1944,
+              "invest_consume": 0.2944
+            },
+            "deposit_outflow_pct": 0.1648,
+            "bank_reserve_ratio": 0.2223,
+            "liquidity_stress_index": 0.2983,
+            "policy_rate_pct": 2.65,
+            "systemic_solvency_status": "HEALTHY",
+            "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+            "active_interventions": [],
+            "summary": "Step 0 FinMarket: hold=51.1%, withdraw=19.4%, invest_consume=29.4%, reserve=22.2% (HEALTHY).",
+            "sim_id": "cloud_fin_market_run_19273"
+          },
+          "1": {
+            "domain": "fin_market_run",
+            "step": 1,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "hold_deposit": 0.2833,
+              "withdraw_run": 0.2389,
+              "invest_consume": 0.4778
+            },
+            "deposit_outflow_pct": 0.2578,
+            "bank_reserve_ratio": 0.1898,
+            "liquidity_stress_index": 0.3966,
+            "policy_rate_pct": 2.65,
+            "systemic_solvency_status": "WATCH",
+            "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+            "active_interventions": [],
+            "summary": "Step 1 FinMarket: hold=28.3%, withdraw=23.9%, invest_consume=47.8%, reserve=19.0% (WATCH).",
+            "sim_id": "cloud_fin_market_run_19273"
+          },
+          "2": {
+            "domain": "fin_market_run",
+            "step": 2,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "hold_deposit": 0.2389,
+              "withdraw_run": 0.1778,
+              "invest_consume": 0.5833
+            },
+            "deposit_outflow_pct": 0.155,
+            "bank_reserve_ratio": 0.2258,
+            "liquidity_stress_index": 0.2879,
+            "policy_rate_pct": 2.65,
+            "systemic_solvency_status": "HEALTHY",
+            "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+            "active_interventions": [],
+            "summary": "Step 2 FinMarket: hold=23.9%, withdraw=17.8%, invest_consume=58.3%, reserve=22.6% (HEALTHY).",
+            "sim_id": "cloud_fin_market_run_19273"
+          },
+          "3": {
+            "domain": "fin_market_run",
+            "step": 3,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "hold_deposit": 0.2889,
+              "withdraw_run": 0.2389,
+              "invest_consume": 0.4722
+            },
+            "deposit_outflow_pct": 0.2749,
+            "bank_reserve_ratio": 0.1838,
+            "liquidity_stress_index": 0.4147,
+            "policy_rate_pct": 2.65,
+            "systemic_solvency_status": "WATCH",
+            "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+            "active_interventions": [],
+            "summary": "Step 3 FinMarket: hold=28.9%, withdraw=23.9%, invest_consume=47.2%, reserve=18.4% (WATCH).",
+            "sim_id": "cloud_fin_market_run_19273"
+          },
+          "4": {
+            "domain": "fin_market_run",
+            "step": 4,
+            "population_size": 180,
+            "macro_action_ratios": {
+              "hold_deposit": 0.3167,
+              "withdraw_run": 0.2222,
+              "invest_consume": 0.4611
+            },
+            "deposit_outflow_pct": 0.2671,
+            "bank_reserve_ratio": 0.1865,
+            "liquidity_stress_index": 0.4065,
+            "policy_rate_pct": 2.65,
+            "systemic_solvency_status": "WATCH",
+            "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+            "active_interventions": [],
+            "summary": "Step 4 FinMarket: hold=31.7%, withdraw=22.2%, invest_consume=46.1%, reserve=18.6% (WATCH).",
+            "sim_id": "cloud_fin_market_run_19273"
+          }
+        }
+      },
+      "forks": [
+        {
+          "preset_id": "central_bank_backstop",
+          "label": "央行流动性兜底 + 消费补贴 (CB Backstop & Stimulus)",
+          "fork_latency_ms": 30.09,
+          "fork_info": {
+            "sim_id": "cloud_fin_market_run_19273_central_bank_backstop",
+            "parent_sim_id": "cloud_fin_market_run_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "8cb95af15690c09bf943fe268771c79786e86b17c1600092a92ec1d399fe30dc",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_fin_market_run_19273_central_bank_backstop",
+            "domain": "fin_market_run",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 13.935,
+            "cluster_throughput_ag_per_sec": 43.06,
+            "total_agent_decisions": 600,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1074,
+              "cross_shard_edges": 12,
+              "cut_ratio": 0.0112,
+              "random_baseline_cut_ratio": 0.8389
+            },
+            "system15_summary": {
+              "s1_total_calls": 600,
+              "s2_total_calls": 600,
+              "s2_escalation_rate": 1.0,
+              "s1_s2_mean_jsd": 0.03059
+            },
+            "worker_contributions": {
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 13,
+                "agents": 390,
+                "s1_calls": 390,
+                "s2_calls": 390,
+                "elapsed_ms_total": 13812.3,
+                "share_pct": 65.0,
+                "effective_agents_per_sec": 28.24
+              },
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 7,
+                "agents": 210,
+                "s1_calls": 210,
+                "s2_calls": 210,
+                "elapsed_ms_total": 13168.14,
+                "share_pct": 35.0,
+                "effective_agents_per_sec": 15.95
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 10,
+              "head_block_height": 9,
+              "head_block_hash": "a1f43575a4f538a89c850f0abcb877fd205f9d69102c16435e73c8b1466add68",
+              "disk_bytes": 2980004
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "fin_market_run",
+                "step": 0,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.5111,
+                  "withdraw_run": 0.1944,
+                  "invest_consume": 0.2944
+                },
+                "deposit_outflow_pct": 0.1648,
+                "bank_reserve_ratio": 0.2223,
+                "liquidity_stress_index": 0.2983,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "HEALTHY",
+                "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+                "active_interventions": [],
+                "summary": "Step 0 FinMarket: hold=51.1%, withdraw=19.4%, invest_consume=29.4%, reserve=22.2% (HEALTHY).",
+                "sim_id": "cloud_fin_market_run_19273_central_bank_backstop"
+              },
+              "1": {
+                "domain": "fin_market_run",
+                "step": 1,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1833,
+                  "withdraw_run": 0.2,
+                  "invest_consume": 0.6167
+                },
+                "deposit_outflow_pct": 0.2053,
+                "bank_reserve_ratio": 0.2081,
+                "liquidity_stress_index": 0.3412,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "WATCH",
+                "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+                "active_interventions": [],
+                "summary": "Step 1 FinMarket: hold=18.3%, withdraw=20.0%, invest_consume=61.7%, reserve=20.8% (WATCH).",
+                "sim_id": "cloud_fin_market_run_19273_central_bank_backstop"
+              },
+              "2": {
+                "domain": "fin_market_run",
+                "step": 2,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.15,
+                  "withdraw_run": 0.1722,
+                  "invest_consume": 0.6778
+                },
+                "deposit_outflow_pct": 0.1569,
+                "bank_reserve_ratio": 0.3511,
+                "liquidity_stress_index": 0.04,
+                "policy_rate_pct": 2.15,
+                "systemic_solvency_status": "HEALTHY",
+                "public_news": "CENTRAL BANK NOTICE: 100% deposit liquidity backstop guaranteed and 20% targeted household consumption vouchers issued.",
+                "active_interventions": [
+                  "central_bank_backstop"
+                ],
+                "summary": "Step 2 FinMarket: hold=15.0%, withdraw=17.2%, invest_consume=67.8%, reserve=35.1% (HEALTHY).",
+                "sim_id": "cloud_fin_market_run_19273_central_bank_backstop"
+              },
+              "3": {
+                "domain": "fin_market_run",
+                "step": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1389,
+                  "withdraw_run": 0.1611,
+                  "invest_consume": 0.7
+                },
+                "deposit_outflow_pct": 0.2117,
+                "bank_reserve_ratio": 0.3319,
+                "liquidity_stress_index": 0.0661,
+                "policy_rate_pct": 2.15,
+                "systemic_solvency_status": "HEALTHY",
+                "public_news": "CENTRAL BANK NOTICE: 100% deposit liquidity backstop guaranteed and 20% targeted household consumption vouchers issued.",
+                "active_interventions": [
+                  "central_bank_backstop"
+                ],
+                "summary": "Step 3 FinMarket: hold=13.9%, withdraw=16.1%, invest_consume=70.0%, reserve=33.2% (HEALTHY).",
+                "sim_id": "cloud_fin_market_run_19273_central_bank_backstop"
+              },
+              "4": {
+                "domain": "fin_market_run",
+                "step": 4,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1056,
+                  "withdraw_run": 0.15,
+                  "invest_consume": 0.7444
+                },
+                "deposit_outflow_pct": 0.1998,
+                "bank_reserve_ratio": 0.3361,
+                "liquidity_stress_index": 0.0536,
+                "policy_rate_pct": 2.15,
+                "systemic_solvency_status": "HEALTHY",
+                "public_news": "CENTRAL BANK NOTICE: 100% deposit liquidity backstop guaranteed and 20% targeted household consumption vouchers issued.",
+                "active_interventions": [
+                  "central_bank_backstop"
+                ],
+                "summary": "Step 4 FinMarket: hold=10.6%, withdraw=15.0%, invest_consume=74.4%, reserve=33.6% (HEALTHY).",
+                "sim_id": "cloud_fin_market_run_19273_central_bank_backstop"
+              }
+            }
+          }
+        },
+        {
+          "preset_id": "liquidity_rumor_shock",
+          "label": "银行挤兑传闻冲击 (Liquidity Run Shock)",
+          "fork_latency_ms": 29.44,
+          "fork_info": {
+            "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock",
+            "parent_sim_id": "cloud_fin_market_run_19273",
+            "from_block_height": 1,
+            "fork_genesis_hash": "c1b77a59465031d27bd1620f736274cf830e70480c76e64f8029315ce35112bb",
+            "starting_watermark_step": 0,
+            "total_steps": 4
+          },
+          "metrics": {
+            "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock",
+            "domain": "fin_market_run",
+            "model_id": "med-jev-llama3-8b",
+            "status": "COMPLETED",
+            "num_agents": 180,
+            "num_shards": 6,
+            "total_steps": 4,
+            "staleness_window_s": 2,
+            "watermark_min_step": 4,
+            "wall_time_sec": 15.295,
+            "cluster_throughput_ag_per_sec": 39.23,
+            "total_agent_decisions": 600,
+            "partition": {
+              "mode": "community",
+              "num_shards": 6,
+              "min_shard_size": 30,
+              "max_shard_size": 30,
+              "avg_shard_size": 30.0,
+              "total_edges": 1074,
+              "cross_shard_edges": 12,
+              "cut_ratio": 0.0112,
+              "random_baseline_cut_ratio": 0.8389
+            },
+            "system15_summary": {
+              "s1_total_calls": 600,
+              "s2_total_calls": 600,
+              "s2_escalation_rate": 1.0,
+              "s1_s2_mean_jsd": 0.03042
+            },
+            "worker_contributions": {
+              "sensecore-h100-bf16": {
+                "worker_id": "wk_local_cuda_de7cc159",
+                "provider": "local_cuda",
+                "device": "NVIDIA H100 80GB HBM3",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 0.0,
+                "shards": 12,
+                "agents": 360,
+                "s1_calls": 360,
+                "s2_calls": 360,
+                "elapsed_ms_total": 13487.97,
+                "share_pct": 60.0,
+                "effective_agents_per_sec": 26.69
+              },
+              "sensecore-rtx5090-bf16": {
+                "worker_id": "wk_local_cuda_709c4f7b",
+                "provider": "local_cuda",
+                "device": "NVIDIA GeForce RTX 5090",
+                "trust_grade": "A",
+                "calib_jsd_vs_ref": 6e-05,
+                "shards": 8,
+                "agents": 240,
+                "s1_calls": 240,
+                "s2_calls": 240,
+                "elapsed_ms_total": 15073.17,
+                "share_pct": 40.0,
+                "effective_agents_per_sec": 15.92
+              }
+            },
+            "merkle_chain": {
+              "verified": true,
+              "detail": "chain_verified_ok",
+              "num_blocks": 11,
+              "head_block_height": 10,
+              "head_block_hash": "7935a2afac1e7f75e7ebf619e866e2b942cf46eb33af0071bd84e38e02b27271",
+              "disk_bytes": 3137401
+            },
+            "step_metrics": {
+              "0": {
+                "domain": "fin_market_run",
+                "step": 0,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.5111,
+                  "withdraw_run": 0.1944,
+                  "invest_consume": 0.2944
+                },
+                "deposit_outflow_pct": 0.1648,
+                "bank_reserve_ratio": 0.2223,
+                "liquidity_stress_index": 0.2983,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "HEALTHY",
+                "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+                "active_interventions": [],
+                "summary": "Step 0 FinMarket: hold=51.1%, withdraw=19.4%, invest_consume=29.4%, reserve=22.2% (HEALTHY).",
+                "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock"
+              },
+              "1": {
+                "domain": "fin_market_run",
+                "step": 1,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.2333,
+                  "withdraw_run": 0.4056,
+                  "invest_consume": 0.3611
+                },
+                "deposit_outflow_pct": 0.386,
+                "bank_reserve_ratio": 0.1449,
+                "liquidity_stress_index": 0.5322,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "STRESS",
+                "public_news": "Regional banking indicators and household credit markets are operating under normal conditions.",
+                "active_interventions": [],
+                "summary": "Step 1 FinMarket: hold=23.3%, withdraw=40.6%, invest_consume=36.1%, reserve=14.5% (STRESS).",
+                "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock"
+              },
+              "2": {
+                "domain": "fin_market_run",
+                "step": 2,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1667,
+                  "withdraw_run": 0.4667,
+                  "invest_consume": 0.3667
+                },
+                "deposit_outflow_pct": 0.4544,
+                "bank_reserve_ratio": 0.033,
+                "liquidity_stress_index": 0.9081,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "CRISIS",
+                "public_news": "MARKET SHOCK: Rumors of regional bank withdrawal limits and interbank liquidity crunch are spreading fast.",
+                "active_interventions": [
+                  "liquidity_rumor_shock"
+                ],
+                "summary": "Step 2 FinMarket: hold=16.7%, withdraw=46.7%, invest_consume=36.7%, reserve=3.3% (CRISIS).",
+                "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock"
+              },
+              "3": {
+                "domain": "fin_market_run",
+                "step": 3,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1889,
+                  "withdraw_run": 0.5056,
+                  "invest_consume": 0.3056
+                },
+                "deposit_outflow_pct": 0.474,
+                "bank_reserve_ratio": 0.0261,
+                "liquidity_stress_index": 0.9289,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "CRISIS",
+                "public_news": "MARKET SHOCK: Rumors of regional bank withdrawal limits and interbank liquidity crunch are spreading fast.",
+                "active_interventions": [
+                  "liquidity_rumor_shock"
+                ],
+                "summary": "Step 3 FinMarket: hold=18.9%, withdraw=50.6%, invest_consume=30.6%, reserve=2.6% (CRISIS).",
+                "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock"
+              },
+              "4": {
+                "domain": "fin_market_run",
+                "step": 4,
+                "population_size": 180,
+                "macro_action_ratios": {
+                  "hold_deposit": 0.1778,
+                  "withdraw_run": 0.5222,
+                  "invest_consume": 0.3
+                },
+                "deposit_outflow_pct": 0.4898,
+                "bank_reserve_ratio": 0.0206,
+                "liquidity_stress_index": 0.9455,
+                "policy_rate_pct": 2.65,
+                "systemic_solvency_status": "CRISIS",
+                "public_news": "MARKET SHOCK: Rumors of regional bank withdrawal limits and interbank liquidity crunch are spreading fast.",
+                "active_interventions": [
+                  "liquidity_rumor_shock"
+                ],
+                "summary": "Step 4 FinMarket: hold=17.8%, withdraw=52.2%, invest_consume=30.0%, reserve=2.1% (CRISIS).",
+                "sim_id": "cloud_fin_market_run_19273_liquidity_rumor_shock"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "final_worker_ledger": {
+    "wk_local_cuda_de7cc159": {
+      "node_name": "sensecore-h100-bf16",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "vram_gb": 80.0,
+      "precision": "bf16",
+      "engine": "sglang",
+      "model_id": "*",
+      "is_reference": true,
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 32.29,
+      "completed_agents": 3810,
+      "completed_shards": 127,
+      "s1_calls": 3810,
+      "s2_calls": 3171,
+      "reputation_score": 100.0,
+      "compute_credits": 14908.5,
+      "last_seen_sec_ago": 0.3,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_709c4f7b": {
+      "node_name": "sensecore-rtx5090-bf16",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16",
+      "engine": "sglang",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 6e-05,
+      "agents_per_sec": 17.88,
+      "completed_agents": 2070,
+      "completed_shards": 69,
+      "s1_calls": 2070,
+      "s2_calls": 1853,
+      "reputation_score": 100.0,
+      "compute_credits": 8555.5,
+      "last_seen_sec_ago": 0.2,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    }
+  }
+}

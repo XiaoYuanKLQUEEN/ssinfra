@@ -1,0 +1,885 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[letterpaper,top=0.70in,bottom=0.72in,left=0.65in,right=0.65in,columnsep=0.25in]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=teal,urlcolor=teal]{hyperref}
+
+% ---- Color Palette ----
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{1F7A8C}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{bordergray}{HTML}{CBD5E1}
+
+% ---- Section Formatting ----
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.6em}{}[\vspace{-0.4em}\color{bordergray}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\small\bfseries\color{teal}}{\thesubsubsection}{0.4em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\subsubsection}{0pt}{5pt plus 1pt minus 1pt}{2pt}
+
+% ---- Captions & Lists ----
+\captionsetup{font=small,labelfont={bf,color=navy},skip=4pt}
+\setlist[itemize]{leftmargin=1.2em,topsep=2pt,itemsep=1.5pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.3em,topsep=2pt,itemsep=1.5pt,parsep=0pt}
+
+% ---- Formal Environments ----
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Invariant}
+
+% ---- Convenience Macros ----
+\newcommand{\sys}{\textsc{ssinfra}}
+\newcommand{\sir}{\textsc{SocietyIR}}
+\newcommand{\eis}{\mathrm{EIS}^{*}}
+\newcommand{\jsd}{\mathrm{JSD}}
+\newcommand{\steps}{\mathrm{S\text{-}TEPS}}
+\newcommand{\ag}{\mathrm{ag/s}}
+\newcommand{\dec}{\mathrm{dec/s}}
+
+% ---- Tighter Float Spacing ----
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\begin{document}
+
+\title{\Large\bfseries\color{navy} \sys{}: A Socially-Structured Crowdsourced Heterogeneous Infrastructure\\and Computable Benchmark for Society-Scale Simulation}
+
+\author{\normalsize Anonymous Submission\\[-0.1em]
+\small Systems \& Computational Social Science Track}
+\date{}
+
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Building scientifically credible human-society simulations for policy stress-testing and mechanism discovery requires far more than scaling stateless rule arrays: it demands executing \emph{LLM- and decision-model-driven multi-agent populations} that preserve multiplex social embeddedness, asymmetric hub influence, path-dependent individual memory, and nonlinear collective emergence over fragmented, heterogeneous compute. Yet academic research groups typically rely on crowdsourced, cross-generation GPUs connected over constrained networks with dynamic churn, exposing both a fundamental \emph{compute--execution mismatch} and a \emph{computable benchmark gap} where naive scale, utilization, or speed metrics reward cutting social ties or breaking causal fidelity.
+
+We present \textbf{\sys{}}, a four-plane crowdsourced heterogeneous infrastructure unified with an effect-typed institutional intermediate representation (\textbf{\sir{}}), dual-route System~1.5 inference serving, and a manipulation-resistant computable benchmark suite. \sir{} specifies what institutional semantics must remain invariant (enforcing \emph{Intent} $\neq$ \emph{Outcome} $\neq$ \emph{Settlement} with exact integer double-entry conservation and schedule-independent seven-phase semantics); \sys{}'s four-plane runtime determines where and when computation executes using \emph{stateful social micro-shards}, outbound pull-based behavioral admission, cooperative host yielding, fenced leases with speculative rescue, multi-graph communication-weighted folding with throughput-weighted heterogeneous packing and cost-amortized incremental rebalancing, hub mirroring with bounded fan-in aggregation, shard-local three-tier memory, and zero-prior shadow-probe adaptive staleness control; our dual-route inference engine determines how efficiently cognitive intents are produced via (i) exact longest-common-prefix hybrid prefix caching across \textsc{Gated-DeltaNet} linear-attention and grouped-query-attention layers without retraining, and (ii) KL-distilled single-pass asymmetric dual-model co-residency (1.7B fast + 9B slow in 20.36~GB VRAM); and the benchmark suite ($\Omega^*$, 2D capability frontier, strictly monotonic $\eis$, and binding fidelity/resilience gates) verifies whether each optimization pays off.
+
+Across a unified 9B model base on heterogeneous NVIDIA H100~80GB and RTX~5090~32GB GPUs, we execute \textbf{326,056} real LLM decisions in core controlled evaluations (571,220 across two full rounds) plus \textbf{>43,000} real LLM decisions and \textbf{140,639} concurrent HTTP status polls in our multi-generation Fast--Slow stress campaign (0.00\% HTTP error rate). \sys{} rejects 100\% (3/3) of injected anomalous workers, calibrates valid cross-generation GPUs to Grade~A (mean JSD $7.0\times 10^{-6}$--$3.5\times 10^{-5}$), recovers from a 50\% abrupt node kill in 8.36~s with zero lost steps and 100\% Merkle chain verification, and outperforms Random-Push, Static-Graph, and Batch-Engine baselines by \textbf{1.14$\times$--1.76$\times$} wall-clock speedup (\textbf{1.15$\times$--1.83$\times$} higher $\eis$), \textbf{52.80$\times$--59.57$\times$} lower network traffic, and \textbf{7.39$\times$} lower per-agent memory. Under dynamic rewiring phase transitions, all four fixed asynchronous baselines fail fidelity gates (0\% pass; peak JSD up to 0.34800), whereas \sys{}-Sync ($\eis=879.0$, zero drift) and zero-prior \sys{}-Adaptive (209.6$\times$ lower peak drift at 0.00166, zero tipping-point error) achieve 100\% pass rates. From $N=1{,}000$ to $10{,}000$ coupled 9B agents, \sys{} retains 97.7\%--101.1\% throughput and forks historical snapshots in 32.45--248.57~ms ($\approx$1,746$\times$ faster than replaying two pre-fork steps for 10,000 agents). Finally, our v11 inference breakthroughs lift dual-GPU burst throughput by \textbf{+94.1\%} (16.64 $\to$ 32.30~$\ag$) with \textbf{8.90$\times$} lower coordinator P99 latency (1,051.61 $\to$ 118.20~ms) and zero RTX~5090 OOMs (down from 291), while distilled 1.7B single-pass fast inference cuts validation JSD by \textbf{15.1$\times$} (0.06391 $\to$ 0.00423, 96.18\% Top-1) and reaches \textbf{383.5~$\ag$} in single-GPU kernel benchmarks on H100 (\textbf{66.5$\times$} at $K=8$).
+\end{abstract}
+
+% ============================================================================
+% 1. INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Reconstructing explanatory human societies in silico is pushing computational social science from small-scale qualitative sandboxes toward quantitative policy laboratories for healthcare reform, financial contagion, platform governance, and crisis response~\cite{park2023generative,piao2025agentsociety,zhang2025socioverse}. For simulated findings to yield transferable causal insight rather than toy artifacts, the underlying runtime must faithfully preserve multiplex social circles, heavy-tailed hub influence, long-horizon memory dependence, and nonlinear collective tipping points, while allowing researchers to branch parallel counterfactual worlds from identical historical states.
+
+Achieving society-scale fidelity remains obstructed by two tightly coupled gaps. The first is a \textbf{compute--execution mismatch}. Most university laboratories lack dedicated, homogeneous supercomputers; instead, usable capacity is fragmented across cross-generation GPUs, accelerator pods, and volunteer hosts behind firewalls, linked by narrow, higher-latency networks and subject to abrupt preemption. Existing decentralized inference systems~\cite{borzunov2023petals} optimize independent, stateless requests and ignore social-graph locality, cross-step state dependencies, behavioral calibration across chips, and historical rollback. Conversely, parallel agent-based simulation engines~\cite{collier2013repast}, distributed graph frameworks~\cite{gonzalez2012powergraph}, and recent LLM simulation platforms~\cite{gao2024agentscope,yang2024oasis,piao2025agentsociety,li2026s2mas} largely assume homogeneous datacenter interconnects, static single-graph partitioning, centralized storage, or uncoupled household batching---leaving them vulnerable to cross-network communication amplification, hub congestion, context-length bloat, and catastrophic phase-transition drift under churn.
+
+The second obstacle is a \textbf{computable benchmark gap}. Prior studies frequently report isolated metrics such as raw agent count, hardware utilization, or nominal stepping rate. At identical population sizes, however, cognitive model size, active degree skew, and memory horizon create orders-of-magnitude differences in true difficulty; maximizing raw utilization rewards dropping cross-host social edges; and naive efficiency ratios can even incentivize \emph{slowing down} compute in communication-bound regimes. Likewise, maximizing raw throughput by widening asynchronous staleness silently shifts collective tipping points and invalidates policy conclusions.
+
+\begin{tcolorbox}[colback=softbg,colframe=navy,arc=2pt,boxrule=0.6pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+\small\textbf{Unified Systems Thesis.} \sir{} specifies \emph{what} institutional semantics must remain invariant; \sys{}'s four-plane runtime determines \emph{where and when} stateful social micro-shards execute over dynamic heterogeneous compute; the dual-route System~1.5 inference engine determines \emph{how efficiently} cognitive intents are produced; and the computable benchmark suite verifies \emph{whether} each optimization genuinely pays off under strict fidelity gates.
+\end{tcolorbox}
+
+This paper makes four main contributions:
+\begin{itemize}
+    \item \textbf{Manipulation-Resistant Computable Benchmark (Section~\ref{sec:benchmark}).} We formalize a stratified social-simulation complexity metric $\Omega^*$ (preventing cross-tier hub inflation), a 2D capability envelope $(X_{\text{ind}}, Y_{\text{pop}})$, a strictly monotonic effective interaction score $\eis$ anchored to a fixed reference compute time $R$, and binding macroscopic fidelity and six-dimension operational resilience gates enforced under an explicit logical-edge delivery contract.
+    \item \textbf{Four-Plane Crowdsourced Heterogeneous Runtime (Sections~\ref{sec:arch}--\ref{sec:ledger}).} We design and build \sys{} around outbound pull-based worker admission using behavioral equivalence probes, cooperative host-GPU yielding, fenced micro-shard leases with speculative straggler rescue, multi-graph communication-weighted folding with throughput-weighted heterogeneous packing and cost-amortized Top-$k$ incremental rebalancing, hub mirroring with bounded fan-in aggregation, shard-local three-tier memory, zero-prior shadow-probe adaptive staleness control, a crash-safe write-ahead log and sparse Merkle ledger enabling sub-second snapshot counterfactual forking, and lock-free stale-while-revalidate (SWR) coordinator status serving.
+    \item \textbf{\sir{} Semantics and Dual-Route System~1.5 Serving (Sections~\ref{sec:sys15}--\ref{sec:societyir}).} \sir{} defines an effect-typed institutional IR (core kernels \texttt{K1}--\texttt{K8} extended with \texttt{K9}--\texttt{K11} and 200 standard AGIL roles) under 7-phase deterministic operational semantics, provably guaranteeing schedule independence under fixed intent records (Theorem~\ref{thm:schedule}) and exact integer conservation (Theorem~\ref{thm:conservation}). To produce cognitive intents efficiently over hybrid linear-attention models, we contribute two complementary serving routes: \emph{exact token-level LCP hybrid prefix caching} (zero retraining; 1.34$\times$--3.75$\times$ controlled $K$-sweep speedup with bounded BF16 deviation) and \emph{KL-distilled single-pass asymmetric dual-model serving} (1.7B fast + 9B slow co-resident in 20.36~GB VRAM; 383.5~$\ag$ single-GPU kernel speed at $K=3$).
+    \item \textbf{Real-Hardware Evaluation and Sim-Roofline Principles (Section~\ref{sec:eval}).} Locking a unified 9B model base on live H100~80GB and RTX~5090~32GB GPUs over kernel-enforced TCP rate shaping (100/50~Mbps, 20~ms RTT), we execute 326,056 core decisions plus >43,000 Fast--Slow stress decisions and 140,639 concurrent HTTP polls. Beyond demonstrating strong gains over Random-Push, Static-Graph, and Batch-Engine under matched throughput weighting, we explicitly analyze three negative regimes---unamortized rebalancing, shadow-probe overhead in compute-bound runs, and equal-cap 10K heterogeneous waits---distilling them into actionable \emph{Sim-Roofline design principles}.
+\end{itemize}
+
+% ============================================================================
+% 2. BACKGROUND AND MOTIVATION
+% ============================================================================
+\section{Background and Motivation}
+\label{sec:background}
+
+\subsection{Structural Foundations of Human-Society Simulation}
+
+Unlike particle physics or stateless batch inference, human society is a multilevel, history-bearing complex adaptive system. Credibly fitting real social dynamics requires preserving four structural properties simultaneously:
+\begin{enumerate}
+    \item \textbf{Multiplex Social Embeddedness.} As established by embeddedness theory~\cite{granovetter1985embeddedness}, individual action is continuously embedded within overlapping, evolving social ties---kinship, workplace collaboration, and public media---each exhibiting distinct interaction frequencies, densities, and payload sizes, and undergoing continuous dynamic rewiring. Static single-graph partitioning splits cross-layer bridges across hosts and degrades rapidly as edges rewire, while frequent global repartitioning injects high-variance pauses.
+    \item \textbf{Asymmetric Influence Distributions.} Empirical social networks display heavy-tailed degree distributions~\cite{barabasi1999scaling}. A tiny fraction of institutional anchors, media outlets, and event hubs connect to a substantial fraction of the population, driving both wide fan-out broadcasts and massive fan-in replies. Traditional edge cuts incur severe load skew, point-to-point pushes trigger write-amplification storms, and raw reply concatenation overflows model context budgets.
+    \item \textbf{Path Dependence and Dual-Process Cognition.} Human decisions exhibit historical path dependence under bounded rationality~\cite{simon1955bounded} and alternate between intuitive, low-cost \emph{System~1} habits and deliberate, costly \emph{System~2} reasoning~\cite{kahneman2011thinking}, with novel policy shocks gradually undergoing habituation. Storing full histories in a centralized vector store or linearly appending them to prompts causes lock contention, retrieval traffic spikes, and linear prefill inflation.
+    \item \textbf{Nonlinear Emergence and Counterfactual Sensitivity.} Macroscopic trends arise through local coupling, individual thresholds, and positive-feedback cascades near critical regimes~\cite{schelling1971dynamic,granovetter1978threshold}. Policy assessment therefore depends critically on preserving tipping-point timing and supporting counterfactual branching from identical historical states---properties readily corrupted by blind asynchronous staleness over wide-area links.
+\end{enumerate}
+
+Superimposed on these intrinsic requirements is a pragmatic supply constraint: academic teams aggregate fragmented, heterogeneous GPUs behind firewalls over low-bandwidth links with unpredictable preemption. Bridging \emph{strongly coupled, stateful LLM societies} with \emph{weakly connected, volatile heterogeneous compute} calls for purpose-built infrastructure.
+
+\subsection{Three Existing System Lineages and Their Gaps}
+
+Prior work spans three primary lineages, each leaving critical gaps at the intersection of social structure, heterogeneous churn, causal fidelity, and rigorous benchmarking:
+
+\textbf{Parallel ABM and Distributed Graph Systems.} Repast~HPC~\cite{collier2013repast}, building on bulk-synchronous parallel (BSP) execution~\cite{valiant1990bsp}, and PowerGraph~\cite{gonzalez2012powergraph} pioneer distributed discrete simulation and vertex-cut computation on natural power-law graphs. However, both assume homogeneous, ultra-low-latency datacenter interconnects and permanently online workers, omitting cross-chip LLM behavioral verification, long-horizon semantic memory compression, and critical-regime staleness regulation. \sys{} inherits hub isolation and locality principles while extending them to multiplex communication-weighted folding, throughput-weighted heterogeneous packing, cost-amortized rebalancing, and single-copy hub mirroring over narrow links.
+
+\textbf{Decentralized Crowdsourced Inference.} Petals~\cite{borzunov2023petals} demonstrates the feasibility of pooling volunteer GPUs over the Internet with basic node-failure tolerance. Yet its scheduling targets independent, stateless inference requests---modeling neither social-graph locality, hub fan-out/fan-in, nor cross-step state dependencies---and provides neither behavioral admission gates for scientific validity nor historical counterfactual branching. \sys{} preserves outbound pull-based joining and hot-plug elasticity while shifting the execution abstraction to affinity-prioritized stateful micro-shards protected by behavioral probing, cooperative yielding, fenced leases, and a crash-safe Merkle ledger.
+
+\textbf{LLM-Driven Social Simulation Platforms.} Generative Agents~\cite{park2023generative}, AgentScope~\cite{gao2024agentscope}, Project Sid~\cite{altera2024sid}, OASIS~\cite{yang2024oasis}, AgentSociety~\cite{piao2025agentsociety}, SocioVerse~\cite{zhang2025socioverse}, and S$^{2}$-MAS~\cite{li2026s2mas} achieve notable advances in episodic memory reflection, platform recommender coupling, user-profile alignment, and massive-scale household persona throughput. However, uncoupled household batching differs fundamentally from sustained multiplex social coupling: existing platforms either rely on homogeneous clusters and centralized storage (exposing them to communication storms and context bloat under narrow heterogeneous links) or target independent batch inference without dynamic rewiring, cross-chip churn recovery, or adaptive tipping-point consistency. Moreover, modern LLM serving engines such as vLLM~\cite{kwon2023efficient} and SGLang~\cite{zheng2024sglang} excel at KV-cache sharing for standard Transformers, yet hybrid linear-attention architectures such as \textsc{Gated-DeltaNet}~\cite{yang2025gated} maintain recurrent and convolutional states that naive prefix-sharing paths cannot directly clone.
+
+\subsection{Pathologies of Single-Metric Evaluation}
+
+Benchmarking practices suffer from three pervasive distortions. First, \textbf{scale-only reporting} (raw agent count $N$) conflates rule-based entities, uncoupled batch prompts, and memory-bearing neural agents; even multiplying global hub skew onto all tiers creates severe cross-tier complexity inflation. Second, \textbf{utilization-only reporting} rewards dropping cross-host social edges to eliminate communication stalls; worse, multiplying throughput by the nominal compute ratio $\eta_{\text{eff}}=C/(C+O)$ creates a \emph{perverse incentive} in communication-bound regimes ($O \gg C$), where accelerating compute $C$ paradoxically lowers the score. Third, \textbf{speed-only reporting} rewards widening asynchronous windows indefinitely, discarding long-term state, or skipping cross-chip calibration---silently shifting phase-transition curves or losing simulation history during crashes.
+
+% ============================================================================
+% 3. COMPUTABLE BENCHMARK SUITE
+% ============================================================================
+\section{Computable Social-Simulation Benchmark Suite}
+\label{sec:benchmark}
+
+To eliminate the distortions above, our benchmark evaluates any infrastructure across four complementary dimensions under a single physical and logical ruler: individual cognitive and memory depth ($X_{\text{ind}}$), population scale and structural coupling ($Y_{\text{pop}}$), effective interaction efficiency ($\eis$ and locality amplification LA), and macroscopic fidelity plus dynamic-pool resilience.
+
+\textbf{Logical Interaction Delivery Contract.} To prevent gaming via silent edge pruning, every compared system executes an identical frozen topology and task specification. A point-to-point edge counts as one effective logical delivery only when its message enters the recipient's decision context at the target step. For high-order hub fan-in aggregation, all $r$ audience replies count toward logical deliveries only when the specification explicitly permits statistical summary aggregation and the summary covers the stance statistics of all $r$ replies; dropping replies or disabling cross-host aggregation forfeits credit.
+
+\subsection{Stratified Complexity $\Omega^*$ and 2D Capability Frontier}
+
+Consider $N$ agents partitioned into $K$ disjoint cognitive tiers $\mathcal{A}_1,\dots,\mathcal{A}_K$ evolving over $T$ discrete steps. Let $P_{M_i}$ denote the active model parameters invoked by agent $i$ per forward pass ($P_{M_i}=0$ for pure-rule background entities), and let $L_{\text{in}}, L_{\text{mem}}, L_{\text{out}}, L_{\text{tool}}$ be non-overlapping equivalent token counts for environment input, memory retrieval, generated output, and tool interaction. Using a first-order Transformer compute proxy (for cross-paradigm normalization, distinct from measured hardware FLOPs), the per-agent, per-step cognitive compute is
+\begin{align}
+C_{i,t} ={}& C_{\text{rule}}(i) + 2 P_{M_i}\big(L_{\text{in}}(i,t) + L_{\text{mem}}(i,t) \nonumber\\
+           & + L_{\text{out}}(i,t) + L_{\text{tool}}(i,t)\big).
+\label{eq:cit}
+\end{align}
+This expression places heterogeneous model sizes, rule-based helpers, context reads, memory lookups, generations, and tool invocations onto a single comparable compute scale so disparate cognitive designs can be evaluated fairly.
+
+When the mean active degree satisfies $\mathbb{E}[d]>0$, we define the hyperparameter-free \emph{social topology skew} (setting $\phi_{\text{hub}}=1$ when $\mathbb{E}[d]=0$ so uncoupled populations receive neutral gain):
+\begin{equation}
+\phi_{\text{hub}} = \frac{\mathbb{E}[d^2]}{\big(\mathbb{E}[d]\big)^2} = 1 + \frac{\mathrm{Var}(d)}{\big(\mathbb{E}[d]\big)^2} = 1 + \mathrm{CV}^2(d) \ge 1.
+\label{eq:phihub}
+\end{equation}
+Intuitively, $\phi_{\text{hub}}$ measures how severely influence concentrates in a few hubs: uniform graphs yield $\phi_{\text{hub}}=1$, whereas heavy-tailed networks exhibit surging degree variance that directly captures scheduling and communication hotspot pressure without manual weighting.
+
+Let $\bar{d}_{k,t}$, $\phi_{k,t}$ (evaluated within tier $k$ via Eq.~\eqref{eq:phihub}), and $H_{k,t}^{\text{eff}}\in[0,T]$ denote the mean active degree across all graph layers and bridges, degree skew, and effective memory horizon for tier $k$ at step $t$. Writing the tier coupling factor $\mathcal{H}_{k,t} = 1 + \log_2(1 + \bar{d}_{k,t}\cdot\phi_{k,t})$ and memory factor $\mathcal{V}_{k,t} = 1 + \log_2(1 + H_{k,t}^{\text{eff}})$, accumulating separately per tier and step yields the \emph{stratified social-simulation complexity} $\Omega^*$ (in SimFLOPs):
+\begin{equation}
+\Omega^* = \sum_{t=1}^{T}\sum_{k=1}^{K}\left(\sum_{i\in\mathcal{A}_k} C_{i,t}\right)\cdot\mathcal{H}_{k,t}\cdot\mathcal{V}_{k,t}.
+\label{eq:omega}
+\end{equation}
+By factoring social coupling and memory depth inside each cognitive tier, $\Omega^*$ quantifies a simulation's intrinsic workload difficulty without letting a handful of high-degree neural hubs artificially inflate the complexity of simpler tiers; when both social ties and history vanish, Eq.~\eqref{eq:omega} collapses cleanly to total raw compute.
+
+For a single-tier population with step-invariant coupling and memory factors ($\mathcal{H}_{1,t}=\mathcal{H}_{\text{soc}}$, $\mathcal{V}_{1,t}=\mathcal{V}_{\text{mem}}$) and mean per-step cognitive compute $\bar{C}=\frac{1}{NT}\sum_{t,i} C_{i,t}$, $\Omega^*$ decomposes into a \emph{two-dimensional capability frontier}:
+\begin{equation}
+X_{\text{ind}} = \bar{C}\cdot\mathcal{V}_{\text{mem}}, \qquad Y_{\text{pop}} = N\cdot\mathcal{H}_{\text{soc}}, \qquad X_{\text{ind}}\cdot Y_{\text{pop}} \equiv \frac{\Omega^*}{T}.
+\label{eq:frontier}
+\end{equation}
+Mapping systems onto $(X_{\text{ind}}, Y_{\text{pop}})$ separates depth per agent (horizontal axis) from coupled population scale (vertical axis), so iso-complexity contours of slope $-1$ on a log--log plot expose each architecture's true strength regime and bottleneck.
+
+\subsection{Strictly Monotonic Effective Interaction Score $\eis$}
+
+Let $W$ be end-to-end wall-clock runtime, $C = T_{\text{think}} \ge 0$ be critical-path non-overlapped cognitive compute time, $O = \max(0, W-C) \ge 0$ be exposed infrastructure overhead (communication, synchronization, memory access, scheduling, and recovery), and $E = \sum_{t=1}^{T}|E_{\text{delivered}}(t)|$ be total logically delivered social edges. Following Graph~500~\cite{murphy2010graph500}, we define social edge traversal throughput $B_{\text{soc}}^{\text{edge}} = E/W$ (in $\steps$), and \emph{locality amplification} (LA) as the ratio of logical social interaction bytes to physical cross-host bytes transmitted.
+
+To eliminate the non-monotonicity of nominal efficiency ratios in communication-bound regimes, every compared configuration on the same benchmark must lock a single fixed positive reference compute time $R = T_{\text{think}}^{\text{ref}} > 0$ (measured on the baseline architecture's pure compute path). Given $E>0$, $R>0$, and $W=C+O>0$ (defining $\eis=0$ whenever $E=0$), we define the \emph{reference efficiency retention} $\eta_{\text{ref}}$ and \emph{strictly monotonic effective interaction score} $\eis$:
+\begin{equation}
+\eta_{\text{ref}} = \frac{R}{R+O} \in (0,1], \qquad \eis = \underbrace{\frac{E}{C+O}}_{B_{\text{soc}}^{\text{edge}}\;(\steps)} \cdot \underbrace{\frac{R}{R+O}}_{\eta_{\text{ref}}}.
+\label{eq:eis}
+\end{equation}
+$\eis$ jointly rewards faster delivery of valid social interactions and smaller exposed infrastructure overhead relative to a fixed baseline compute yardstick, ensuring that neither pruning social edges nor deliberately slowing down compute can ever raise the score.
+
+\begin{proposition}[Strict Monotonicity of $\eis$]
+\label{prop:monotonic}
+For any fixed workload with $E>0$, fixed reference time $R>0$, and $C \ge 0$, $O \ge 0$ with $C+O>0$, $\eis(C,O)$ is strictly decreasing in both $C$ and $O$:
+\begin{align*}
+\frac{\partial \eis}{\partial C} &= -\frac{ER}{(C+O)^2(R+O)} < 0, \\
+\frac{\partial \eis}{\partial O} &= -\frac{ER(C+R+2O)}{(C+O)^2(R+O)^2} < 0.
+\end{align*}
+\end{proposition}
+\begin{proof}
+Differentiating $\eis(C,O) = ER\big[(C+O)(R+O)\big]^{-1}$ with respect to $C$ leaves $(R+O)$ constant, giving the first strict inequality since $E,R,C+O,R+O>0$. Differentiating with respect to $O$ via the product rule yields $-ER\big[(R+O)+(C+O)\big]\big[(C+O)(R+O)\big]^{-2}$, which is strictly negative because $C+R+2O > 0$.
+\end{proof}
+
+\subsection{Macroscopic Fidelity and Resilience Protocols}
+
+Efficiency scores are admissible only when a system passes two hard gates. First, comparing the tested macroscopic action distribution sequence $P_t^{\text{test}}$ against strictly synchronous execution ($S=0$) $P_t^{\text{sync}}$ using Base-2 Jensen--Shannon divergence ($\jsd$), we define \emph{peak macroscopic drift} and \emph{tipping-point timing error}:
+\begin{equation}
+D_{\text{peak}} = \max_{1\le t\le T}\jsd\!\big(P_t^{\text{test}}\,\|\,P_t^{\text{sync}}\big), \qquad \Delta t_c = \big|t_c^{\text{test}} - t_c^{\text{sync}}\big|,
+\label{eq:fidelity}
+\end{equation}
+where $t_c$ is the first step at which aggregate adoption crosses a pre-registered critical threshold. These metrics directly test whether asynchronous acceleration warps population distributions or shifts collective phase-transition timing; any configuration violating frozen offline gates (e.g., $D_{\text{peak}} \le 0.05$ and $\Delta t_c \le 1$) is disqualified from efficiency ranking. (Note that the online controller threshold $\epsilon$ in Eq.~\eqref{eq:ucb} governs proactive tightening, distinct from these offline pass/fail gates.)
+
+Second, our \textbf{operational robustness protocol} evaluates six complementary dimensions: (i) \emph{heterogeneous admission precision} (accepting valid cross-generation GPUs while rejecting anomalous workers), (ii) \emph{abrupt failure recovery} (zero lost steps, fencing rejection of stale commits, and recovery wall time after high-ratio node kills), (iii) \emph{dynamic elasticity} (live hot-joins, cooperative pauses, resumes, graceful drains, and rejoins), (iv) \emph{staleness and determinism integrity} (100\% Merkle chain verification and schedule-invariance checks), (v) \emph{control-plane tail latency} (coordinator status-endpoint P99 under concurrent polling), and (vi) \emph{privacy isolation} (anonymized public views and unauthorized fork rejection).
+
+% ============================================================================
+% 4. SYSTEM ARCHITECTURE AND EXECUTION SEMANTICS
+% ============================================================================
+\section{System Architecture and Formal Semantics}
+\label{sec:arch}
+
+\subsection{Four-Plane Modular Overview}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig1_architecture_overview.png}
+    \caption{Four-plane modular architecture of \sys{} showing the centralized coordinator control plane, outbound pull-based heterogeneous execution pool, shard-local three-tier memory, hub mirroring, and crash-safe sparse Merkle ledger with zero-replay snapshot counterfactual forking.}
+    \label{fig:arch}
+\end{figure*}
+
+\sys{} unifies four tightly coupled layers along a single causal spine: \sir{} specifies \emph{what} institutional semantics must remain invariant; the four-plane \sys{} runtime determines \emph{where and when} stateful social micro-shards execute over a decoupled single-coordinator control plane and outbound pull-based heterogeneous worker pool; the dual-route System~1.5 serving engine determines \emph{how efficiently} cognitive intents are generated; and the computable benchmark verifies \emph{whether} each optimization improves throughput without breaking fidelity. Structurally, runtime components partition into a \textbf{core runtime} (coordinator scheduler, worker agent loop, write-ahead log, and sparse Merkle ledger), \textbf{composable optimizations} (multi-graph topology placement, incremental rebalancer, hub router, three-tier memory, shadow-probe adaptive controller, and dual-process cognitive gating), and \textbf{execution/transport backends} (persistent rate-shaped TCP framing and dual-system GPU serving runtimes).
+
+Logically, these modules organize into four orthogonal planes (Figure~\ref{fig:arch}):
+\begin{enumerate}
+    \item \textbf{Social Topology and Dynamic Placement Plane:} Validates declarative multi-graph specs, isolates high-degree hubs, folds multiplex edge weights, computes throughput-weighted heterogeneous packs, and runs cost-amortized incremental rebalancing during rewiring.
+    \item \textbf{Heterogeneous Execution Plane:} Admits outbound workers via behavioral probes, monitors host-GPU yielding, issues fenced micro-shard leases with speculative rescue, serves dual-process System~1.5 inference (via exact hybrid prefix caching or distilled asymmetric 1.7B+9B co-residency), and executes \sir{} pure-function institutional kernels.
+    \item \textbf{Shard-Local Social Memory Plane:} Co-locates L1/L2/L3 agent memory and deduplicated public-event storage inside each micro-shard, eliminating centralized vector-store contention and keeping prompt lengths bounded.
+    \item \textbf{Ledger and Counterfactual Plane:} Commits accepted shard decisions via checksummed write-ahead logs and asynchronous 16-ary sparse Merkle sealing, supporting zero-replay policy forks from any sealed block height.
+\end{enumerate}
+
+End-to-end, workers register outbound, pass behavioral calibration, and advertise measured throughput; researchers submit declarative multi-graph specifications that the coordinator compiles into micro-shards and seals into a genesis block; idle workers pull affinity-matched leases, read local hub mirrors and tiered memory, execute neural decisions, exchange compressed cross-host batches, and commit fenced transactions; and researchers fork parallel counterfactual experiments from any sealed snapshot without replaying prior LLM steps.
+
+\subsection{Pull-Based Admission, Calibration, and Cooperative Yielding}
+
+\textbf{Outbound Pull vs.\ Push.} Central push requires tracking public endpoints, real-time spare capacity, and NAT reachability across volunteer labs behind firewalls. Outbound pull lets workers initiate unidirectional connections, traverse NATs natively, and draw work strictly when idle---simplifying hot-join and autoscaling at the cost of light polling traffic and coordinator lock contention (addressed via lock-free status snapshots and batched affinity pulls in Section~\ref{sec:ledger}).
+
+\textbf{Behavioral Equivalence Admission.} Hardware allowlists cannot catch subtle numerical drift, tokenizer mismatches, quantization errors, or corrupted weights across heterogeneous GPU architectures. Inspired by CheckList~\cite{ribeiro2020checklist}, every joining worker must return valid probability simplices over deterministic behavioral boundary probes (covering high/low risk, social conformity pressure, and irrelevant-attribute invariance; 6 online admission probes by default, expandable to 24 probes for cross-chip auditing). We compute the mean Base-2 $\jsd$ against a reference anchor:
+\begin{equation}
+D_{\text{cal}} = \frac{1}{6}\sum_{j=1}^{6}\jsd\!\big(P_j^{w}\,\|\,P_j^{\text{ref}}\big).
+\label{eq:dcal}
+\end{equation}
+This score directly measures how closely a candidate device replicates reference social-decision distributions: workers with $D_{\text{cal}} \le 0.02$ receive \textbf{Grade~A} (priority scheduling), $0.02 < D_{\text{cal}} \le 0.05$ receive \textbf{Grade~B}, and workers exceeding 0.05, missing probes, or permuting action anchors are immediately rejected.
+
+\textbf{Cooperative Host Yielding.} To protect host researchers on shared lab servers, each worker checks configured quiet-hour windows and live GPU utilization before pulling a new lease. Whenever host utilization reaches a threshold (default 75\%), the worker pauses new pulls and re-checks periodically until the device clears---complementing manual coordinator pause commands without resorting to destructive kernel-level preemption of in-flight inference.
+
+\subsection{Fenced Micro-Shard Leases and Speculative Straggler Rescue}
+
+Let micro-shard $q$ have accepted logical step $t_q$, let $w = \min_q t_q$ be the global minimum progress watermark, and let $S \ge 0$ be the active asynchronous staleness window. The coordinator dispatches the next step for shard $q$ only if
+\begin{equation}
+t_q + 1 \le \min\!\big(T,\; w + S + 1\big).
+\label{eq:staleness}
+\end{equation}
+Equation~\eqref{eq:staleness} bounds how far any fast shard may run ahead of the slowest shard: $S=0$ enforces strict synchronous step-lock ($t_q = w$), while $S \ge 1$ lets shards proceed up to $S$ steps ahead to hide wide-area latency spikes. Importantly, Eq.~\eqref{eq:staleness} gates \emph{dispatch eligibility}; actual cross-shard read staleness further depends on snapshot read versioning and asynchronous block sealing.
+
+To handle abrupt kills, preempted cloud pods, and stalled links, the lease protocol guarantees \emph{at-least-once execution, at-most-once logical acceptance} via three invariants:
+\begin{invariant}[Unique Logical Admission]
+Each logical task tuple (simulation ID, micro-shard ID, target step) is admitted at most once over its entire lifetime; duplicate submissions strictly return \texttt{HTTP~409}.
+\end{invariant}
+\begin{invariant}[Fenced Window Validity]
+Every dispatched lease satisfies Eq.~\eqref{eq:staleness}, and every commit must match both an active lease holder (primary or speculative backup) and its strictly monotonically increasing fencing generation token; stale or revoked commits are rejected.
+\end{invariant}
+\begin{invariant}[Decoupled Commit and Sealing]
+Valid commits append to a checksummed write-ahead log (WAL) before advancing in-memory admission state; asynchronous batch sealing into Merkle blocks keeps tree-hashing off the per-shard critical path.
+\end{invariant}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig2_lease_state_machine.png}
+    \caption{Micro-shard fenced lease state machine (top) and abrupt worker failure / speculative straggler rescue timeline (bottom), enforcing at-least-once execution and at-most-once logical acceptance via monotonic fencing generations and \texttt{HTTP~409} rejection of stale retries.}
+    \label{fig:lease}
+\end{figure*}
+
+To prevent a single congested worker from pinning the global watermark $w$, the coordinator tracks a sliding mean $\bar{L}_{30}$ over the last 30 shard completions. Only when an in-flight shard directly blocks $w$, holds a single active lease, and exceeds
+\begin{equation}
+\tau_{\text{rescue}} = \max\!\big(2\bar{L}_{30},\; 3\,\mathrm{s}\big),
+\label{eq:rescue}
+\end{equation}
+does the coordinator launch a \textbf{speculative backup lease} on another idle worker. Intuitively, $\tau_{\text{rescue}}$ fires conservatively only on true watermark-blocking stragglers, racing a redundant replica whose first valid commit wins while the late loser is safely fenced off via \texttt{HTTP~409}. Figure~\ref{fig:lease} illustrates the complete state transitions and crash-recovery timeline: if worker W1 crashes at $t_1$ holding generation~5, either speculative rescue fires past $\tau_{\text{rescue}}$ or lease expiry reclaims the shard at $t_2$; surviving worker W2 re-executes under generation~6 ($t_3$--$t_4$), and even if W1 revives at $t_5$ and replays its stale generation-5 result, \texttt{HTTP~409} blocks split-brain double writes.
+
+\subsection{Multi-Graph Folding and Amortized Dynamic Rebalancing}
+
+Declarative specifications define social circles, cognitive tiers, $G$ graph layers (small-world communities, heavy-tailed hubs, spatial grids, or custom tables), and $K_{\text{br}}$ cross-layer bridge rules. Initial placement folds expected per-step communication bytes across all layers and bridges into a single undirected edge weight:
+\begin{equation}
+w(u,v) = \sum_{g=1}^{G} f_g b_g\,\mathbb{I}[(u,v)\in E_g] + \sum_{r=1}^{K_{\text{br}}} f_r^{\text{br}} b_r^{\text{br}}\,\mathbb{I}[(u,v)\in E_r^{\text{br}}].
+\label{eq:fold}
+\end{equation}
+This unified weight converts multiplex social structure directly into a physical cut-minimization objective, $\min_\pi \sum_{(u,v)} w(u,v)\mathbb{I}[\pi(u)\neq \pi(v)]$. Rather than homogeneous capacity caps ($\lceil 1.15N/M\rceil$) that force fast GPUs to wait for slow cards at barriers, \sys{} reuses each worker's admission-measured throughput $v_m$ to compute normalized weights $w_m = v_m / \sum_{j=1}^M v_j$ and cap host $m$ at $\lceil 1.15 N\cdot w_m\rceil$ agents.
+
+High-degree hubs are isolated prior to partitioning via an adaptive degree threshold $\theta_{\text{hub}}^{\text{init}} = \max(64, \mu_d + 4\sigma_d)$: letting hubs connecting 15\%--50\% of society join community label propagation collapses distinct private and workplace clusters into one giant component. Hubs remain authoritatively owned by one host while ordinary nodes undergo deterministic weighted label propagation, throughput-weighted packing, and breadth-first micro-shard carving.
+
+Under dynamic rewiring, periodic full repartitioning causes disruptive pauses. Instead, our \textbf{cost-amortized Top-$k$ incremental rebalancer} runs three steps per tick: (1) promote any vertex crossing a runtime hub threshold (default $\theta_{\text{hub}}^{\text{dyn}}=120$) into a mirrored hub; (2) identify non-hub boundary vertices with local cut-reduction gain $\ge 2$, filter the top-64 candidates strictly respecting heterogeneous capacity caps into $\Delta V_{\text{acc}}$, and \emph{jointly recompute} exact post-migration cross-edges over the candidate mapping (eliminating double-counted gains when adjacent vertices migrate together); and (3) commit the batch only if projected communication savings across a short horizon $\hat{L}_t$ (default 6 steps) cover migration and switch costs:
+\begin{equation}
+\hat{L}_t\Big(\hat{T}_{\text{comm}}^{\text{before}} - \hat{T}_{\text{comm}}^{\text{after}}(\Delta V_{\text{acc}})\Big) > T_{\text{migrate}}(\Delta V_{\text{acc}}) + T_{\text{switch}}.
+\label{eq:amort}
+\end{equation}
+Equation~\eqref{eq:amort} acts as a break-even gate that suppresses thrashing and ensures every topological move amortizes its transfer cost within a handful of steps.
+
+\subsection{Data Paths, Hub Mirroring, and Shard-Local Tiered Memory}
+
+Message delivery combines three synergistic paths. \textbf{Ordinary cross-host traffic} aggregates payloads per (source host, destination host, micro-step), applies lightweight compression, and streams over length-prefixed persistent TCP connections (with token-bucket rate shaping and RTT emulation in controlled WAN evaluations).
+
+\textbf{Symmetric Hub Mirroring and Fan-In.} For a hub with $d_h^r$ remote followers spread across $m_h \le \min(M-1, d_h^r)$ remote hosts, broadcasting a compressed post of size $b_c$ (raw size $b$) sends \emph{at most one versioned copy per remote host} cached in read-only local memory, cutting fan-out bytes from $d_h^r b$ to $\approx m_h b_c$ with zero-copy local reads. On the return path, each remote host aggregates all local replies into a compact structured summary (total count, stance breakdown, mean sentiment, and at most 2 representative samples), bounding the hub's LLM context size to $O(M)$ while adhering strictly to the Section~\ref{sec:benchmark} delivery contract.
+
+\textbf{Shard-Local Three-Tier Memory.} To eliminate centralized vector-DB locking and linear prompt growth over long runs, each shard stores memory locally: \emph{L1 working memory} (fixed 4-step ring buffer, 48~B), \emph{L2 surprise-gated episodic store} (up to 16 entries of 12~B, admitting only events above surprise threshold $\tau=0.75$ and filtering 75\%--80\% of routine noise), and \emph{L3 periodic belief digest} (fixed 32~B distilled every 20 steps with top-4 salient anchors). Public news and hub broadcasts reside once in a content-hashed pool; each agent stores only an 8~B event ID and 1~B stance byte, achieving $O(1)$ retrieval and bounded context length.
+
+\subsection{Adaptive Staleness and Dual-Process System~1.5 Acceleration}
+\label{sec:sys15}
+
+\subsubsection{Zero-Prior Shadow-Probe Adaptive Window Control}
+
+Because real simulations rarely announce upcoming shocks in advance, our adaptive controller compares a deterministic 5\% shadow sample against synchronous execution ($S=0$) at each step end: $D_t^{\text{sh}} = \jsd(\hat{P}_t^{(S)}\,\|\,\hat{P}_t^{(0)})$. Normalizing per-step drift $u_t = D_t^{\text{sh}} / \max(1, S_{t-1})$ over a 6-step rolling window, the controller computes a finite-sample corrected standard error:
+\begin{equation}
+\widehat{\mathrm{SE}}_u = \sqrt{\frac{\mathrm{Var}(u)}{n_{\text{obs}}}} + \frac{0.0008}{\sqrt{N_{\text{shadow}}}}.
+\label{eq:seu}
+\end{equation}
+This term penalizes uncertainty when the shadow sample or history window is small. Incorporating a 3-step velocity guard $v_t = \max(|\Delta \hat{p}_t|, \bar{v}_{t-2:t})$ and lookahead projection $\tilde{p}_{t,s}=\mathrm{clip}(\hat{p}_t + 1.5 s v_t, 0.01, 0.99)$, we evaluate a UCB-style engineering risk heuristic (with $\mathrm{UCB}[D_t(0)]\equiv 0$ guaranteeing feasibility; we explicitly do not claim formal 95\% statistical coverage) and select the next window:
+\begin{align}
+\mathrm{UCB}[D_t(s)] &= \max\!\Big(s\big(\hat{\mu}_u + z\,\widehat{\mathrm{SE}}_u\big),\; \jsd\big(\hat{p}_t\,\|\,\tilde{p}_{t,s}\big)\Big), \nonumber\\
+S_t^{\text{target}} &= \max\!\big\{s\in\{0,\dots,S_{\max}\} : \mathrm{UCB}[D_t(s)] \le \epsilon\big\}.
+\label{eq:ucb}
+\end{align}
+Without any external event oracle, Eq.~\eqref{eq:ucb} maps live observed drift and macroscopic velocity to the largest safe staleness window. Asymmetric hysteresis snaps $S$ downward immediately upon risk spikes with a 1--2 step cooldown, yet relaxes upward by at most 1 step per calm tick to suppress oscillation near tipping points.
+
+\subsubsection{Dual Entropy--Margin and Habituation Gating (System~1.5)}
+
+Drawing on dual-process theory~\cite{kahneman2011thinking}, each agent combines a fast intuitive distribution $p_{i,t}^{S1}$ with a deliberate slow distribution $p_{i,t}^{S2}$. In our v10/v11 calibrated router, social circle $c(i)$ specifies an entropy threshold $\theta_c$, top-1 vs.\ top-2 probability-margin threshold $m_c$, and fusion weights $(\gamma_c^{\text{shock}}, \gamma_c^{\text{ent}})$. Let $H(p_{i,t}^{S1})\in[0,1]$ be normalized entropy and $\Delta_{12}(p_{i,t}^{S1}) = p_{(1)} - p_{(2)}$ be the top-two margin. The routing weight and fused distribution are
+\begin{equation}
+\gamma_{i,t} = \begin{cases}
+\gamma_c^{\text{shock}}\cdot\delta(h_{i,t}), & \text{if } h_{i,t} < 2 \text{ (novel shock)},\\[2pt]
+\gamma_c^{\text{ent}}\cdot\sigma\!\big(16(H-\theta_c)\big), & \text{if } H \ge \theta_c \land \Delta_{12} \le m_c,\\[2pt]
+0, & \text{otherwise (routine fast-only)},
+\end{cases}
+\label{eq:sys15}
+\end{equation}
+with $p_{i,t}^{\text{final}} = (1-\gamma_{i,t})p_{i,t}^{S1} + \gamma_{i,t}p_{i,t}^{S2}$. Here $h_{i,t}$ counts consecutive steps since shock onset ($\delta(0)=1$, $\delta(1)=0.75$, habituating to fast-only for $h_{i,t}\ge 2$). Requiring \emph{both} high normalized entropy \emph{and} a narrow top-two margin prevents unnecessary slow-branch escalations on confident routine decisions while preserving 100\% deterministic escalation on novel shocks and genuinely ambiguous dilemmas. To prevent 32~GB GPUs from OOM thrashing during concurrent slow spikes, v10 further enforces card-tier candidate-batch caps (e.g., 64 on 32~GB GPUs vs.\ 384 on 80~GB GPUs) and token-budget guards.
+
+\subsubsection{Two Complementary Inference Acceleration Routes}
+
+In baseline serving, evaluating $K$ candidate actions per agent performs $K$ redundant full-prompt prefills, turning multi-choice and long-memory scenarios into severe bottlenecks. We design and deploy two orthogonal acceleration routes on the exact same protocol:
+
+\textbf{Route~1: Exact LCP Hybrid Prefix Caching (Zero Retraining).} Modern hybrid models such as \texttt{Qwen3.5-9B} interleave \textsc{Gated-DeltaNet} linear-attention layers~\cite{yang2025gated} (storing convolutional and recurrent state tensors) with grouped-query-attention (GQA) layers (storing key/value caches) inside a 32-layer dynamic cache. Unlike standard Transformer prefix trees~\cite{zheng2024sglang}, cloning only KV tensors corrupts recurrent state semantics. We implement \emph{exact token-level longest-common-prefix (LCP) splitting}---tokenizing all $K$ candidates per agent before computing the exact token LCP to eliminate BPE boundary mismatches---followed by \emph{hybrid cache expansion} that repeats keys, values, convolutional states, and recurrent states along the batch dimension while updating maximum batch metadata, and then runs chunked continuation solely over the $\approx$25-token candidate suffixes. This yields \emph{mathematically equivalent prefix reuse with empirically bounded BF16 numerical deviation} (mean JSD $4.69\times 10^{-6}$, max $3.42\times 10^{-5}$, 100.0\% Top-1 agreement in batched left-padded execution) and requires \emph{zero retraining}.
+
+\textbf{Route~2: KL-Distilled Single-Pass Asymmetric Dual-Model Serving.} Because recurrent linear-attention layers still pay Python/PyTorch fallback overheads relative to Flash/SDPA kernels, Route~2 decouples the cognitive branches onto a compact pure-SDPA Transformer fast model (\texttt{SSInfra-FastS1-1.7B}) co-resident on the same GPU with the unmodified \texttt{Qwen3.5-9B} slow branch. Using the live 9B System~1.5 teacher across 10 social domains ($K\in\{2,3,4,5,8\}$, routine and shock states; 1,440 train / 288 held-out validation samples with disjoint seeds), we apply LoRA~\cite{hu2022lora} ($r=16$, $\alpha=32$, dropout $0.05$) minimizing exact forward KL divergence~\cite{hinton2015distilling} over 111.6~s on a single H100:
+\begin{equation}
+\mathcal{L}_{\mathrm{KL}}(\psi) = \frac{1}{|\mathcal{D}|}\sum_{x\in\mathcal{D}} D_{\mathrm{KL}}\!\Big(p_{\text{teacher}}(\cdot\mid x)\,\Big\|\,p_{\psi}^{S1\text{-}1.7\mathrm{B}}(\cdot\mid x)\Big).
+\label{eq:kl}
+\end{equation}
+This objective trains the compact student to match the teacher's full calibrated action distribution rather than only its argmax label, enabling single-pass evaluation of all $K$ candidates independent of $K$ (eliminating $K\times$ prefill altogether) with \emph{statistical approximation guarantees} distinct from Route~1's exact reuse and \sir{}'s deterministic replay. Together, both models occupy 20,360.3~MB (20.36~GB) VRAM, fitting inside a 32~GB RTX~5090 with $\approx$11~GB of activation headroom.
+
+\textbf{Three Distinct Fidelity Guarantees.} Across the stack, \sys{} explicitly distinguishes three non-interchangeable fidelity contracts: (1) \sir{} ensures \emph{deterministic schedule invariance under fixed intent records} (Theorems~\ref{thm:schedule}--\ref{thm:conservation}); (2) Route~1 ensures \emph{mathematically equivalent prefix reuse with empirically bounded BF16 numerical deviation}; and (3) Route~2 provides \emph{statistical distributional approximation via KL distillation} (validated on held-out multi-domain prompts, distinct from hardware admission Grade~A defined strictly over the six fixed calibration probes).
+
+\subsection{\sir{}: Effect-Typed Institutional IR and Formal Guarantees}
+\label{sec:societyir}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig9_societyir_pipeline.pdf}
+    \caption{\sir{} compilation and execution pipeline: bilingual natural-language specifications and declarative AGIL macro packs lower through an 8-stage static effect/unit checker into 15+1 core ops, pure resolution kernels (\texttt{K1}--\texttt{K8}), 4 closed combinators, and a 7-phase deterministic runtime whose lowered contracts enforce monotonic staleness inside \sys{}.}
+    \label{fig:societyir}
+\end{figure*}
+
+While \sys{} solves distributed neural execution, reproducible policy experiments also require separating \emph{agent intent} from \emph{institutional settlement} so disparate domains (auctions, healthcare queues, labor matching, commons governance, social feeds, contagion) do not devolve into ad-hoc scripts. \sir{} enforces a hard neuro-symbolic axiom (Figure~\ref{fig:societyir}):
+\[
+\mathrm{Intent} \;\neq\; \mathrm{Outcome} \;\neq\; \mathrm{Settlement}.
+\]
+Policies (rules, prospect theory, or live LLM oracles) read only role-restricted frozen projections and emit typed \emph{Intent} records; they never mutate balances or world state. Institutions resolve competition through pure versioned kernels over recursively deep-frozen views and fail-closed capability envelopes (empty capability = deny-all), structured into three orthogonal tiers:
+\begin{itemize}
+    \item \textbf{L0 Core IR \& Safe Expression DSL:} 15+1 core ops mapped 1-to-1 to 16 effect kinds, backed by a bounded-AST expression engine with no arbitrary runtime code evaluation (256-bit integers, static dimensional unit checking rejecting e.g.\ \texttt{CNY + USD}, agency--institution write separation, write-skew conflict detection, and Tarjan SCC cycle rejection).
+    \item \textbf{Pure Kernels (\texttt{K1}--\texttt{K8}, v1.1 \texttt{K9}--\texttt{K11}) $\times$ 4 Closed Combinators:} Core kernels cover \texttt{K1} formula-budgeted settlement, \texttt{K2} capacity allocation, \texttt{K3} uniform call auction, \texttt{K4} continuous limit order book, \texttt{K5} Gale--Shapley stable bilateral matching~\cite{gale1962college}, \texttt{K6} top-$K$ feed ranking with viral pools, \texttt{K7} collective-choice voting, and \texttt{K8} complex contagion / commons flow~\cite{ostrom1990governing}. \sir{} v1.1 extends this registry with \texttt{K9} deterministic sealed-bid auctions (forward/reverse, first-price and Vickrey second-price), \texttt{K10} intertemporal protocol finite-state machines (ultimatum, alternating-offer bargaining, and escrow lifecycles), and \texttt{K11} atomic permutation-invariant network rewiring (edge add/remove/swap/patch and homophily rewiring), composed solely via \emph{Sequential}, \emph{Parallel}, \emph{GroupBy}, and \emph{BoundedFixpoint}.
+    \item \textbf{L1 Hygienic AGIL Macros \& L2 Multiplex Population:} 14 Parsons AGIL~\cite{parsons1951social} macros (10 executable-verified, 4 declarative blueprints) enforcing 6 hygiene invariants, plus four domain AGIL packs containing \textbf{200 standardized social role archetypes} (50 each across A, G, I, and L), Merton role-set and Bourdieu 4-capital~\cite{bourdieu1986forms} typing, 7 sparse/implicit graph generators (CSR at 6.4~B/edge and zero-materialization implicit broadcasts), and counter-based \textsc{BLAKE2b} common-random-number (CRN) streams.
+\end{itemize}
+
+Execution proceeds under a superdense logical clock $\lambda = (t, p, \mu)$ through \textbf{seven deterministic phases}:
+\begin{align*}
+&\underbrace{\text{P0 Activate}}_{\text{events/shocks}} \!\to\!
+\underbrace{\text{P1 Observe}}_{X_{t-1}\text{ snapshot}} \!\to\!
+\underbrace{\text{P2 Decide}}_{\text{emit Intents}} \!\to\!
+\underbrace{\text{P3 Admit}}_{\text{caps/schema}} \\
+&\quad \!\to\! \underbrace{\text{P4 Resolve}}_{\text{K1--K11 pure}} \!\to\!
+\underbrace{\text{P5 Settle}}_{\text{int ledger}} \!\to\!
+\underbrace{\text{P6 Publish}}_{\text{Merkle/RFC 8785}}.
+\end{align*}
+This structure yields two foundational formal properties verified directly against \sir{} Canonical JSON (RFC~8785~\cite{rundgren2020rfc8785}):
+
+\begin{theorem}[Schedule Independence]
+\label{thm:schedule}
+Let $W$ be a statically validated \sir{} world with pure resolution kernels and deterministic replay policies (or fixed \textsc{BLAKE2b} addressed RNG streams). For any two physical shard or agent traversal permutations $\pi_1, \pi_2$ applied inside Phase~2, the resulting semantic traces and Merkle roots are bit-identical:
+\[
+\mathrm{Merkle}\big(\mathrm{Exec}_{\pi_1}(W)\big) \;=\; \mathrm{Merkle}\big(\mathrm{Exec}_{\pi_2}(W)\big).
+\]
+\end{theorem}
+\begin{proof}[Proof sketch]
+Phase~1 exposes every agent only the immutable snapshot $X_{t-1}$; Phase~2 records typed intents tagged with agent identity and keyed by addressed PRNG coordinates independent of call order. Phase~3 sorts admitted intents into a canonical total order before Phase~4 invokes pure, side-effect-free kernels over deep-frozen views. Hence the input sequence to Phases~4--6 is invariant to $\pi$, preserving bit-identical settlements and RFC~8785 Merkle roots.
+\end{proof}
+
+\begin{theorem}[Compositional Conservation]
+\label{thm:conservation}
+For every conserved asset tracked in \sir{}'s exact integer fixed-point ledger (rejecting floating-point and boolean inputs at runtime), every committed multi-entry journal entry $e$ satisfies $\sum_{\ell\in e}\Delta_\ell = 0$ across participant and explicit system reserve accounts (treasury, sink, escrow, tax pool, external source/sink), and atomic pre-commit validation guarantees zero cumulative rounding or supply drift across arbitrary compositions of \texttt{K1}--\texttt{K8} and the four combinators.
+\end{theorem}
+\begin{proof}[Proof sketch]
+Every kernel emits only integer-valued legs grouped into balanced journal entries. The ledger validates both per-entry zero-sum balance and non-negativity/capacity bounds for the entire batch \emph{before} mutating any balance; any violation triggers a full-tick rollback. By induction over committed ticks, the global sum across participant and reserve accounts remains strictly invariant with zero drift.
+\end{proof}
+
+Lowering a compiled \sir{} world into \sys{} automatically synthesizes a monotonicity-checked distributed consistency contract---assigning strict batch synchronization ($S_{\max}=0$) to coupled market/matching/voting kernels (\texttt{K1}--\texttt{K5}, \texttt{K7}) and dynamic tightening ($S_{\max}=1$) to feed/contagion kernels (\texttt{K6}, \texttt{K8})---plus hub-mirror descriptors and paired CRN counterfactual forks. Across an adversarial 12-model literature audit, 10/12 (83.33\%) compile directly via built-in ops/macros, 11/12 (91.67\%) compile with a custom pure kernel (Schelling~\cite{schelling1971dynamic}), 0 require new core ops, and 1 continuous-space social-force physics model is deliberately marked out-of-scope. The complete \sir{} codebase passes \textbf{232/232} automated regression, release-gate, behavioral-algebra, macro-equivalence, pure-JSON AGIL scenario, stylized-fact, and bilingual NL-compiler tests.
+
+\subsection{Crash-Safe Ledger, Snapshot Forking, and Lock-Free Telemetry}
+\label{sec:ledger}
+
+\sys{} persists state through a three-stage chain: every valid commit appends to a checksummed, tear-safe WAL before entering the pending pool; an asynchronous sealer packages batches into hash-chained blocks inside an embedded database backing a 16-ary sparse Merkle tree (indexing tree nodes, agent states, transactions, and historical objects) tagged with global watermark metadata; and block headers swap atomically after a durable synchronous disk flush. Crash recovery replays intact WAL records past the latest sealed head and truncates partial tail writes.
+
+To initiate a counterfactual policy experiment from block height $h$, \sys{} reads the sealed snapshot and watermark map at $h$, creates an isolated child store, copies historical objects and indexes, injects the policy override patch, and recomputes the child specification digest---bypassing \emph{all} pre-fork LLM inference steps. (Because the current implementation copies block/object files rather than sharing a copy-on-write persistent tree, we accurately characterize it as \emph{zero-replay snapshot counterfactual forking}.)
+
+Finally, under high dashboard polling concurrency, our v9 coordinator serialized cluster status endpoint reads behind the scheduling lock with a default TCP listener backlog of 5, triggering periodic 1-second Linux SYN-RTO tail spikes. In \textbf{v10}, we decoupled status telemetry behind a lock-free stale-while-revalidate (SWR) snapshot cache (0.50~s TTL), yielding P99 $=1{,}051.61$~ms under 48-thread load because connection acceptance remained backlog-limited; in \textbf{v11}, we expanded the TCP listener backlog to 256 and added background worker lease heartbeating to prevent false expiry during long GPU batches, eliminating the SYN-RTO tail spikes.
+
+\subsection{Implementation Summary}
+
+\sys{}'s core runtime---coordinator, pull worker, persistent rate-shaped transport, multi-graph placement and incremental rebalancer, three-tier memory, adaptive controller, and benchmark telemetry---totals roughly 6,000 lines of lightweight standard-runtime code with zero heavy external cluster-orchestration dependencies, accompanied by a bilingual web console and CLI. \sir{} runs as a standalone modular package relying only on declarative schema validation (Draft~2020-12) and standard cryptographic hashing (\textsc{BLAKE2b}/SHA-256).
+
+% ============================================================================
+% 5. SYSTEM EVALUATION
+% ============================================================================
+\section{System Evaluation}
+\label{sec:eval}
+
+\subsection{Unified Model Base, Testbed, and Evaluation Roadmap}
+
+To prevent cross-model confounding or rule-array substitution, all six core tables (Tables~\ref{tab:calib}--\ref{tab:scaling}) and Figures~\ref{fig:admit}--\ref{fig:scale} strictly lock a \textbf{single dual-system 9B model base} on a heterogeneous cloud cluster (\textbf{2$\times$ NVIDIA H100~80GB HBM3} and \textbf{2$\times$ NVIDIA GeForce RTX~5090~32GB}): \texttt{YN-9b-Generalist-Final} (LoRA + FP32 decision head) provides fast System~1 inference, while unmodified \texttt{Qwen3.5-9B} provides deliberate System~2 scoring via adapter toggling on the same base weights. Core reported experiments execute \textbf{326,056 real 9B decisions} (571,220 across two full rounds, including 2,080 hardware-profiling decisions), with all cross-host traffic traversing real OS-kernel persistent TCP sockets shaped by token buckets at 100~Mbps and 50~Mbps (20~ms RTT).
+
+Our separate real-hardware Fast--Slow stress campaign (Tables~\ref{tab:evolution}--\ref{tab:resilience}, Figures~\ref{fig:v11fs}--\ref{fig:v11http}) deploys a live remote SenseCore 2~vCPU / 8~GiB CPU coordinator paired with H100~80GB and RTX~5090~32GB GPU pods, executing \textbf{>43,000 real LLM agent decisions} and \textbf{140,639 concurrent HTTP status polls} at \textbf{0.00\% HTTP error rate}. Network payloads are reported in MiB and GPU memory / process RSS in decimal MB/GB (matching raw telemetry and figures); tables round columns independently while ratios derive from raw values unless noted.
+
+\textbf{Evidence Scope Boundaries.} To keep verification provenance explicit, Table~\ref{tab:scope} delineates our three distinct evaluation environments.
+
+\begin{table}[t]
+\centering
+\caption{Verification scope across our three evaluation environments.}
+\label{tab:scope}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}L{2.1cm}L{2.8cm}L{2.85cm}@{}}
+\toprule
+Environment & Hardware / Stack & Verified Evidence \\
+\midrule
+Distributed Heterog.\ Runtime & H100 + 2$\times$RTX~5090 + 2-vCPU coordinator & RQ1--RQ4, v9--v11 Route~1 burst, failover, HTTP P99 \\
+Single-GPU Inference Kernels & Isolated H100~80GB (v11 Route~1 \& Route~2) & Route~1 $K$/mem sweeps ($N{=}64/32$); Route~2 distill \& speed ($N{=}128$) \\
+Single-Node Reference Engine & \sir{} 7-phase deterministic runtime & 6 RC1 + 3 hybrid worlds; 232/232 automated tests \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We follow the natural user journey through six research questions:
+\textbf{RQ1} (Section~\ref{sec:rq1}): behavioral admission and 4-GPU dynamic failover;
+\textbf{RQ2} (Sections~\ref{sec:rq2}--\ref{sec:ablation}): head-to-head external baseline shootout and progressive internal ablation;
+\textbf{RQ3} (Section~\ref{sec:rq3}): dynamic-rewiring phase-transition fidelity;
+\textbf{RQ4} (Section~\ref{sec:rq4}): 1K--10K coupled scaling and snapshot counterfactual forking;
+\textbf{RQ5} (Section~\ref{sec:rq5}): multi-scenario Fast--Slow stress testing and four-stage inference breakthrough (v9 $\to$ v10 $\to$ Route~1 PrefixCache $\to$ Route~2 Asymmetric 1.7B+9B); and
+\textbf{RQ6} (Section~\ref{sec:rq6}): high-concurrency coordinator P99, operational resilience, and \sir{} formal verification.
+
+\subsection{RQ1: Heterogeneous Admission and Dynamic Failover}
+\label{sec:rq1}
+
+We first test the admission gate with 24 behavioral probes (6 online admission + 18 held-out verification probes) and three injected faulty workers: truncated probe responses, permuted action anchors, and corrupted-weight drift. The gate rejects \textbf{100\% (3/3)} of anomalous workers while admitting \textbf{4/4} valid cross-generation GPUs.
+
+\begin{table}[t]
+\centering
+\caption{24-probe behavioral admission calibration on heterogeneous GPUs (H100~80GB and RTX~5090~32GB, unified 9B dual-system base; 3/3 anomalous workers rejected).}
+\label{tab:calib}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Node & GPU & Mode & Mean JSD & Max JSD & Top-1 (\%) & ms \\
+\midrule
+Node-H1 & H100     & Fast & 0.000007 & 0.000045 &  95.83 & 331.4 \\
+Node-H1 & H100     & Dual & 0.000022 & 0.000234 & 100.00 & 490.0 \\
+Node-H2 & H100     & Fast & 0.000007 & 0.000045 &  95.83 & 339.0 \\
+Node-H2 & H100     & Dual & 0.000022 & 0.000234 & 100.00 & 497.7 \\
+Node-R1 & RTX 5090 & Fast & 0.000007 & 0.000025 & 100.00 & 518.0 \\
+Node-R1 & RTX 5090 & Dual & 0.000035 & 0.000249 & 100.00 & 696.3 \\
+Node-R2 & RTX 5090 & Fast & 0.000007 & 0.000025 & 100.00 & 524.4 \\
+Node-R2 & RTX 5090 & Dual & 0.000035 & 0.000249 & 100.00 & 698.6 \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+{\raggedright\tiny Note: All eight node--mode entries receive \textbf{Grade~A} ($D_{\text{cal}}\le 0.02$).\par}
+\end{table}
+
+Table~\ref{tab:calib} and Figure~\ref{fig:admit}(a) report calibration fidelity: mean $\jsd$ stays within $7.0\times 10^{-6}$--$3.5\times 10^{-5}$ (max $\le 2.49\times 10^{-4}$), Top-1 agreement reaches 95.83\%--100.00\%, and admission completes in 331.4--698.6~ms, earning Grade~A across all cards. Length-bucket sorting limits padding waste to 0.39\%--1.59\%, yielding profiling throughputs of 22.26~$\dec$ (H100, batch 96) vs.\ 12.96~$\dec$ (RTX~5090, batch 24) in fast mode (18.65 vs.\ 10.88~$\dec$ dual-mode)---directly feeding the \textbf{1.72:1} measured capacity weight into heterogeneous packing.
+
+\begin{table*}[t]
+\centering
+\caption{Live 4-GPU heterogeneous cluster (2$\times$ H100 + 2$\times$ RTX~5090) dynamic elasticity and abrupt 50\% kill recovery ($N=256, T=8$, 2 seeds, 4,096 real 9B dual-system decisions per configuration).}
+\label{tab:failover}
+\small
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Architecture & Fault / Elasticity Trace & Wall (s) & Tput ($\dec$) & Recov. (s) & Lost & Dup. & 409 Blk & Chain (\%) \\
+\midrule
+Random-Push & F0 (4-GPU steady)           & 43.08 & 47.55 & 0.00 & 0 & 0 & 0 & 100.0 \\
+\textbf{\sys{}} & \textbf{F0 (4-GPU steady)} & \textbf{39.47} & \textbf{51.89} & \textbf{0.00} & \textbf{0} & \textbf{0} & \textbf{0} & \textbf{100.0} \\
+Random-Push & F1 (50\% hard kill + retry) & 57.16 & 35.83 & 8.85 & 0 & 0 & 4 & 100.0 \\
+\textbf{\sys{}} & \textbf{F1 (50\% hard kill + retry)} & \textbf{53.65} & \textbf{38.17} & \textbf{8.36} & \textbf{0} & \textbf{0} & \textbf{4} & \textbf{100.0} \\
+Random-Push & F2 (hot-join / drain / rejoin) & 77.63 & 26.38 & 1.38 & 0 & 0 & 0 & 100.0 \\
+\textbf{\sys{}} & \textbf{F2 (hot-join / drain / rejoin)} & \textbf{77.84} & \textbf{26.31} & \textbf{1.38} & \textbf{0} & \textbf{0} & \textbf{0} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:failover} and Figure~\ref{fig:admit}(b) compare \sys{} against topology-blind Random-Push across three live 4-GPU trajectories. In steady state (F0), \sys{} lifts throughput by \textbf{+9.1\%} (47.55 $\to$ 51.89~$\dec$). Under abrupt unannounced killing of 50\% of GPUs with injected stale retries (F1), \sys{} recovers faster (8.36~s vs.\ 8.85~s), sustains \textbf{38.17~$\dec$} (\textbf{+6.5\%}), and blocks all \textbf{4} stale retries with \texttt{HTTP~409}. Across hot-join, graceful drain, and rejoin (F2), transition takes only 1.38~s with zero lost steps, zero duplicate admissions, and 100.0\% Merkle chain validity.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig3_admission_and_elasticity.png}
+    \caption{Cross-generation 9B batch profiling and 24-probe behavioral calibration (left) alongside live 4-GPU dynamic elasticity and 50\% hard-kill failover trajectories (right).}
+    \label{fig:admit}
+\end{figure*}
+
+\subsection{RQ2: Head-to-Head External Baseline Shootout}
+\label{sec:rq2}
+
+We run \sys{} head-to-head against three baselines representing existing paradigms on a live 3-GPU cluster (2$\times$ H100 + 1$\times$ RTX~5090), unified 9B dual-system base, three-layer dynamic social graph (private circles, workplace net, heavy-tailed public hubs, cross-layer bridges, 2\% per-step rewiring; $N=512, T=8$, 39,424 frozen effective logical edges), and kernel-shaped TCP at 100~Mbps and 50~Mbps (20~ms RTT):
+\begin{itemize}
+    \item \textbf{Random-Push:} topology-blind random dispatch and fragmented pushes (decentralized-pool baseline).
+    \item \textbf{Static-Graph:} single-graph static partitioning with homogeneous equal caps (traditional parallel-graph baseline).
+    \item \textbf{Batch-Engine:} throughput-balanced GPU batching with randomized agent IDs, no social-locality placement, and no shard-local tiered memory (LLM serving-engine baseline).
+\end{itemize}
+Fixed reference compute $R$ locks to Static-Graph's pure GPU critical-path time (167.23~s at 100~Mbps; 167.14~s at 50~Mbps).
+
+\begin{table*}[t]
+\centering
+\caption{Head-to-head shootout on unified 9B dual-system base (2$\times$ H100 + 1$\times$ RTX~5090, kernel TCP 20~ms RTT, $N=512, T=8$, 39,424 logical edges).}
+\label{tab:shootout}
+\small
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Architecture & BW (Mbps) & Wall (s) & Tput ($\dec$) & Traffic (MiB) & Edge Cut (\%) & Mem (B/ag) & $\steps$ & $\eis$ \\
+\midrule
+Random-Push  & 100 & 170.57 & 24.01 & 7.21 & 66.70 & 950.0 & 231.1 & 220.9 \\
+Static-Graph & 100 & 173.91 & 23.55 & 6.40 & 41.52 & 950.0 & 226.7 & 218.0 \\
+Batch-Engine & 100 & 112.66 & 36.36 & 7.08 & 65.20 & 950.0 & 350.0 & 347.6 \\
+\sys{}-Sync  & 100 &  99.55 & 41.15 & 0.12 & 33.49 & 128.5 & 396.0 & 394.1 \\
+\textbf{\sys{}-Full} & \textbf{100} & \textbf{98.93} & \textbf{41.40} & \textbf{0.12} & \textbf{33.49} & \textbf{128.5} & \textbf{398.5} & \textbf{398.3} \\
+\midrule
+Random-Push  &  50 & 170.91 & 23.97 & 7.21 & 66.70 & 950.0 & 230.7 & 220.4 \\
+Static-Graph &  50 & 173.83 & 23.56 & 6.40 & 41.52 & 950.0 & 226.8 & 218.1 \\
+Batch-Engine &  50 & 112.69 & 36.35 & 7.08 & 65.20 & 950.0 & 349.8 & 347.5 \\
+\sys{}-Sync  &  50 &  99.76 & 41.06 & 0.12 & 33.46 & 128.5 & 395.2 & 393.3 \\
+\textbf{\sys{}-Full} & \textbf{50} & \textbf{98.83} & \textbf{41.45} & \textbf{0.12} & \textbf{33.46} & \textbf{128.5} & \textbf{398.9} & \textbf{398.7} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:shootout} and Figure~\ref{fig:shootout}(a) show \textbf{\sys{}-Full dominates every external baseline across every metric at both bandwidths}. Random-Push and Static-Graph stall at 170.57--173.91~s ($\eis = 218.0$--$220.9$) due to homogeneous straggler waits, full history concatenation, and fragmented framing (1,492--2,034 frames). Even Batch-Engine incurs a 65.20\% edge cut, 7.08~MiB traffic, and 950.0~B/ag memory. At 50~Mbps, \sys{}-Full cuts wall-clock time to \textbf{98.83~s} (\textbf{41.45~$\dec$}, $\eis=\mathbf{398.7}$): \textbf{1.76$\times$ faster} than Static-Graph (\textbf{1.83$\times$} higher $\eis$, 43.1\% fewer GPU-hours), \textbf{1.73$\times$ faster} than Random-Push (\textbf{1.81$\times$} $\eis$), and \textbf{1.14$\times$ faster} than Batch-Engine (\textbf{1.15$\times$} $\eis$, 12.3\% fewer GPU-hours)---enabling \textbf{14\%--76\% more fully coupled 9B simulations} under the same GPU budget. Simultaneously, real cross-host traffic plunges \textbf{52.80$\times$--59.57$\times$} (to 0.12~MiB), frame count drops \textbf{10.17$\times$} (2,034 $\to$ 200 frames), and per-agent memory falls \textbf{7.39$\times$} (950.0 $\to$ 128.5~B/ag).
+
+\subsection{Progressive Internal Module Ablation}
+\label{sec:ablation}
+
+Starting from Batch-Engine at 50~Mbps (20~ms RTT), Table~\ref{tab:ablation} and Figure~\ref{fig:shootout}(b) enable each \sys{} module incrementally.
+
+\begin{table*}[t]
+\centering
+\caption{Progressive internal ablation at 50~Mbps, 20~ms RTT (2$\times$ H100 + 1$\times$ RTX~5090, $N=512, T=8$).}
+\label{tab:ablation}
+\small
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Incremental Configuration & Wall (s) & Tput ($\dec$) & Traffic (MiB) & Edge Cut (\%) & Mem (B/ag) & $\steps$ & $\eis$ \\
+\midrule
+Batch-Engine (no social optimizations)     & 112.69 & 36.35 & 7.08 & 65.20 & 950.0 & 349.8 & 347.5 \\
++ Multi-graph folding \& tput packing      & 111.95 & 36.59 & 5.20 & 37.39 & 950.0 & 352.1 & 350.0 \\
++ Amortized Top-$k$ incremental rebalance  & 117.62 & 34.82 & 5.17 & 33.46 & 950.0 & 335.2 & 333.0 \\
++ Hub mirroring \& fan-in aggregation      & 117.70 & 34.80 & 4.34 & 33.46 & 950.0 & 335.0 & 332.8 \\
+\sys{}-Sync (+ 3-tier mem \& batch compr.) &  99.76 & 41.06 & 0.12 & 33.46 & 128.5 & 395.2 & 393.3 \\
+\textbf{\sys{}-Full (+ async comm overlap)} & \textbf{98.83} & \textbf{41.45} & \textbf{0.12} & \textbf{33.46} & \textbf{128.5} & \textbf{398.9} & \textbf{398.7} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Multi-graph folding and throughput-weighted packing nearly halve edge cut (65.20\% $\to$ 37.39\%) and drop traffic to 5.20~MiB. Adding amortized Top-$k$ rebalancing and hub mirroring trims edge cut to \textbf{33.46\%} and cuts hub traffic another 16.1\% (to 4.34~MiB). Notice that prior to tiered memory, modest migration slightly nudged critical-path GPU time (116.55--116.63~s, wall 117.62--117.70~s). Enabling shard-local three-tier memory, event deduplication, and compressed batching (\sys{}-Sync) unlocks a step-change: traffic plummets \textbf{35.8$\times$} to 0.12~MiB, memory falls \textbf{7.39$\times$} to 128.5~B/ag, and $O(1)$ prompt budgets cut \textbf{15.2\%} off 9B prefill compute (116.63 $\to$ 98.94~s), lifting $\eis$ to 393.3. Finally, asynchronous overlap (\sys{}-Full) collapses exposed barrier wait from 0.77~s to 0.01~s, reaching \textbf{98.83~s} and $\eis=\mathbf{398.7}$.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig4_arch_shootout_and_ablation.png}
+    \caption{Head-to-head comparison against three external baseline architectures at 100/50~Mbps (left) and progressive internal ablation at 50~Mbps, 20~ms RTT (right) under a unified 9B dual-system base.}
+    \label{fig:shootout}
+\end{figure*}
+
+\subsection{RQ3: Dynamic-Rewiring Phase-Transition Fidelity}
+\label{sec:rq3}
+
+We evaluate 20-step dynamic rewiring with a rumor-cascade shock ($N=256, T=20$, 2 seeds; 50~Mbps, 20~ms RTT) under pre-registered offline gates $D_{\text{peak}}\le 0.05$ and $\Delta t_c \le 1$ step, totaling \textbf{61,960} real 9B decisions ($61{,}440$ main simulation decisions from $256\times 20\times 2\times 6$ runs plus $520$ shadow-probe decisions from $13\times 20\times 2$ adaptive checks).
+
+\begin{table*}[t]
+\centering
+\caption{Dynamic-rewiring phase-transition fidelity across six consistency policies ($N=256, T=20$, 2 seeds; gates: $D_{\text{peak}}\le 0.05$ and $\Delta t_c\le 1$).}
+\label{tab:fidelity}
+\small
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Consistency Policy & Mean $\bar{S}$ & Wall (s) & Speedup & $D_{\text{peak}}$ & $\Delta t_c$ (steps) & Pass (\%) & Effective $\eis$ \\
+\midrule
+\textbf{\sys{}-Sync ($S=0$)}      & \textbf{0.00} & \textbf{115.59} & \textbf{1.00$\times$} & \textbf{0.00000} & \textbf{0} & \textbf{100.0} & \textbf{879.0} \\
+Fixed-1 (static async)            & 1.00 & 115.61 & 1.00$\times$ & 0.11443 & 1 &   0.0 & 884.9 (DQ) \\
+Fixed-2 (static async)            & 2.00 & 116.65 & 0.99$\times$ & 0.23751 & 2 &   0.0 & 877.3 (DQ) \\
+Fixed-3 (static async)            & 3.00 & 117.50 & 0.98$\times$ & 0.34800 & 3 &   0.0 & 870.8 (DQ) \\
+Fixed-3-NC (no cooldown)          & 3.00 & 118.56 & 0.97$\times$ & 0.23058 & 2 &   0.0 & 863.1 (DQ) \\
+\textbf{\sys{}-Adaptive (0-prior)}& \textbf{1.55} & \textbf{148.05} & \textbf{0.78$\times$} & \textbf{0.00166} & \textbf{0} & \textbf{100.0} & \textbf{575.3} \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+{\raggedright\tiny Note: ``DQ'' denotes disqualified for violating the frozen offline macroscopic fidelity gate.\par}
+\end{table*}
+
+As Table~\ref{tab:fidelity} and Figure~\ref{fig:fidelity} reveal, \textbf{all four fixed asynchronous baselines catastrophically fail fidelity gates (0.0\% pass)}. Even a 1-step lag (Fixed-1) lets stale neighbor opinions amplify through 9B conformity feedback, spiking $D_{\text{peak}}$ to 0.11443 (2.29$\times$ over threshold); Fixed-3 reaches 0.34800 drift and a 3-step tipping-point shift while delivering zero speedup (117.50~s). Only \sys{}'s two fidelity-safe modes achieve 100.0\% pass rates: \sys{}-Sync claims the sole highest valid $\eis$ (\textbf{879.0}, zero drift), while zero-prior \sys{}-Adaptive relaxes to $\bar{S}=1.55$ in calm ticks, snaps tight inside the critical window, slashes peak drift \textbf{209.6$\times$} relative to Fixed-3 (to \textbf{0.00166}), and hits \textbf{zero tipping-point error}.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig5_phase_transition_fidelity.png}
+    \caption{Peak macroscopic JSD drift and tipping-point error across consistency policies under 9B dynamic rewiring (left) and end-to-end wall-clock / pass-gate comparison (right).}
+    \label{fig:fidelity}
+\end{figure*}
+
+\subsection{RQ4: Coupling Scaling (1K--10K) and Counterfactual Forking}
+\label{sec:rq4}
+
+To test whether full multiplex social coupling scales alongside uncoupled batching (cf.\ S$^{2}$-MAS~\cite{li2026s2mas}), Table~\ref{tab:scaling} and Figure~\ref{fig:scale} scale from $N=1{,}000$ to $N=10{,}000$ live 9B agents at 50~Mbps, 20~ms RTT.
+
+\begin{table*}[t]
+\centering
+\caption{Independent batching vs.\ full social-coupling scaling ($N=1{,}000$--$10{,}000$ real 9B agents, 50~Mbps, 20~ms RTT) and zero-replay snapshot counterfactual fork latency.}
+\label{tab:scaling}
+\small
+\setlength{\tabcolsep}{4.3pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Scale & System & Indep.\ ($\dec$) & Coupled ($\dec$) & Retent.\ (\%) & Traffic (MiB) & GPU-h & Fork (ms) \\
+\midrule
+$N{=}1\mathrm{K}, T{=}4$ (3-GPU wtd) & Batch-Engine & 40.83 & 40.52 &  99.2 &  5.05 & 0.0823 & --- \\
+$N{=}1\mathrm{K}, T{=}4$ (3-GPU wtd) & \sys{}-Sync  & 43.96 & 42.95 &  97.7 &  0.11 & 0.0776 &  32.45 \\
+\textbf{$N{=}1\mathrm{K}, T{=}4$ (3-GPU wtd)} & \textbf{\sys{}-Full} & \textbf{44.03} & \textbf{43.12} & \textbf{97.9} & \textbf{0.11} & \textbf{0.0773} & \textbf{32.45} \\
+\midrule
+$N{=}5\mathrm{K}, T{=}2$ (3-GPU wtd) & Batch-Engine & 51.84 & 51.48 &  99.3 & 10.47 & 0.1619 & --- \\
+\textbf{$N{=}5\mathrm{K}, T{=}2$ (3-GPU wtd)} & \textbf{\sys{}-Sync} & \textbf{51.51} & \textbf{52.08} & \textbf{101.1} & \textbf{0.33} & \textbf{0.1600} & \textbf{134.20} \\
+\midrule
+$N{=}10\mathrm{K}, T{=}2$ (4-GPU eq.) & Batch-Engine & 62.89 & 62.67 &  99.7 & 14.63 & 0.3546 & --- \\
+$N{=}10\mathrm{K}, T{=}2$ (4-GPU eq.) & \sys{}-Sync  & 46.04 & 46.05 & 100.0 &  0.80 & 0.4826 & 248.57 \\
+\textbf{$N{=}10\mathrm{K}, T{=}2$ (4-GPU eq.)} & \textbf{\sys{}-Full} & \textbf{46.07} & \textbf{46.09} & \textbf{100.0} & \textbf{0.80} & \textbf{0.4821} & \textbf{248.57} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Three findings stand out. First, \textbf{social-coupling retention remains 97.7\%--101.1\%} up to 10,000 live 9B agents, while cross-host traffic drops \textbf{45.9$\times$} (5.05 $\to$ 0.11~MiB at 1K), \textbf{31.7$\times$} (10.47 $\to$ 0.33~MiB at 5K), and \textbf{18.3$\times$} (14.63 $\to$ 0.80~MiB at 10K). Second, under throughput-weighted 3-GPU packing, \emph{fully coupled} \sys{} beats Batch-Engine outright by \textbf{+6.4\%} at $N=1{,}000$ (43.12 vs.\ 40.52~$\dec$, 6.1\% GPU-h saved) and \textbf{+1.2\%} at $N=5{,}000$ (52.08 vs.\ 51.48~$\dec$). (The earlier $N=10{,}000$ 4-GPU equal-cap configuration reflects straggler waits analyzed in Section~\ref{sec:disc}.) Third, \textbf{zero-replay snapshot forking} exhibits empirical sub-linear wall-time growth across the three measured scale points ($N=1{,}000$, $5{,}000$, and $10{,}000$): \textbf{32.45~ms $\to$ 134.20~ms $\to$ 248.57~ms} (7.66$\times$ across a 10$\times$ population jump, without claiming an asymptotic scaling proof). At 46.09~$\dec$, replaying two pre-fork steps for 10,000 agents takes 433.93~s---so one snapshot fork achieves an \textbf{$\approx$1,746$\times$ speedup}, spawning ten parallel counterfactual policy universes in under 2.5~s.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig6_coupling_scaling_and_fork.png}
+    \caption{Independent batching vs.\ full social-coupling scaling from 1K to 10K live 9B agents (left) and sub-linear zero-replay snapshot counterfactual fork latency (right).}
+    \label{fig:scale}
+\end{figure*}
+
+\subsection{RQ5: Fast--Slow Stress Testing and Four-Stage Inference Breakthrough}
+\label{sec:rq5}
+
+Moving beyond controlled fixed-batch microbenchmarks, we subject our dual-process System~1.5 serving stack to an end-to-end live stress campaign across four architectural generations on H100~80GB and RTX~5090~32GB GPUs: \textbf{v9 baseline} (uncached $K\times$ prefill, high candidate cap of 192), \textbf{v10 hardened} (32~GB candidate cap of 64, token budgets, dual entropy--margin gating, long-memory guard), \textbf{Route~1 v11-PrefixCache} (exact LCP hybrid prefix caching + listener backlog 256), and \textbf{Route~2 v11-Asymmetric} (KL-distilled single-pass \texttt{Qwen3-1.7B} + co-resident \texttt{Qwen3.5-9B}).
+
+\begin{table*}[t]
+\centering
+\caption{Four-generation real-hardware evolution on NVIDIA H100~80GB and RTX~5090~32GB GPUs (zero mocks; >43,000 LLM decisions, 140,639 HTTP polls, 0.00\% HTTP errors).}
+\label{tab:evolution}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}L{1.75cm}L{2.85cm}C{1.65cm}C{1.85cm}C{1.55cm}C{1.90cm}C{1.35cm}C{1.85cm}@{}}
+\toprule
+Generation & Key Architectural Change & H100 Fast S1 ($K{=}3 / K{=}8$) & Burst Throughput (S2 rate) & 5090 OOM / Peak VRAM & 36-Entry Mem (H100 / 5090) & HTTP P99 (48 thr.) & Fidelity vs.\ 9B (JSD / Top-1) \\
+\midrule
+\textbf{v9 Baseline} & Uncached $K\times$ prefill; cap 192 & 12.0 / 5.6~$\ag$ & 22.46~$\ag$ (3-GPU, $N{=}1536$, 82.9\%) & \textbf{291 OOM} / 30.82~GB & 8,283.8 / 16,148.1~ms (+3 OOM) & 1,044.82~ms & Ref.\ ($2{\times}10^{-5}$--$7{\times}10^{-5}$, 100\%) \\
+\textbf{v10 Hardened} & Cap 64 + token budget + dual gate + SWR cache & 17.6 / 5.6~$\ag$ & 16.64~$\ag$ (2-GPU, $N{=}1024$, 47.1\%) & \textbf{0 OOM} / 23.42~GB & 8,470.5 / 15,859.5~ms (0 OOM) & 1,051.61~ms & 6/6 hits; S1.5 cuts JSD 3.5--6.1$\times$ \\
+\textbf{Route~1 (v11-PrefixCache)} & Exact LCP hybrid cache (\textsc{DeltaNet}+GQA) + backlog 256 & \textbf{34.8 / 21.0~$\ag$} (1.97$\times$/3.75$\times$)$^\ddagger$ & \textbf{32.30~$\ag$} (\textbf{+94.1\%}, 2-GPU, 47.2\%) & \textbf{0 OOM} / \textbf{20.72~GB} (H100 $-$26.78~GB) & \textbf{3,883.7} (2.18$\times$) / \textbf{6,773.1~ms} (2.34$\times$) & \textbf{118.20~ms} (\textbf{8.90$\times\downarrow$}) & Mean JSD \textbf{4.69$\times$10$^{-6}$}, max 3.42$\times$10$^{-5}$ \\
+\textbf{Route~2 (v11-Asymmetric)} & Distilled single-pass 1.7B S1 + co-resident 9B S2 & \textbf{383.5 / 373.2~$\ag$} (\textbf{31.9$\times$/66.5$\times$}$^\dagger$) & ---$^\S$ & Co-resident \textbf{20.36~GB} (fits 32~GB) & 1 prefill pass (no $K\times$ blowup) & ---$^\S$ & Val JSD \textbf{0.00423} (15.1$\times\downarrow$), \textbf{96.18\%} \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\textwidth}\raggedright\tiny $^\ddagger$Single-GPU controlled $K$-sweep ($N{=}64$, 1.34$\times$--3.75$\times$ across $K{=}2$--$8$); distinct from the 2-GPU live burst gain (+94.1\%, 16.64$\to$32.30~$\ag$). $^\dagger$Single-GPU kernel benchmark ($N{=}128$, 2.61~ms/ag at $K{=}3$) vs.\ v9 baseline (12.0 / 5.6~$\ag$); vs.\ uncached v10 H100 $K{=}3$ (17.64~$\ag$), Route~2 achieves 21.7$\times$. $^\S$End-to-end HTTP integration pending remote coordinator VM restart (Section~\ref{sec:disc}). Peak VRAM in decimal MB: v9 5090 = 30,817.9~MB; v10 5090 = 23,418.0~MB (H100 50,381.4~MB); v11 5090 = 20,719.6~MB (H100 23,601.3~MB).\end{minipage}
+\end{table*}
+
+Table~\ref{tab:evolution} and Figure~\ref{fig:v11fs} trace the dramatic four-stage transformation. Hardening in v10 completely eliminates the \textbf{291 RTX~5090 OOM backoffs} observed in v9 (155+136 across two 5090 pods) and cuts peak VRAM from 30,817.9~MB to 23,418.0~MB while tightening System~1.5 escalation accuracy. Deploying \textbf{Route~1 (v11-PrefixCache)} then nearly \emph{doubles} live dual-GPU burst throughput ($N=1{,}024$, 47.2\% slow rate) from 16.64 to \textbf{32.30~$\ag$} (\textbf{+94.1\%}, wall 61.52 $\to$ 31.71~s, P50 18.1 $\to$ 9.8~s, P99 43.4 $\to$ 19.6~s)---distinct from the isolated single-GPU controlled $K$-sweep speedups of 1.34$\times$--3.75$\times$ (Table~\ref{tab:route1})---shrinks H100 peak VRAM by \textbf{26.78~GB} (50,381.4 $\to$ 23,601.3~MB) and RTX~5090 peak VRAM to 20,719.6~MB (zero OOMs), and accelerates 36-entry (5,476-char) adversarial long-memory batches by \textbf{2.18$\times$} on H100 (8,470.5 $\to$ 3,883.7~ms) and \textbf{2.34$\times$} on RTX~5090 (15,859.5 $\to$ 6,773.1~ms). Production HTTP multi-$K$ requests likewise accelerate by \textbf{2.01$\times$} at $K=8$ (1,984.0 $\to$ 984.7~ms; mixed $K\in\{2,3,5,8\}$ drops 1,262.7 $\to$ 866.4~ms, 16/16 valid simplices).
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig7_v11_fastslow_breakthrough.pdf}
+    \caption{Four-stage real-hardware Fast--Slow breakthrough on H100~80GB and RTX~5090~32GB: candidate-$K$ throughput scaling comparing uncached baseline, Route~1 exact hybrid prefix cache, and Route~2 KL-distilled single-pass 1.7B, plus 36-entry long-memory latency and VRAM reductions.}
+    \label{fig:v11fs}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Six-scenario AGIL behavioral validity benchmark on live H100 + RTX~5090 pods under v11-PrefixCache ($n=48$ agents/arm; all 6 hit expected shift direction across S1/S1.5/S2; shock slow rate = 100\%, habituated = 0\%).}
+\label{tab:sixscen}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Scenario (AGIL Dimension) & Tgt & $\Delta$ S1 & $\Delta$ S1.5 & $\Delta$ S2 & JSD(S1$\|$S2) & JSD(S1.5$\|$S2) & JSD Cut & Cross-HW JSD & Top-1 \\
+\midrule
+Healthcare tiered care (G)       & B & $+$0.2380 & $+$0.2632 & $+$0.3265 & 0.02617 & 0.00683 & 3.83$\times$ & $3.2\times 10^{-5}$ & 100\% \\
+Food-safety rumor debunk (L)     & A & $+$0.4192 & $+$0.5065 & $+$0.6013 & 0.02879 & 0.00835 & 3.45$\times$ & $2.2\times 10^{-5}$ & 100\% \\
+Bank liquidity panic (A)         & A & $+$0.2611 & $+$0.1201 & $+$0.1211 & 0.07217 & 0.01285 & 5.62$\times$ & $7.0\times 10^{-5}$ & 100\% \\
+Workplace overtime reform (I)    & A & $+$0.5515 & $+$0.4770 & $+$0.3886 & 0.01831 & 0.00360 & 5.09$\times$ & $6.3\times 10^{-5}$ & 100\% \\
+Campus canteen protest (G)       & A & $+$0.5065 & $+$0.4611 & $+$0.4314 & 0.01214 & 0.00239 & 5.08$\times$ & $3.4\times 10^{-5}$ & 100\% \\
+Concert ticket allocation (A)    & A & $+$0.4451 & $+$0.3821 & $+$0.2998 & 0.02287 & 0.00376 & 6.08$\times$ & $6.1\times 10^{-5}$ & 100\% \\
+\midrule
+\textbf{Mean across 6 scenarios} & --- & \textbf{6/6 hit} & \textbf{6/6 hit} & \textbf{6/6 hit} & \textbf{0.03008} & \textbf{0.00630} & \textbf{4.77$\times$} & \textbf{$4.7\times 10^{-5}$} & \textbf{100\%} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:sixscen} verifies cognitive validity across all six Parsons AGIL social domains on live H100 + RTX~5090 pods. Every arm hits 6/6 expected policy-shock directions; System~1.5 reduces shock-state divergence against pure deliberate System~2 by \textbf{4.77$\times$ on average} (3.45$\times$--6.08$\times$ per scenario, e.g., bank-run JSD drops 0.07217 $\to$ 0.01285) while automatically escalating 100\% of novel shocks and returning to 0\% slow calls upon habituation. Cross-hardware H100-vs-5090 JSD averages $4.7\times 10^{-5}$ with \textbf{100\% Top-1 agreement}. In adversarial policy-flip testing (transit subsidy vs.\ remote lockdown vs.\ EV bonus), all three branches consistently flip the winning action (B, C, A respectively).
+
+\begin{table}[t]
+\centering
+\caption{Route~1 exact LCP hybrid prefix caching ablation on H100~80GB (zero retraining; 100.0\% Top-1 agreement across all rows).}
+\label{tab:route1}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Workload ($N$, $K$) & Uncached (ms) & Cached (ms) & Speedup & Tok.\ Cut & Max JSD \\
+\midrule
+$K{=}2$ ($N{=}64$)        &  2,182.5 & 1,633.7 & 1.34$\times$ & 1.88$\times$ & $4.18\times 10^{-5}$ \\
+$K{=}3$ ($N{=}64$)        &  3,629.0 & 1,838.8 & 1.97$\times$ & 2.59$\times$ & $2.13\times 10^{-5}$ \\
+$K{=}5$ ($N{=}64$)        &  6,435.5 & 2,275.8 & 2.83$\times$ & 3.78$\times$ & $2.01\times 10^{-5}$ \\
+$K{=}8$ ($N{=}64$)        & 11,417.7 & 3,043.6 & \textbf{3.75$\times$} & \textbf{5.06$\times$} & $1.77\times 10^{-5}$ \\
+\midrule
+Mem 1 ($N{=}32, K{=}3$)   &  1,517.9 & 1,054.2 & 1.44$\times$ & 2.44$\times$ & $8.01\times 10^{-6}$ \\
+Mem 8 ($N{=}32, K{=}3$)   &  2,404.7 & 1,318.3 & 1.82$\times$ & 2.69$\times$ & $1.50\times 10^{-5}$ \\
+Mem 20 ($N{=}32, K{=}3$)  &  4,039.2 & 1,844.8 & 2.19$\times$ & 2.81$\times$ & $9.99\times 10^{-5}$ \\
+Mem 36 ($N{=}32, K{=}3$)  &  6,279.9 & 2,626.6 & \textbf{2.39$\times$} & \textbf{2.88$\times$} & $4.62\times 10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:route1} isolates Route~1's exact equivalence and scaling on H100~80GB. Left-padded batched LCP equivalence records mean JSD of $4.69\times 10^{-6}$ (max $3.42\times 10^{-5}$; zero-padded exact-length mode gives mean $3.36\times 10^{-6}$), with \textbf{100.0\% Top-1 agreement}. As action cardinality grows from $K=2$ to $K=8$, token compute shrinks up to \textbf{5.06$\times$} and latency drops \textbf{3.75$\times$} (11,417.7 $\to$ 3,043.6~ms); as memory grows to 36 entries (5,476 chars), speedup climbs smoothly from 1.44$\times$ to \textbf{2.39$\times$}.
+
+\begin{table}[t]
+\centering
+\caption{Route~2 KL-distillation convergence of \texttt{Qwen3-1.7B} (1,440 train / 288 held-out val; 111.6~s on H100) and single-pass throughput ($N{=}128$).}
+\label{tab:route2}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Distillation Stage & Train KL & Val Mean JSD & Val P95 JSD & Top-1 (\%) \\
+\midrule
+Zero-shot \texttt{Qwen3-1.7B} & ---     & 0.06391 & 0.23192 & 65.97 \\
+Epoch 1                       & 0.06735 & 0.00593 & 0.01984 & 95.14 \\
+Epoch 2                       & 0.01527 & 0.00503 & 0.01817 & 94.79 \\
+Epoch 3                       & 0.01310 & 0.00460 & 0.01545 & 94.79 \\
+\textbf{Epoch 4 (merged)}     & \textbf{0.01196} & \textbf{0.00423} & \textbf{0.01658} & \textbf{96.18} \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{Single-Pass Fast S1 Speed ($N{=}128$, H100 80GB):}} \\
+$K$ & Wall (ms) & Tput ($\ag$) & ms/ag & vs.\ v10 / R1 \\
+\midrule
+$K{=}2$ & 369.5 & 346.4 & 2.89 & 11.8$\times$ / 8.8$\times$ \\
+$K{=}3$ & \textbf{333.8} & \textbf{383.5} & \textbf{2.61} & 21.7$\times$ / 11.0$\times$ \\
+$K{=}5$ & 338.0 & 378.7 & 2.64 & 38.1$\times$ / 13.5$\times$ \\
+$K{=}8$ & 343.0 & 373.2 & 2.68 & 66.5$\times$ / 17.7$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:route2} presents Route~2's distilled single-pass Fast~S1 single-GPU kernel benchmarks ($N=128$, contrasted with Route~1's $N=64$ controlled sweep). Just \textbf{111.6~s} of LoRA KL distillation ($r=16, \alpha=32, \text{lr}=8{\times}10^{-5}$) reduces held-out validation mean JSD by \textbf{15.1$\times$ ($-93.4\%$)}---from 0.06391 down to \textbf{0.00423}---with a P95 tail of \textbf{0.01658} (note that this reflects held-out multi-domain validation statistics rather than hardware admission Grade~A, which is defined strictly on the six fixed probes), lifting Top-1 agreement from 65.97\% to \textbf{96.18\%}. Because all $K$ choices are scored in one forward pass on a pure-SDPA Transformer, latency stays nearly flat at \textbf{2.61--2.89~ms/agent} regardless of $K$: \textbf{383.5~$\ag$} at $K=3$ (\textbf{31.9$\times$} vs.\ v9's 12.0~$\ag$, 21.7$\times$ vs.\ uncached v10's 17.64~$\ag$, 11.0$\times$ vs.\ Route~1) and \textbf{373.2~$\ag$} at $K=8$ (\textbf{66.5$\times$} vs.\ v9/v10, 17.7$\times$ vs.\ Route~1). Co-residency of both models (3.4~GB student + 18.0~GB teacher weights, 20,360.3~MB / 20.36~GB total allocated) is verified on both H100~80GB and RTX~5090~32GB.
+
+\subsection{RQ6: High-Concurrency Coordinator P99, Resilience, and \sir{} Verification}
+\label{sec:rq6}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig8_v11_resilience_and_http_p99.pdf}
+    \caption{Coordinator cluster status endpoint latency percentiles under 48-thread polling across v9 (no cache), v10 (lock-free SWR cache), and v11 (SWR cache + TCP listener backlog 256, eliminating 1~s SYN-RTO tail spikes), alongside live multi-simulation failover, poison rejection, and \sir{} v1.1 verification.}
+    \label{fig:v11http}
+\end{figure*}
+
+Figure~\ref{fig:v11http} and Table~\ref{tab:resilience} verify coordinator scalability, security, and \sir{} end-to-end integrity on the live 2~vCPU / 8~GiB SenseCore coordinator. Introducing lock-free SWR caching in v10 preserved low median latency (4.32~ms) yet left 48-thread P99 at 1,051.61~ms (60,097 polls; v9 was 1,044.82~ms over 46,500 polls) due to the default listener backlog of 5; expanding the TCP listener backlog to 256 in v11 collapses cluster status endpoint \textbf{P99 latency by 8.90$\times$} to \textbf{118.20~ms} (34,042 polls, 538.4~QPS, 0 errors)---while sustaining 54 concurrent worker HTTP~200 commits (0 errors), zero anonymous privacy leaks, \texttt{HTTP~403} blocking of unauthorized forks, and \texttt{HTTP~200} owner forks.
+
+\begin{table*}[t]
+\centering
+\caption{Live multi-simulation failover (3 concurrent sims $\times$ 180 agents $\times$ 4 steps = 2,160 real LLM decisions; CPU RSS peak 44.11~MB) and hybrid \sir{} v1.1 verification on live H100.}
+\label{tab:resilience}
+\scriptsize
+\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Subsystem / Workload & Configuration & Decisions / Ticks & S2 / CPU Time & Fault / Auth Check & Merkle Root / Blocks & Status \\
+\midrule
+Live HTTP Load (v9 / v10 / v11) & 48 polling threads & 140,639 total polls & 538--593 QPS & P99: 1,051.6$\to$\textbf{118.2~ms} & Anon leak: False; Fork 403/200 & 0.00\% err \\
+Live Multi-Sim Failover (3 sims) & H100 + 2$\times$5090 & 2,160 / 2,160 (0 lost) & 48.8\% S2; 253.5~s & Poison rej.; 36$\times$409 & 3$\times$13 blocks + fork valid & Grade~A (3/3) \\
+\midrule
+\sir{} v1.1: Concert scalpers & Pure JSON + H100 & 8 ticks & 412.7~ms kernel & Thm.~\ref{thm:schedule} invariant & \texttt{5d4653adf136e85e} (match) & $+$0.3664 lift \\
+\sir{} v1.1: Workplace anxiety & Pure JSON + H100 & 8 ticks & 126.2~ms kernel & Thm.~\ref{thm:schedule} invariant & \texttt{d1337706fdf3f8cd} (match) & $+$0.4727 lift \\
+\sir{} v1.1: E-commerce escrow & Pure JSON + H100 & 8 ticks &  97.8~ms kernel & Thm.~\ref{thm:schedule} invariant & \texttt{23bb956d358c4b67} (match) & $+$0.1341 lift \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Under live multi-simulation failover (3 concurrent domains: healthcare, info cascade, bank run; 2,160 real LLM decisions, 1,055 slow, 48.84\% slow rate), the coordinator peaks at just \textbf{44.11~MB RSS}, rejects an adversarial poisoned worker, catches a killed zombie worker's stale replay with \texttt{HTTP~409} (36 valid commits, 36 conflicts, zero lost decisions), and verifies all 3$\times$13 Merkle blocks plus a live counterfactual fork. All three hybrid \sir{} v1.1 institutional worlds confirm exact bit-level schedule invariance (Theorem~\ref{thm:schedule}) while coupling to live H100 LLM policy-lift probes.
+
+\begin{table*}[t]
+\centering
+\caption{Six canonical \sir{} cross-domain reference benchmarks (single-node 7-phase engine; 0 invariant violations, 0 conservation drift, 6/6 visit-order invariant, 6/6 bit-exact replay).}
+\label{tab:sir6}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lcccL{5.6cm}c@{}}
+\toprule
+Canonical Benchmark & Scale ($N{\times}T$) & Kernel / Macro & $S_{\max}$ & Verified Outcome & Merkle (12 hex) \\
+\midrule
+Stock call auction (TwinMarket) & $1{,}000{\times}10$ & \texttt{K3} call auction & 0 & 24,925 shares; tick-5 shock panic; 0/0 cash/share drift & \texttt{56547aff91e5} \\
+Medical insurance reform        & $259{\times}10$     & $\mathrm{Seq}(\mathrm{GroupBy}(K_2), K_1)$ & 0 & 796 treated; rural-low 32.16\%; 0 rounding drift & \texttt{4f10bdd440e9} \\
+Labor/housing matching          & $140{\times}5$      & \texttt{K5} Gale--Shapley DA & 0 & 97 stable matches/tick; 0 blocking pairs & \texttt{17d7bbe45620} \\
+Ostrom commons governance       & $40{\times}12$      & \texttt{K7} vote + \texttt{K8} CPR & 0 & 26Y/10N/4A enacted; 1,730 harvested; 0 unmatched & \texttt{eaf56b14d808} \\
+Social media feed ranking       & $60{\times}10$      & \texttt{K6} top-$K$ feed & 1$^*$ & 3,734 exposures; 2 viral-pool promotions & \texttt{2b01a65794c5} \\
+Complex opinion contagion       & $48{\times}12$      & \texttt{K8} double-buffered & 1$^*$ & 47/47 adoption; official hub immune; 0 attn.\ drift & \texttt{d5a217f40c60} \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+{\raggedright\tiny $^*S_{\max}=1$ denotes the lowered distributed contract upper bound; single-node reference executes at $S=0$. Paired CRN counterfactuals confirm e.g.\ $+6.24$~pp rural-low equity lift (70\%$\to$80\% reimbursement, exact $-$508,970\textcent{} pool delta, 0 drift), 3-tick earlier CPR collapse under count-abstentions-as-no voting, and 10K-agent auction in 34.62~s (999,900 implicit broadcast edges materialized as 0 edges; 50K sparse SBM builds 500,746 edges in 735.4~ms / 3.06~MiB, 3,416$\times$ faster and 780$\times$ smaller than dense $O(N^2)$).\par}
+\end{table*}
+
+Table~\ref{tab:sir6} summarizes the six canonical \sir{} cross-domain reference benchmarks, all achieving zero invariant violations, zero conservation drift (Theorem~\ref{thm:conservation}), 6/6 schedule invariance (Theorem~\ref{thm:schedule}), and 6/6 bit-exact tape replay.
+
+% ============================================================================
+% 6. DISCUSSION AND LIMITATIONS
+% ============================================================================
+\section{Discussion and Limitations}
+\label{sec:disc}
+
+\subsection{Sim-Roofline Design Principles}
+
+Synthesizing Tables~\ref{tab:shootout}--\ref{tab:route2}, three negative results reveal fundamental \emph{Sim-Roofline design principles} governing LLM social-simulation infrastructure:
+\begin{enumerate}
+    \item \textbf{Locality Gains Must Amortize Migration Cost.} In Table~\ref{tab:ablation}, adding incremental rebalancing before three-tier memory trimmed edge cut (37.39\% $\to$ 33.46\%) yet \emph{raised} wall-clock time by \textbf{+5.67~s} (111.95 $\to$ 117.62~s) because the migration overhead was not yet repaid over a short 8-tick window under un-compressed prompts. Topology optimizations should only fire when projected multi-step savings exceed transfer and re-warm costs (Eq.~\eqref{eq:amort}).
+    \item \textbf{Asynchronous Speedup Must Amortize Shadow-Probe Cost.} In Table~\ref{tab:fidelity}, pure 9B compute (114.69~s) accounts for 99.2\% of synchronous runtime (115.59~s), leaving under 1\% WAN overhead; running 5\% synchronous shadow probes on the same GPU therefore adds \textbf{+28.1\%} wall time (148.05~s). Consequently, runtimes should default to \textbf{\sys{}-Sync} in compute-bound regimes (simultaneously winning peak throughput and zero drift), engaging \textbf{\sys{}-Adaptive} only when cross-region latency pushes exposed synchronization wait past the shadow-probe budget.
+    \item \textbf{Heterogeneous Load Balancing Must Co-Design with Placement.} In the early $N=10{,}000$ 4-GPU equal-cap run (Table~\ref{tab:scaling}), \sys{} kept 100.0\% coupling retention and cut traffic 18.3$\times$, yet the 1.72:1 H100-to-RTX~5090 gap created barrier idle waits (46.09 vs.\ 62.67~$\dec$ for throughput-balanced Batch-Engine). Once admission-measured throughput weights $w_m$ guide packing (Tables~\ref{tab:shootout} and~\ref{tab:scaling} 1K/5K), fully coupled \sys{} surpasses Batch-Engine outright.
+\end{enumerate}
+
+\subsection{Comparing Route~1 (PrefixCache) vs.\ Route~2 (Asymmetric 1.7B+9B)}
+
+Our two System~1.5 acceleration routes occupy distinct Pareto niches. \textbf{Route~1 (Exact LCP Hybrid Prefix Caching)} requires \emph{zero retraining}, delivers mathematically equivalent prefix reuse with empirically bounded BF16 numerical deviation ($4.69\times 10^{-6}$ mean JSD, $3.42\times 10^{-5}$ max JSD, 100.0\% Top-1), slashes H100 peak VRAM by 26.78~GB, and yields 1.34$\times$--3.75$\times$ controlled $K$-sweep speedups (+94.1\% live dual-GPU burst gain) across diverse prompt structures. \textbf{Route~2 (KL-Distilled Asymmetric 1.7B+9B)} trades a small statistical approximation gap (0.00423 held-out mean JSD, 0.01658 P95, 96.18\% Top-1) and 111.6~s of distillation for an order-of-magnitude leap in $K$-independent single-GPU fast throughput (\textbf{346.4--383.5~$\ag$} at $N=128$ on one H100) across diverse prompt structures and policy scenarios within the distilled decision space. Note transparently that while Route~2's distilled weights, H100 throughput sweep, and dual-GPU co-resident VRAM (20,360.3~MB / 20.36~GB) are fully persisted and verified, its end-to-end distributed HTTP integration sweep was interrupted when the remote CPU VM was unexpectedly reclaimed mid-wait; we refrain from reporting unmeasured end-to-end figures until re-execution completes.
+
+\subsection{Engineering Bounds and Ethical Safeguards}
+
+We state four explicit scope boundaries. First, \textbf{coordinator scaling and full-loop integration}: while lock-free snapshots and a 256-entry backlog dropped 48-thread status P99 to 118.20~ms, the coordinator still serializes mutations behind a single lock and synchronous WAL writes; horizontal coordinator sharding by simulation ID and full unification of composable optimization modules into the general worker crash-recovery loop (including cross-host migration of L1/L2/L3 memory after hard kills) remain active engineering priorities. Second, \textbf{real wide-area jitter and fused kernels}: our WAN evaluations run real kernel TCP with token-bucket shaping rather than geo-distributed Internet loss/congestion; integrating fused linear-attention Triton/CUDA kernels and validating 24-probe calibration on physical non-NVIDIA accelerator clusters are natural next steps. Third, \textbf{CRN and copy-on-write forks}: \sys{}'s distributed block-snapshot fork currently copies object files and injects branch-tagged seeds, whereas \sir{} already implements branch-independent CRN streams; uniting copy-on-write Merkle persistence with distributed CRN will further lower fork storage and estimator variance. Fourth, \textbf{incentives and societal safeguards}: reputation credits, Byzantine collusion proofs, and economic revenue sharing lie outside this core systems evaluation. Finally, realistic society-scale simulation carries dual-use risks (e.g., modeling persuasion or market panics); deployments must enforce strict access control (as tested via \texttt{HTTP~403} fork isolation), anonymized aggregate outputs, and audit trails linking every simulated policy claim to its immutable Merkle root and behavioral calibration certificate.
+
+% ============================================================================
+% 7. CONCLUSION
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Credibly simulating human societies over fragmented, heterogeneous compute requires co-designing formal institutional semantics, socially structured scheduling, dual-route inference serving, and manipulation-resistant benchmarking. This paper unified \sir{}'s effect-typed seven-phase runtime (\texttt{K1}--\texttt{K11}, 200 AGIL role archetypes, Theorems~\ref{thm:schedule}--\ref{thm:conservation}), \sys{}'s four-plane crowdsourced heterogeneous runtime, dual-route System~1.5 acceleration, and our computable benchmark ($\Omega^*$, 2D frontier, strictly monotonic $\eis$, and binding fidelity/resilience gates). Across 326,056 core 9B decisions plus >43,000 real-hardware stress decisions and 140,639 concurrent HTTP status polls on H100 and RTX~5090 GPUs, \sys{} rejects 100\% of anomalous nodes, recovers from abrupt 50\% kills in 8.36~s with zero lost steps, outperforms external baselines by 1.14$\times$--1.76$\times$ (1.15$\times$--1.83$\times$ $\eis$, 52.80$\times$--59.57$\times$ lower traffic, 7.39$\times$ lower memory) under matched throughput weighting, preserves 100\% phase-transition fidelity where all fixed asynchronous baselines fail, retains 97.7\%--101.1\% throughput up to 10,000 coupled 9B agents with sub-second snapshot forks (32.45--248.57~ms, $\approx$1,746$\times$ faster than replaying two pre-fork steps for 10,000 agents), eliminates 291 RTX~5090 OOMs, nearly doubles dual-GPU burst throughput via exact hybrid prefix caching (16.64 $\to$ 32.30~$\ag$, H100 $-$26.78~GB, HTTP P99 8.90$\times$ lower at 118.20~ms), and achieves 383.5~$\ag$ single-pass distilled Fast~S1 kernel throughput within a 20.36~GB co-resident budget---while crystallizing three empirical negative results into actionable Sim-Roofline design principles.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

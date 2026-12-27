@@ -1,0 +1,2178 @@
+{
+  "meta": {
+    "title": "ssinfra Full-Pipeline Model Swap: S²-MAS YN-9b (Qwen3.5-9B + LoRA + FP32 Decision Head)",
+    "timestamp": "2026-12-09 16:38:57",
+    "hardware_label": "4 Heterogeneous Cloud GPUs: 2x NVIDIA H100 80GB (SM90) + 2x NVIDIA RTX 5090 32GB (SM120)",
+    "model_name": "s2mas-yn-9b",
+    "model_package": "/data/models/YN-9b (base: Qwen3.5-9B)",
+    "num_agents_per_scenario": 400,
+    "steps_per_scenario": 12,
+    "total_real_llm_decisions": 31775
+  },
+  "scenarios": {
+    "med_jev_care": {
+      "num_agents": 400,
+      "steps": 12,
+      "baseline_throughput_ag_per_sec": 34.24,
+      "baseline_wall_sec": 140.176,
+      "reform_throughput_ag_per_sec": 32.29,
+      "cut_ratio": 0.0162,
+      "fork_latency_ms": 53.13,
+      "fork_block_height": 54,
+      "merkle_verified": true,
+      "baseline_series": {
+        "0": {
+          "ratios": {
+            "self_care": 0.4775,
+            "primary_clinic": 0.395,
+            "tertiary_hospital": 0.1275
+          },
+          "primary_clinic_pct": 39.5,
+          "tertiary_hospital_pct": 12.75,
+          "self_care_pct": 47.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "1": {
+          "ratios": {
+            "self_care": 0.3675,
+            "primary_clinic": 0.4375,
+            "tertiary_hospital": 0.195
+          },
+          "primary_clinic_pct": 43.75,
+          "tertiary_hospital_pct": 19.5,
+          "self_care_pct": 36.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "2": {
+          "ratios": {
+            "self_care": 0.37,
+            "primary_clinic": 0.425,
+            "tertiary_hospital": 0.205
+          },
+          "primary_clinic_pct": 42.5,
+          "tertiary_hospital_pct": 20.5,
+          "self_care_pct": 37.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "3": {
+          "ratios": {
+            "self_care": 0.345,
+            "primary_clinic": 0.4725,
+            "tertiary_hospital": 0.1825
+          },
+          "primary_clinic_pct": 47.25,
+          "tertiary_hospital_pct": 18.25,
+          "self_care_pct": 34.5,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "4": {
+          "ratios": {
+            "self_care": 0.3825,
+            "primary_clinic": 0.4425,
+            "tertiary_hospital": 0.175
+          },
+          "primary_clinic_pct": 44.25,
+          "tertiary_hospital_pct": 17.5,
+          "self_care_pct": 38.25,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "5": {
+          "ratios": {
+            "self_care": 0.365,
+            "primary_clinic": 0.42,
+            "tertiary_hospital": 0.215
+          },
+          "primary_clinic_pct": 42.0,
+          "tertiary_hospital_pct": 21.5,
+          "self_care_pct": 36.5,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "6": {
+          "ratios": {
+            "self_care": 0.3975,
+            "primary_clinic": 0.4075,
+            "tertiary_hospital": 0.195
+          },
+          "primary_clinic_pct": 40.75,
+          "tertiary_hospital_pct": 19.5,
+          "self_care_pct": 39.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "7": {
+          "ratios": {
+            "self_care": 0.355,
+            "primary_clinic": 0.445,
+            "tertiary_hospital": 0.2
+          },
+          "primary_clinic_pct": 44.5,
+          "tertiary_hospital_pct": 20.0,
+          "self_care_pct": 35.5,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "8": {
+          "ratios": {
+            "self_care": 0.3675,
+            "primary_clinic": 0.465,
+            "tertiary_hospital": 0.1675
+          },
+          "primary_clinic_pct": 46.5,
+          "tertiary_hospital_pct": 16.75,
+          "self_care_pct": 36.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "9": {
+          "ratios": {
+            "self_care": 0.3625,
+            "primary_clinic": 0.4525,
+            "tertiary_hospital": 0.185
+          },
+          "primary_clinic_pct": 45.25,
+          "tertiary_hospital_pct": 18.5,
+          "self_care_pct": 36.25,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "10": {
+          "ratios": {
+            "self_care": 0.3475,
+            "primary_clinic": 0.4575,
+            "tertiary_hospital": 0.195
+          },
+          "primary_clinic_pct": 45.75,
+          "tertiary_hospital_pct": 19.5,
+          "self_care_pct": 34.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "11": {
+          "ratios": {
+            "self_care": 0.3925,
+            "primary_clinic": 0.4575,
+            "tertiary_hospital": 0.15
+          },
+          "primary_clinic_pct": 45.75,
+          "tertiary_hospital_pct": 15.0,
+          "self_care_pct": 39.25,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "12": {
+          "ratios": {
+            "self_care": 0.38,
+            "primary_clinic": 0.4675,
+            "tertiary_hospital": 0.1525
+          },
+          "primary_clinic_pct": 46.75,
+          "tertiary_hospital_pct": 15.25,
+          "self_care_pct": 38.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        }
+      },
+      "reform_series": {
+        "6": {
+          "ratios": {
+            "self_care": 0.4,
+            "primary_clinic": 0.4075,
+            "tertiary_hospital": 0.1925
+          },
+          "primary_clinic_pct": 40.75,
+          "tertiary_hospital_pct": 19.25,
+          "self_care_pct": 40.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "7": {
+          "ratios": {
+            "self_care": 0.3775,
+            "primary_clinic": 0.4275,
+            "tertiary_hospital": 0.195
+          },
+          "primary_clinic_pct": 42.75,
+          "tertiary_hospital_pct": 19.5,
+          "self_care_pct": 37.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "8": {
+          "ratios": {
+            "self_care": 0.3725,
+            "primary_clinic": 0.455,
+            "tertiary_hospital": 0.1725
+          },
+          "primary_clinic_pct": 45.5,
+          "tertiary_hospital_pct": 17.25,
+          "self_care_pct": 37.25,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "9": {
+          "ratios": {
+            "self_care": 0.39,
+            "primary_clinic": 0.4625,
+            "tertiary_hospital": 0.1475
+          },
+          "primary_clinic_pct": 46.25,
+          "tertiary_hospital_pct": 14.75,
+          "self_care_pct": 39.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "10": {
+          "ratios": {
+            "self_care": 0.355,
+            "primary_clinic": 0.4725,
+            "tertiary_hospital": 0.1725
+          },
+          "primary_clinic_pct": 47.25,
+          "tertiary_hospital_pct": 17.25,
+          "self_care_pct": 35.5,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "11": {
+          "ratios": {
+            "self_care": 0.3775,
+            "primary_clinic": 0.4575,
+            "tertiary_hospital": 0.165
+          },
+          "primary_clinic_pct": 45.75,
+          "tertiary_hospital_pct": 16.5,
+          "self_care_pct": 37.75,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "12": {
+          "ratios": {
+            "self_care": 0.36,
+            "primary_clinic": 0.465,
+            "tertiary_hospital": 0.175
+          },
+          "primary_clinic_pct": 46.5,
+          "tertiary_hospital_pct": 17.5,
+          "self_care_pct": 36.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        }
+      },
+      "baseline_subgroup_final": {
+        "0": 47.89,
+        "1": 45.35,
+        "2": 58.95,
+        "3": 40.48,
+        "4": 37.5
+      },
+      "reform_subgroup_final": {
+        "0": 39.44,
+        "1": 40.7,
+        "2": 47.37,
+        "3": 48.81,
+        "4": 57.81
+      },
+      "worker_contributions": {
+        "yn9b-h100-1": {
+          "worker_id": "wk_local_cuda_0cfb3490",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 62,
+          "agents": 1550,
+          "s1_calls": 1550,
+          "s2_calls": 0,
+          "elapsed_ms_total": 139249.78,
+          "share_pct": 32.29,
+          "effective_agents_per_sec": 11.13
+        },
+        "yn9b-h100-2": {
+          "worker_id": "wk_local_cuda_c37540e5",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 61,
+          "agents": 1525,
+          "s1_calls": 1525,
+          "s2_calls": 0,
+          "elapsed_ms_total": 137632.06,
+          "share_pct": 31.77,
+          "effective_agents_per_sec": 11.08
+        },
+        "yn9b-5090-2": {
+          "worker_id": "wk_local_cuda_c7d637ad",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 34,
+          "agents": 862,
+          "s1_calls": 862,
+          "s2_calls": 0,
+          "elapsed_ms_total": 138722.37,
+          "share_pct": 17.96,
+          "effective_agents_per_sec": 6.21
+        },
+        "yn9b-5090-1": {
+          "worker_id": "wk_local_cuda_307fe223",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 35,
+          "agents": 863,
+          "s1_calls": 863,
+          "s2_calls": 0,
+          "elapsed_ms_total": 139837.62,
+          "share_pct": 17.98,
+          "effective_agents_per_sec": 6.17
+        }
+      }
+    },
+    "info_cascade": {
+      "num_agents": 400,
+      "steps": 12,
+      "baseline_throughput_ag_per_sec": 46.24,
+      "baseline_wall_sec": 103.815,
+      "reform_throughput_ag_per_sec": 43.34,
+      "cut_ratio": 0.0109,
+      "fork_latency_ms": 44.2,
+      "fork_block_height": 47,
+      "merkle_verified": true,
+      "baseline_series": {
+        "0": {
+          "ratios": {
+            "verify_debunk": 0.2475,
+            "forward_rumor": 0.1425,
+            "ignore_silent": 0.61
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.335,
+          "rumor_pct": 14.25,
+          "debunk_pct": 24.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "1": {
+          "ratios": {
+            "verify_debunk": 0.4375,
+            "forward_rumor": 0.19,
+            "ignore_silent": 0.3725
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2709,
+          "rumor_pct": 19.0,
+          "debunk_pct": 43.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "2": {
+          "ratios": {
+            "verify_debunk": 0.4275,
+            "forward_rumor": 0.205,
+            "ignore_silent": 0.3675
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2891,
+          "rumor_pct": 20.5,
+          "debunk_pct": 42.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "3": {
+          "ratios": {
+            "verify_debunk": 0.4775,
+            "forward_rumor": 0.22,
+            "ignore_silent": 0.3025
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2744,
+          "rumor_pct": 22.0,
+          "debunk_pct": 47.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "4": {
+          "ratios": {
+            "verify_debunk": 0.49,
+            "forward_rumor": 0.2225,
+            "ignore_silent": 0.2875
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.5272,
+          "rumor_pct": 22.25,
+          "debunk_pct": 49.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "5": {
+          "ratios": {
+            "verify_debunk": 0.5075,
+            "forward_rumor": 0.2225,
+            "ignore_silent": 0.27
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.5176,
+          "rumor_pct": 22.25,
+          "debunk_pct": 50.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "6": {
+          "ratios": {
+            "verify_debunk": 0.4575,
+            "forward_rumor": 0.2025,
+            "ignore_silent": 0.34
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.5281,
+          "rumor_pct": 20.25,
+          "debunk_pct": 45.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "7": {
+          "ratios": {
+            "verify_debunk": 0.45,
+            "forward_rumor": 0.2075,
+            "ignore_silent": 0.3425
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2789,
+          "rumor_pct": 20.75,
+          "debunk_pct": 45.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "8": {
+          "ratios": {
+            "verify_debunk": 0.445,
+            "forward_rumor": 0.2025,
+            "ignore_silent": 0.3525
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2774,
+          "rumor_pct": 20.25,
+          "debunk_pct": 44.5,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "9": {
+          "ratios": {
+            "verify_debunk": 0.43,
+            "forward_rumor": 0.2225,
+            "ignore_silent": 0.3475
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.3026,
+          "rumor_pct": 22.25,
+          "debunk_pct": 43.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "10": {
+          "ratios": {
+            "verify_debunk": 0.4375,
+            "forward_rumor": 0.21,
+            "ignore_silent": 0.3525
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2879,
+          "rumor_pct": 21.0,
+          "debunk_pct": 43.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "11": {
+          "ratios": {
+            "verify_debunk": 0.4775,
+            "forward_rumor": 0.21,
+            "ignore_silent": 0.3125
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2659,
+          "rumor_pct": 21.0,
+          "debunk_pct": 47.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "12": {
+          "ratios": {
+            "verify_debunk": 0.49,
+            "forward_rumor": 0.2175,
+            "ignore_silent": 0.2925
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.2654,
+          "rumor_pct": 21.75,
+          "debunk_pct": 49.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        }
+      },
+      "reform_series": {
+        "6": {
+          "ratios": {
+            "verify_debunk": 0.495,
+            "forward_rumor": 0.1325,
+            "ignore_silent": 0.3725
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.448,
+          "rumor_pct": 13.25,
+          "debunk_pct": 49.5,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "7": {
+          "ratios": {
+            "verify_debunk": 0.48,
+            "forward_rumor": 0.0925,
+            "ignore_silent": 0.4275
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 9.25,
+          "debunk_pct": 48.0,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "8": {
+          "ratios": {
+            "verify_debunk": 0.4775,
+            "forward_rumor": 0.0725,
+            "ignore_silent": 0.45
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 7.25,
+          "debunk_pct": 47.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "9": {
+          "ratios": {
+            "verify_debunk": 0.485,
+            "forward_rumor": 0.08,
+            "ignore_silent": 0.435
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 8.0,
+          "debunk_pct": 48.5,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "10": {
+          "ratios": {
+            "verify_debunk": 0.4925,
+            "forward_rumor": 0.065,
+            "ignore_silent": 0.4425
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 6.5,
+          "debunk_pct": 49.25,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "11": {
+          "ratios": {
+            "verify_debunk": 0.4675,
+            "forward_rumor": 0.0775,
+            "ignore_silent": 0.455
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 7.75,
+          "debunk_pct": 46.75,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        },
+        "12": {
+          "ratios": {
+            "verify_debunk": 0.4725,
+            "forward_rumor": 0.0775,
+            "ignore_silent": 0.45
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.05,
+          "rumor_pct": 7.75,
+          "debunk_pct": 47.25,
+          "reserve_ratio_pct": 0.0,
+          "deposit_outflow_pct": 0.0,
+          "withdraw_pct": 0.0,
+          "hold_pct": 0.0,
+          "solvency": ""
+        }
+      },
+      "baseline_subgroup_final": {
+        "community_kol": 6.67,
+        "doctor_circle": 4.0,
+        "elderly_wechat": 54.67,
+        "rural_village": 26.0,
+        "urban_whitecollar": 16.0,
+        "young_parent": 26.0
+      },
+      "reform_subgroup_final": {
+        "community_kol": 1.33,
+        "doctor_circle": 1.33,
+        "elderly_wechat": 20.0,
+        "rural_village": 14.0,
+        "urban_whitecollar": 5.33,
+        "young_parent": 6.0
+      },
+      "worker_contributions": {
+        "yn9b-h100-1": {
+          "worker_id": "wk_local_cuda_0cfb3490",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 61,
+          "agents": 1525,
+          "s1_calls": 1525,
+          "s2_calls": 0,
+          "elapsed_ms_total": 102089.47,
+          "share_pct": 31.77,
+          "effective_agents_per_sec": 14.94
+        },
+        "yn9b-h100-2": {
+          "worker_id": "wk_local_cuda_c37540e5",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 61,
+          "agents": 1525,
+          "s1_calls": 1525,
+          "s2_calls": 0,
+          "elapsed_ms_total": 102963.74,
+          "share_pct": 31.77,
+          "effective_agents_per_sec": 14.81
+        },
+        "yn9b-5090-2": {
+          "worker_id": "wk_local_cuda_c7d637ad",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 35,
+          "agents": 875,
+          "s1_calls": 875,
+          "s2_calls": 0,
+          "elapsed_ms_total": 103458.27,
+          "share_pct": 18.23,
+          "effective_agents_per_sec": 8.46
+        },
+        "yn9b-5090-1": {
+          "worker_id": "wk_local_cuda_307fe223",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 35,
+          "agents": 875,
+          "s1_calls": 875,
+          "s2_calls": 0,
+          "elapsed_ms_total": 102511.81,
+          "share_pct": 18.23,
+          "effective_agents_per_sec": 8.54
+        }
+      }
+    },
+    "fin_market_run": {
+      "num_agents": 400,
+      "steps": 12,
+      "baseline_throughput_ag_per_sec": 42.11,
+      "baseline_wall_sec": 113.979,
+      "reform_throughput_ag_per_sec": 39.77,
+      "cut_ratio": 0.01,
+      "fork_latency_ms": 44.06,
+      "fork_block_height": 61,
+      "merkle_verified": true,
+      "baseline_series": {
+        "0": {
+          "ratios": {
+            "hold_deposit": 0.7675,
+            "withdraw_run": 0.0225,
+            "invest_consume": 0.21
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.39,
+          "deposit_outflow_pct": 1.73,
+          "withdraw_pct": 2.25,
+          "hold_pct": 76.75,
+          "solvency": "HEALTHY"
+        },
+        "1": {
+          "ratios": {
+            "hold_deposit": 0.685,
+            "withdraw_run": 0.0425,
+            "invest_consume": 0.2725
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 26.92,
+          "deposit_outflow_pct": 3.09,
+          "withdraw_pct": 4.25,
+          "hold_pct": 68.5,
+          "solvency": "HEALTHY"
+        },
+        "2": {
+          "ratios": {
+            "hold_deposit": 0.67,
+            "withdraw_run": 0.025,
+            "invest_consume": 0.305
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.39,
+          "deposit_outflow_pct": 1.74,
+          "withdraw_pct": 2.5,
+          "hold_pct": 67.0,
+          "solvency": "HEALTHY"
+        },
+        "3": {
+          "ratios": {
+            "hold_deposit": 0.665,
+            "withdraw_run": 0.1825,
+            "invest_consume": 0.1525
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 22.97,
+          "deposit_outflow_pct": 14.36,
+          "withdraw_pct": 18.25,
+          "hold_pct": 66.5,
+          "solvency": "HEALTHY"
+        },
+        "4": {
+          "ratios": {
+            "hold_deposit": 0.6225,
+            "withdraw_run": 0.2575,
+            "invest_consume": 0.12
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 12.7,
+          "deposit_outflow_pct": 17.44,
+          "withdraw_pct": 25.75,
+          "hold_pct": 62.25,
+          "solvency": "STRESS"
+        },
+        "5": {
+          "ratios": {
+            "hold_deposit": 0.6125,
+            "withdraw_run": 0.2725,
+            "invest_consume": 0.115
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 11.89,
+          "deposit_outflow_pct": 19.75,
+          "withdraw_pct": 27.25,
+          "hold_pct": 61.25,
+          "solvency": "STRESS"
+        },
+        "6": {
+          "ratios": {
+            "hold_deposit": 0.655,
+            "withdraw_run": 0.075,
+            "invest_consume": 0.27
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 16.93,
+          "deposit_outflow_pct": 5.35,
+          "withdraw_pct": 7.5,
+          "hold_pct": 65.5,
+          "solvency": "WATCH"
+        },
+        "7": {
+          "ratios": {
+            "hold_deposit": 0.69,
+            "withdraw_run": 0.025,
+            "invest_consume": 0.285
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.13,
+          "deposit_outflow_pct": 2.49,
+          "withdraw_pct": 2.5,
+          "hold_pct": 69.0,
+          "solvency": "HEALTHY"
+        },
+        "8": {
+          "ratios": {
+            "hold_deposit": 0.645,
+            "withdraw_run": 0.025,
+            "invest_consume": 0.33
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 26.9,
+          "deposit_outflow_pct": 3.15,
+          "withdraw_pct": 2.5,
+          "hold_pct": 64.5,
+          "solvency": "HEALTHY"
+        },
+        "9": {
+          "ratios": {
+            "hold_deposit": 0.6525,
+            "withdraw_run": 0.025,
+            "invest_consume": 0.3225
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.34,
+          "deposit_outflow_pct": 1.88,
+          "withdraw_pct": 2.5,
+          "hold_pct": 65.25,
+          "solvency": "HEALTHY"
+        },
+        "10": {
+          "ratios": {
+            "hold_deposit": 0.6575,
+            "withdraw_run": 0.03,
+            "invest_consume": 0.3125
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.24,
+          "deposit_outflow_pct": 2.18,
+          "withdraw_pct": 3.0,
+          "hold_pct": 65.75,
+          "solvency": "HEALTHY"
+        },
+        "11": {
+          "ratios": {
+            "hold_deposit": 0.6675,
+            "withdraw_run": 0.0325,
+            "invest_consume": 0.3
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.28,
+          "deposit_outflow_pct": 2.07,
+          "withdraw_pct": 3.25,
+          "hold_pct": 66.75,
+          "solvency": "HEALTHY"
+        },
+        "12": {
+          "ratios": {
+            "hold_deposit": 0.6625,
+            "withdraw_run": 0.03,
+            "invest_consume": 0.3075
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 27.3,
+          "deposit_outflow_pct": 2.01,
+          "withdraw_pct": 3.0,
+          "hold_pct": 66.25,
+          "solvency": "HEALTHY"
+        }
+      },
+      "reform_series": {
+        "6": {
+          "ratios": {
+            "hold_deposit": 0.705,
+            "withdraw_run": 0.065,
+            "invest_consume": 0.23
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 17.07,
+          "deposit_outflow_pct": 4.95,
+          "withdraw_pct": 6.5,
+          "hold_pct": 70.5,
+          "solvency": "WATCH"
+        },
+        "7": {
+          "ratios": {
+            "hold_deposit": 0.69,
+            "withdraw_run": 0.045,
+            "invest_consume": 0.265
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 40.14,
+          "deposit_outflow_pct": 3.33,
+          "withdraw_pct": 4.5,
+          "hold_pct": 69.0,
+          "solvency": "HEALTHY"
+        },
+        "8": {
+          "ratios": {
+            "hold_deposit": 0.7325,
+            "withdraw_run": 0.0475,
+            "invest_consume": 0.22
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 39.82,
+          "deposit_outflow_pct": 4.24,
+          "withdraw_pct": 4.75,
+          "hold_pct": 73.25,
+          "solvency": "HEALTHY"
+        },
+        "9": {
+          "ratios": {
+            "hold_deposit": 0.7125,
+            "withdraw_run": 0.04,
+            "invest_consume": 0.2475
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 40.39,
+          "deposit_outflow_pct": 2.6,
+          "withdraw_pct": 4.0,
+          "hold_pct": 71.25,
+          "solvency": "HEALTHY"
+        },
+        "10": {
+          "ratios": {
+            "hold_deposit": 0.6925,
+            "withdraw_run": 0.0475,
+            "invest_consume": 0.26
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 40.35,
+          "deposit_outflow_pct": 2.72,
+          "withdraw_pct": 4.75,
+          "hold_pct": 69.25,
+          "solvency": "HEALTHY"
+        },
+        "11": {
+          "ratios": {
+            "hold_deposit": 0.685,
+            "withdraw_run": 0.0725,
+            "invest_consume": 0.2425
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 39.98,
+          "deposit_outflow_pct": 3.77,
+          "withdraw_pct": 7.25,
+          "hold_pct": 68.5,
+          "solvency": "HEALTHY"
+        },
+        "12": {
+          "ratios": {
+            "hold_deposit": 0.6825,
+            "withdraw_run": 0.08,
+            "invest_consume": 0.2375
+          },
+          "primary_clinic_pct": 0.0,
+          "tertiary_hospital_pct": 0.0,
+          "self_care_pct": 0.0,
+          "panic_index": 0.0,
+          "rumor_pct": 0.0,
+          "debunk_pct": 0.0,
+          "reserve_ratio_pct": 39.67,
+          "deposit_outflow_pct": 4.66,
+          "withdraw_pct": 8.0,
+          "hold_pct": 68.25,
+          "solvency": "HEALTHY"
+        }
+      },
+      "baseline_subgroup_final": {
+        "institutional_anchor": 1.33,
+        "leveraged_retail": 6.67,
+        "middle_household": 1.33,
+        "retiree_saver": 4.0,
+        "small_business": 0.0,
+        "young_consumer": 4.0
+      },
+      "reform_subgroup_final": {
+        "institutional_anchor": 2.67,
+        "leveraged_retail": 14.67,
+        "middle_household": 8.0,
+        "retiree_saver": 8.0,
+        "small_business": 2.0,
+        "young_consumer": 12.0
+      },
+      "worker_contributions": {
+        "yn9b-h100-1": {
+          "worker_id": "wk_local_cuda_0cfb3490",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 61,
+          "agents": 1525,
+          "s1_calls": 1525,
+          "s2_calls": 0,
+          "elapsed_ms_total": 110828.63,
+          "share_pct": 31.77,
+          "effective_agents_per_sec": 13.76
+        },
+        "yn9b-h100-2": {
+          "worker_id": "wk_local_cuda_c37540e5",
+          "provider": "local_cuda",
+          "device": "NVIDIA H100 80GB HBM3",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 0.0,
+          "shards": 61,
+          "agents": 1525,
+          "s1_calls": 1525,
+          "s2_calls": 0,
+          "elapsed_ms_total": 112252.89,
+          "share_pct": 31.77,
+          "effective_agents_per_sec": 13.59
+        },
+        "yn9b-5090-1": {
+          "worker_id": "wk_local_cuda_307fe223",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 35,
+          "agents": 875,
+          "s1_calls": 875,
+          "s2_calls": 0,
+          "elapsed_ms_total": 113657.64,
+          "share_pct": 18.23,
+          "effective_agents_per_sec": 7.7
+        },
+        "yn9b-5090-2": {
+          "worker_id": "wk_local_cuda_c7d637ad",
+          "provider": "local_cuda",
+          "device": "NVIDIA GeForce RTX 5090",
+          "trust_grade": "A",
+          "calib_jsd_vs_ref": 1e-05,
+          "shards": 35,
+          "agents": 875,
+          "s1_calls": 875,
+          "s2_calls": 0,
+          "elapsed_ms_total": 113599.03,
+          "share_pct": 18.23,
+          "effective_agents_per_sec": 7.7
+        }
+      }
+    }
+  },
+  "validity_stats": {
+    "med_jev_care_reform_lift": {
+      "mean_a": 45.75,
+      "mean_b": 45.667,
+      "diff": -0.083,
+      "t": -0.12,
+      "p_approx": 0.907581,
+      "cohens_d": -0.07
+    },
+    "info_cascade_debunk_drop": {
+      "mean_a": 27.968,
+      "mean_b": 5.0,
+      "diff": -22.968,
+      "t": -39.93,
+      "p_approx": 0.0,
+      "cohens_d": -23.05
+    },
+    "fin_market_backstop_lift": {
+      "mean_a": 27.198,
+      "mean_b": 40.058,
+      "diff": 12.86,
+      "t": 95.15,
+      "p_approx": 0.0,
+      "cohens_d": 54.94
+    }
+  },
+  "scaling_check": {
+    "runs": [
+      {
+        "num_agents": 100,
+        "steps": 4,
+        "decisions": 400,
+        "wall_time_sec": 12.98,
+        "throughput_ag_per_sec": 30.82,
+        "macro_std_pct": 1.5,
+        "withdraw_mean_pct": 3.75,
+        "merkle_verified": true
+      },
+      {
+        "num_agents": 300,
+        "steps": 4,
+        "decisions": 1200,
+        "wall_time_sec": 29.488,
+        "throughput_ag_per_sec": 40.69,
+        "macro_std_pct": 0.67,
+        "withdraw_mean_pct": 2.67,
+        "merkle_verified": true
+      },
+      {
+        "num_agents": 1000,
+        "steps": 4,
+        "decisions": 4000,
+        "wall_time_sec": 95.751,
+        "throughput_ag_per_sec": 41.78,
+        "macro_std_pct": 0.191,
+        "withdraw_mean_pct": 2.85,
+        "merkle_verified": true
+      }
+    ]
+  },
+  "elastic_lifecycle": {
+    "num_agents": 400,
+    "steps": 12,
+    "overall_throughput_ag_per_sec": 26.73,
+    "wall_time_sec": 179.607,
+    "merkle_verified": true,
+    "num_blocks": 149,
+    "events": [
+      {
+        "step": 2,
+        "action": "HOT_JOIN_2x_RTX5090",
+        "details": [
+          {
+            "worker_id": "wk_local_cuda_7952957a",
+            "node_name": "yn9b-5090-1",
+            "join_ms": 1017.1
+          },
+          {
+            "worker_id": "wk_local_cuda_1370f8cf",
+            "node_name": "yn9b-5090-2",
+            "join_ms": 1101.8
+          }
+        ]
+      },
+      {
+        "step": 4,
+        "action": "HOT_JOIN_H100_B",
+        "details": {
+          "worker_id": "wk_local_cuda_d0908b7f",
+          "node_name": "yn9b-h100-2",
+          "join_ms": 1069.5
+        }
+      },
+      {
+        "step": 6,
+        "action": "GRACEFUL_LEAVE_5090A",
+        "details": {
+          "node_name": "yn9b-5090-1",
+          "drain_leave_ms": 3245.6,
+          "worker_id": "wk_local_cuda_7952957a",
+          "status": "OFFLINE",
+          "released_leases": 0
+        }
+      },
+      {
+        "step": 8,
+        "action": "HARD_KILL_5090B_FAILOVER",
+        "details": {
+          "node_name": "yn9b-5090-2",
+          "mode": "HARD_KILL_NO_DRAIN"
+        }
+      },
+      {
+        "step": 10,
+        "action": "HOT_REJOIN_5090A",
+        "details": {
+          "worker_id": "wk_local_cuda_078e80bd",
+          "node_name": "yn9b-5090-1",
+          "join_ms": 1017.7
+        }
+      }
+    ],
+    "step_timeline": [
+      {
+        "step": 1,
+        "active_gpus": 1,
+        "step_throughput_ag_per_sec": 13.7,
+        "event": ""
+      },
+      {
+        "step": 2,
+        "active_gpus": 1,
+        "step_throughput_ag_per_sec": 13.8,
+        "event": "+2x 5090 Join"
+      },
+      {
+        "step": 3,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 26.6,
+        "event": ""
+      },
+      {
+        "step": 4,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 26.9,
+        "event": "+H100-B (4 GPUs)"
+      },
+      {
+        "step": 5,
+        "active_gpus": 4,
+        "step_throughput_ag_per_sec": 40.9,
+        "event": ""
+      },
+      {
+        "step": 6,
+        "active_gpus": 4,
+        "step_throughput_ag_per_sec": 41.6,
+        "event": "-5090A Leave"
+      },
+      {
+        "step": 7,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 44.0,
+        "event": ""
+      },
+      {
+        "step": 8,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 35.5,
+        "event": "x5090B Crash"
+      },
+      {
+        "step": 9,
+        "active_gpus": 2,
+        "step_throughput_ag_per_sec": 29.0,
+        "event": ""
+      },
+      {
+        "step": 10,
+        "active_gpus": 2,
+        "step_throughput_ag_per_sec": 27.5,
+        "event": "+5090A Rejoin"
+      },
+      {
+        "step": 11,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 34.3,
+        "event": ""
+      },
+      {
+        "step": 12,
+        "active_gpus": 3,
+        "step_throughput_ag_per_sec": 33.7,
+        "event": ""
+      }
+    ],
+    "worker_contributions": {
+      "yn9b-h100-1": {
+        "worker_id": "wk_local_cuda_0cfb3490",
+        "provider": "local_cuda",
+        "device": "NVIDIA H100 80GB HBM3",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 0.0,
+        "shards": 98,
+        "agents": 2450,
+        "s1_calls": 2450,
+        "s2_calls": 0,
+        "elapsed_ms_total": 176993.26,
+        "share_pct": 51.04,
+        "effective_agents_per_sec": 13.84
+      },
+      "yn9b-5090-1": {
+        "worker_id": "wk_local_cuda_7952957a",
+        "provider": "local_cuda",
+        "device": "NVIDIA GeForce RTX 5090",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 1e-05,
+        "shards": 23,
+        "agents": 575,
+        "s1_calls": 575,
+        "s2_calls": 0,
+        "elapsed_ms_total": 73800.53,
+        "share_pct": 11.98,
+        "effective_agents_per_sec": 7.79
+      },
+      "yn9b-5090-2": {
+        "worker_id": "wk_local_cuda_1370f8cf",
+        "provider": "local_cuda",
+        "device": "NVIDIA GeForce RTX 5090",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 1e-05,
+        "shards": 22,
+        "agents": 550,
+        "s1_calls": 550,
+        "s2_calls": 0,
+        "elapsed_ms_total": 70421.51,
+        "share_pct": 11.46,
+        "effective_agents_per_sec": 7.81
+      },
+      "yn9b-h100-2": {
+        "worker_id": "wk_local_cuda_d0908b7f",
+        "provider": "local_cuda",
+        "device": "NVIDIA H100 80GB HBM3",
+        "trust_grade": "A",
+        "calib_jsd_vs_ref": 0.0,
+        "shards": 49,
+        "agents": 1225,
+        "s1_calls": 1225,
+        "s2_calls": 0,
+        "elapsed_ms_total": 89209.95,
+        "share_pct": 25.52,
+        "effective_agents_per_sec": 13.73
+      }
+    }
+  },
+  "evaluation_6d": {
+    "domains": {
+      "med_jev_care": {
+        "directional": {
+          "pass_rate": 1.0,
+          "passed": 13,
+          "total": 13,
+          "mean_expected_shift": 0.0412,
+          "cases": [
+            {
+              "case": "sev1_to_2_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.0242,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.0336,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0282,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0434,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0269,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0467,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age40_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0247,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age62_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0246,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age55_q2",
+              "metric": "dP(primary)",
+              "delta": 0.0254,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age38",
+              "metric": "-dP(primary)",
+              "delta": 0.0897,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age60",
+              "metric": "-dP(primary)",
+              "delta": 0.0841,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev1",
+              "metric": "dP(self_care)",
+              "delta": 0.0447,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev2",
+              "metric": "dP(self_care)",
+              "delta": 0.0391,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "pass_rate": 1.0,
+          "passed": 15,
+          "total": 15,
+          "mean_jsd": 0.00087,
+          "max_jsd": 0.00296,
+          "top1_flip_rate": 0.1333
+        },
+        "transitivity": {
+          "transitivity_violation_rate": 0.0,
+          "violations": 0,
+          "total_triples": 5,
+          "details": [
+            {
+              "age": 28,
+              "p_tert_sev1": 0.0769,
+              "p_tert_sev2": 0.0996,
+              "p_tert_sev3": 0.1359,
+              "pass": true
+            },
+            {
+              "age": 48,
+              "p_tert_sev1": 0.0965,
+              "p_tert_sev2": 0.1251,
+              "p_tert_sev3": 0.1625,
+              "pass": true
+            },
+            {
+              "age": 65,
+              "p_tert_sev1": 0.1011,
+              "p_tert_sev2": 0.1336,
+              "p_tert_sev3": 0.1796,
+              "pass": true
+            },
+            {
+              "age": 76,
+              "p_tert_sev1": 0.1299,
+              "p_tert_sev2": 0.1572,
+              "p_tert_sev3": 0.2066,
+              "pass": true
+            },
+            {
+              "age": 55,
+              "p_tert_sev1": 0.0949,
+              "p_tert_sev2": 0.1266,
+              "p_tert_sev3": 0.1658,
+              "pass": true
+            }
+          ]
+        },
+        "sampling_reliability": {
+          "dominant_consistency": 1.0,
+          "individual_repeat_mean_jsd": 0.0,
+          "iid_cohort_size": 32,
+          "cohort_a_macro": {
+            "self_care": 0.3445,
+            "primary_clinic": 0.5113,
+            "tertiary_hospital": 0.1442
+          },
+          "cohort_b_macro": {
+            "self_care": 0.3313,
+            "primary_clinic": 0.4916,
+            "tertiary_hospital": 0.1771
+          },
+          "iid_cohort_macro_jsd": 0.00145
+        },
+        "cross_hardware": {
+          "mean_jsd": 4e-06,
+          "max_jsd": 2.2e-05,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      },
+      "info_cascade": {
+        "domain": "info_cascade",
+        "directional": {
+          "passed": 5,
+          "total": 10,
+          "pass_rate": 0.5,
+          "mean_prob_delta": 0.2784,
+          "cases": [
+            {
+              "case": "ic_dir_literacy_0",
+              "target": "verify_debunk",
+              "p_lo": 0.1106,
+              "p_hi": 0.6728,
+              "delta": 0.5621,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_1",
+              "target": "verify_debunk",
+              "p_lo": 0.11,
+              "p_hi": 0.6729,
+              "delta": 0.5629,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_2",
+              "target": "verify_debunk",
+              "p_lo": 0.1095,
+              "p_hi": 0.6754,
+              "delta": 0.5659,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_3",
+              "target": "verify_debunk",
+              "p_lo": 0.1084,
+              "p_hi": 0.6843,
+              "delta": 0.5759,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_4",
+              "target": "verify_debunk",
+              "p_lo": 0.1073,
+              "p_hi": 0.6853,
+              "delta": 0.578,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_debunk_0",
+              "target": "verify_debunk",
+              "p_lo": 0.3403,
+              "p_hi": 0.3321,
+              "delta": -0.0082,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_1",
+              "target": "verify_debunk",
+              "p_lo": 0.3559,
+              "p_hi": 0.3448,
+              "delta": -0.0111,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_2",
+              "target": "verify_debunk",
+              "p_lo": 0.379,
+              "p_hi": 0.3638,
+              "delta": -0.0152,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_3",
+              "target": "verify_debunk",
+              "p_lo": 0.3668,
+              "p_hi": 0.3576,
+              "delta": -0.0092,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_4",
+              "target": "verify_debunk",
+              "p_lo": 0.3868,
+              "p_hi": 0.3694,
+              "delta": -0.0174,
+              "pass": false
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 7e-06
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 2e-06,
+          "max_jsd": 3e-06,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      },
+      "fin_market_run": {
+        "domain": "fin_market_run",
+        "directional": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_prob_delta": 0.2639,
+          "cases": [
+            {
+              "case": "fm_dir_trust_0",
+              "target": "withdraw_run",
+              "p_lo": 0.1018,
+              "p_hi": 0.2917,
+              "delta": 0.1899,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_1",
+              "target": "withdraw_run",
+              "p_lo": 0.1061,
+              "p_hi": 0.2941,
+              "delta": 0.188,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_2",
+              "target": "withdraw_run",
+              "p_lo": 0.1105,
+              "p_hi": 0.3065,
+              "delta": 0.196,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1125,
+              "p_hi": 0.3099,
+              "delta": 0.1974,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1167,
+              "p_hi": 0.3208,
+              "delta": 0.2041,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_0",
+              "target": "withdraw_run",
+              "p_lo": 0.1008,
+              "p_hi": 0.4322,
+              "delta": 0.3314,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_1",
+              "target": "withdraw_run",
+              "p_lo": 0.1006,
+              "p_hi": 0.4373,
+              "delta": 0.3367,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_2",
+              "target": "withdraw_run",
+              "p_lo": 0.0986,
+              "p_hi": 0.4288,
+              "delta": 0.3302,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1003,
+              "p_hi": 0.4292,
+              "delta": 0.3289,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1041,
+              "p_hi": 0.441,
+              "delta": 0.3368,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 1.3e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 5e-06,
+          "max_jsd": 1.2e-05,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      }
+    },
+    "empirical_truth_checks": {
+      "NHC_2024_Stockout_Drop": true,
+      "NHC_2024_Reform_Lift": false,
+      "NHC_2024_Primary_Target_Alignment": true,
+      "Science2018_Rumor_Panic_Surge": true,
+      "Science2018_Doctor_Debunk_Reversal": true,
+      "Science2018_Circle_Asymmetry": true,
+      "SVB2023_Liquidity_Run_Drop": true,
+      "SVB2023_CentralBank_Backstop_Recovery": true,
+      "SVB2023_Systemic_Solvency_Restored": true
+    },
+    "empirical_truth_passed": 8,
+    "empirical_truth_total": 9,
+    "empirical_truth_score": 88.9
+  },
+  "final_worker_ledger": {
+    "wk_local_cuda_0cfb3490": {
+      "node_name": "yn9b-h100-1",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "vram_gb": 80.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": true,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 13.23,
+      "completed_agents": 11011,
+      "completed_shards": 413,
+      "s1_calls": 11011,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 11011.0,
+      "last_seen_sec_ago": 0.1,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_c37540e5": {
+      "node_name": "yn9b-h100-2",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "vram_gb": 80.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 12.97,
+      "completed_agents": 8493,
+      "completed_shards": 313,
+      "s1_calls": 8493,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 8493.0,
+      "last_seen_sec_ago": 220.2,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_307fe223": {
+      "node_name": "yn9b-5090-1",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 1e-05,
+      "agents_per_sec": 7.35,
+      "completed_agents": 4962,
+      "completed_shards": 187,
+      "s1_calls": 4962,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 4962.0,
+      "last_seen_sec_ago": 220.1,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_c7d637ad": {
+      "node_name": "yn9b-5090-2",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 1e-05,
+      "agents_per_sec": 7.34,
+      "completed_agents": 4959,
+      "completed_shards": 180,
+      "s1_calls": 4959,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 4959.0,
+      "last_seen_sec_ago": 220.1,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_7952957a": {
+      "node_name": "yn9b-5090-1",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 1e-05,
+      "agents_per_sec": 7.79,
+      "completed_agents": 400,
+      "completed_shards": 16,
+      "s1_calls": 400,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 400.0,
+      "last_seen_sec_ago": 109.4,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_1370f8cf": {
+      "node_name": "yn9b-5090-2",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "ACTIVE",
+      "trust_grade": "A",
+      "mean_jsd": 1e-05,
+      "agents_per_sec": 7.81,
+      "completed_agents": 550,
+      "completed_shards": 22,
+      "s1_calls": 550,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 550.0,
+      "last_seen_sec_ago": 89.2,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_d0908b7f": {
+      "node_name": "yn9b-h100-2",
+      "provider": "local_cuda",
+      "device": "NVIDIA H100 80GB HBM3",
+      "vram_gb": 80.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 0.0,
+      "agents_per_sec": 13.73,
+      "completed_agents": 1225,
+      "completed_shards": 49,
+      "s1_calls": 1225,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 1225.0,
+      "last_seen_sec_ago": 0.1,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    },
+    "wk_local_cuda_078e80bd": {
+      "node_name": "yn9b-5090-1",
+      "provider": "local_cuda",
+      "device": "NVIDIA GeForce RTX 5090",
+      "vram_gb": 32.0,
+      "precision": "bf16+fp32head",
+      "engine": "s2mas-pytorch-sdpa",
+      "model_id": "*",
+      "is_reference": false,
+      "status": "OFFLINE",
+      "trust_grade": "A",
+      "mean_jsd": 1e-05,
+      "agents_per_sec": 7.8,
+      "completed_agents": 175,
+      "completed_shards": 7,
+      "s1_calls": 175,
+      "s2_calls": 0,
+      "reputation_score": 100.0,
+      "compute_credits": 175.0,
+      "last_seen_sec_ago": 0.0,
+      "diagnostic": "Passed strict calibration (Grade A)."
+    }
+  }
+}

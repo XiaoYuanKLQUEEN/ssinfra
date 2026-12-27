@@ -1,0 +1,1058 @@
+{
+  "timestamp_utc": "2026-12-27T04:57:10Z",
+  "cpu_host": "app-d5cebc72ad014990818a35e623b0dea3-57b65bb6cb-nw86w",
+  "live_pods": [
+    {
+      "node_tag": "v11pc-h100-1",
+      "gpu_name": "NVIDIA H100 80GB HBM3",
+      "endpoint": "http://10.120.5.31:30131",
+      "model": "yn9b-generalist-final",
+      "precision": "bf16+fp32head"
+    },
+    {
+      "node_tag": "v11pc-5090-1",
+      "gpu_name": "NVIDIA GeForce RTX 5090",
+      "endpoint": "http://10.120.5.36:30133",
+      "model": "yn9b-generalist-final",
+      "precision": "bf16+fp32head"
+    }
+  ],
+  "S1_six_scenario_validity": {
+    "n_per_arm": 48,
+    "primary_gpu": "NVIDIA H100 80GB HBM3",
+    "peer_gpu": "NVIDIA GeForce RTX 5090",
+    "scenarios": [
+      {
+        "scenario_id": "med_jev_care",
+        "name": "Healthcare Tiered Care & Extended Clinic Hours (AGIL-G)",
+        "target_action": "B",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4067,
+              "B": 0.5211,
+              "C": 0.0722
+            },
+            "top1_shares": {
+              "A": 0.1042,
+              "B": 0.8958,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.1911,
+              "B": 0.7591,
+              "C": 0.0498
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.238,
+          "wall_ms": 3449.4
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4067,
+              "B": 0.5211,
+              "C": 0.0722
+            },
+            "top1_shares": {
+              "A": 0.1042,
+              "B": 0.8958,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.1343,
+              "B": 0.7843,
+              "C": 0.0814
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.1911,
+              "B": 0.7591,
+              "C": 0.0498
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.2632,
+          "wall_ms": 4250.1
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.2868,
+              "B": 0.4816,
+              "C": 0.2316
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.0802,
+              "B": 0.8081,
+              "C": 0.1117
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.3265,
+          "wall_ms": 5058.2
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.02617,
+        "s15_vs_s2_shock_jsd": 0.00683,
+        "jsd_reduction_by_s15": 0.01934,
+        "s15_speedup_vs_s2": 1.19,
+        "s1_speedup_vs_s2": 1.47,
+        "cross_hw_jsd": 3.2e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 17.6
+      },
+      {
+        "scenario_id": "info_cascade",
+        "name": "Food-Safety Rumor vs Official Fact-Check Debunk (AGIL-L)",
+        "target_action": "A",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.2689,
+              "B": 0.4158,
+              "C": 0.3153
+            },
+            "top1_shares": {
+              "A": 0.1667,
+              "B": 0.7917,
+              "C": 0.0417
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.6881,
+              "B": 0.0992,
+              "C": 0.2127
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.4192,
+          "wall_ms": 5280.3
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.2584,
+              "B": 0.4561,
+              "C": 0.2855
+            },
+            "top1_shares": {
+              "A": 0.1042,
+              "B": 0.8958,
+              "C": 0.0
+            },
+            "slow_rate": 0.7083,
+            "slow_reasons": {
+              "high_entropy_ambiguous": 34,
+              "fast_only": 14
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7649,
+              "B": 0.0905,
+              "C": 0.1446
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.6881,
+              "B": 0.0992,
+              "C": 0.2127
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.5065,
+          "wall_ms": 4464.3
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.2375,
+              "B": 0.5982,
+              "C": 0.1643
+            },
+            "top1_shares": {
+              "A": 0.0208,
+              "B": 0.9792,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8388,
+              "B": 0.0819,
+              "C": 0.0793
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.6013,
+          "wall_ms": 4646.1
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.02879,
+        "s15_vs_s2_shock_jsd": 0.00835,
+        "jsd_reduction_by_s15": 0.02044,
+        "s15_speedup_vs_s2": 1.04,
+        "s1_speedup_vs_s2": 0.88,
+        "cross_hw_jsd": 2.2e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 18.81
+      },
+      {
+        "scenario_id": "fin_market_run",
+        "name": "Bank Liquidity Panic vs Central Bank Backstop (AGIL-A)",
+        "target_action": "A",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.5853,
+              "B": 0.305,
+              "C": 0.1097
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8464,
+              "B": 0.0316,
+              "C": 0.122
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.2611,
+          "wall_ms": 3115.8
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.5853,
+              "B": 0.305,
+              "C": 0.1097
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7054,
+              "B": 0.1075,
+              "C": 0.1871
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8464,
+              "B": 0.0316,
+              "C": 0.122
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.1201,
+          "wall_ms": 3776.5
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4601,
+              "B": 0.3672,
+              "C": 0.1727
+            },
+            "top1_shares": {
+              "A": 0.8333,
+              "B": 0.1667,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.5812,
+              "B": 0.1741,
+              "C": 0.2447
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.1211,
+          "wall_ms": 4577.2
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.07217,
+        "s15_vs_s2_shock_jsd": 0.01285,
+        "jsd_reduction_by_s15": 0.05932,
+        "s15_speedup_vs_s2": 1.21,
+        "s1_speedup_vs_s2": 1.47,
+        "cross_hw_jsd": 7e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 15.74
+      },
+      {
+        "scenario_id": "workplace_org",
+        "name": "Workplace Perk Cut & Overtime vs Flex-Work Reform (AGIL-I)",
+        "target_action": "A",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.1948,
+              "B": 0.5486,
+              "C": 0.2566
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7463,
+              "B": 0.1641,
+              "C": 0.0897
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.5515,
+          "wall_ms": 4177.6
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.1949,
+              "B": 0.5552,
+              "C": 0.2499
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.1667,
+            "slow_reasons": {
+              "fast_only": 40,
+              "high_entropy_ambiguous": 8
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.6719,
+              "B": 0.2322,
+              "C": 0.0959
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7463,
+              "B": 0.1641,
+              "C": 0.0897
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.477,
+          "wall_ms": 3950.2
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.2191,
+              "B": 0.6733,
+              "C": 0.1076
+            },
+            "top1_shares": {
+              "A": 0.0,
+              "B": 1.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.6077,
+              "B": 0.291,
+              "C": 0.1013
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.3886,
+          "wall_ms": 4524.7
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.01831,
+        "s15_vs_s2_shock_jsd": 0.0036,
+        "jsd_reduction_by_s15": 0.01471,
+        "s15_speedup_vs_s2": 1.15,
+        "s1_speedup_vs_s2": 1.08,
+        "cross_hw_jsd": 6.3e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 16.69
+      },
+      {
+        "scenario_id": "campus_gov",
+        "name": "Campus Canteen Price Hike Protest vs Transparent Subsidy (AGIL-G)",
+        "target_action": "A",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.3385,
+              "B": 0.4466,
+              "C": 0.2149
+            },
+            "top1_shares": {
+              "A": 0.125,
+              "B": 0.875,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.845,
+              "B": 0.0753,
+              "C": 0.0797
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.5065,
+          "wall_ms": 3068.7
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.3358,
+              "B": 0.425,
+              "C": 0.2392
+            },
+            "top1_shares": {
+              "A": 0.1458,
+              "B": 0.8542,
+              "C": 0.0
+            },
+            "slow_rate": 0.7083,
+            "slow_reasons": {
+              "fast_only": 14,
+              "high_entropy_ambiguous": 34
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7969,
+              "B": 0.1163,
+              "C": 0.0868
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.845,
+              "B": 0.0753,
+              "C": 0.0797
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.4611,
+          "wall_ms": 4440.3
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.3218,
+              "B": 0.3033,
+              "C": 0.3749
+            },
+            "top1_shares": {
+              "A": 0.0833,
+              "B": 0.0417,
+              "C": 0.875
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7532,
+              "B": 0.1536,
+              "C": 0.0932
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.4314,
+          "wall_ms": 4602.6
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.01214,
+        "s15_vs_s2_shock_jsd": 0.00239,
+        "jsd_reduction_by_s15": 0.00975,
+        "s15_speedup_vs_s2": 1.04,
+        "s1_speedup_vs_s2": 1.5,
+        "cross_hw_jsd": 3.4e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 16.33
+      },
+      {
+        "scenario_id": "market_ticket",
+        "name": "Concert Ticket Allocation: Speed-Queue vs Fair Lottery (AGIL-A)",
+        "target_action": "A",
+        "s1_fast": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4386,
+              "B": 0.1746,
+              "C": 0.3869
+            },
+            "top1_shares": {
+              "A": 0.7708,
+              "B": 0.0,
+              "C": 0.2292
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8837,
+              "B": 0.0396,
+              "C": 0.0767
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.4451,
+          "wall_ms": 3101.1
+        },
+        "s15_adaptive": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4434,
+              "B": 0.1794,
+              "C": 0.3772
+            },
+            "top1_shares": {
+              "A": 0.8125,
+              "B": 0.0,
+              "C": 0.1875
+            },
+            "slow_rate": 0.5417,
+            "slow_reasons": {
+              "high_entropy_ambiguous": 26,
+              "fast_only": 22
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8255,
+              "B": 0.0912,
+              "C": 0.0833
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "novel_shock": 48
+            },
+            "invalid_simplex": 0
+          },
+          "habituated": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.8837,
+              "B": 0.0396,
+              "C": 0.0767
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 0.0,
+            "slow_reasons": {
+              "fast_only": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.3821,
+          "wall_ms": 5272.4
+        },
+        "s2_pure_slow": {
+          "base": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.4758,
+              "B": 0.2357,
+              "C": 0.2885
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "shock": {
+            "n": 48,
+            "mean_probs": {
+              "A": 0.7756,
+              "B": 0.1354,
+              "C": 0.089
+            },
+            "top1_shares": {
+              "A": 1.0,
+              "B": 0.0,
+              "C": 0.0
+            },
+            "slow_rate": 1.0,
+            "slow_reasons": {
+              "forced_slow": 48
+            },
+            "invalid_simplex": 0
+          },
+          "delta_target": 0.2998,
+          "wall_ms": 4589.2
+        },
+        "s1_directional_match_expected": true,
+        "s15_directional_match_expected": true,
+        "s2_directional_match_expected": true,
+        "s1_vs_s2_shock_jsd": 0.02287,
+        "s15_vs_s2_shock_jsd": 0.00376,
+        "jsd_reduction_by_s15": 0.01911,
+        "s15_speedup_vs_s2": 0.87,
+        "s1_speedup_vs_s2": 1.48,
+        "cross_hw_jsd": 6.1e-05,
+        "cross_hw_top1_agree": 1,
+        "elapsed_s": 17.16
+      }
+    ],
+    "cross_hardware": [
+      {
+        "scenario": "med_jev_care",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 3.2e-05,
+        "top1_agreement": 1
+      },
+      {
+        "scenario": "info_cascade",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 2.2e-05,
+        "top1_agreement": 1
+      },
+      {
+        "scenario": "fin_market_run",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 7e-05,
+        "top1_agreement": 1
+      },
+      {
+        "scenario": "workplace_org",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 6.3e-05,
+        "top1_agreement": 1
+      },
+      {
+        "scenario": "campus_gov",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 3.4e-05,
+        "top1_agreement": 1
+      },
+      {
+        "scenario": "market_ticket",
+        "ref_gpu": "NVIDIA H100 80GB HBM3",
+        "peer_gpu": "NVIDIA GeForce RTX 5090",
+        "mean_jsd": 6.1e-05,
+        "top1_agreement": 1
+      }
+    ],
+    "summary": {
+      "scenarios_tested": 6,
+      "s1_expected_direction_hits": 6,
+      "s15_expected_direction_hits": 6,
+      "s2_expected_direction_hits": 6,
+      "mean_s1_vs_s2_jsd": 0.03008,
+      "mean_s15_vs_s2_jsd": 0.0063,
+      "mean_s15_speedup_vs_s2": 1.08,
+      "mean_cross_hw_jsd": 4.7e-05,
+      "mean_cross_hw_top1": 1
+    }
+  },
+  "S6_endurance_burst_and_audit": {
+    "target_agents": 1024,
+    "completed_decisions": 1024,
+    "slow_decisions": 483,
+    "slow_rate": 0.4717,
+    "wall_s": 31.71,
+    "sustained_pool_ag_s": 32.3,
+    "p50_ms": 9798.2,
+    "p95_ms": 19029.6,
+    "p99_ms": 19562.2,
+    "errors": 0,
+    "invalid_simplex": 0,
+    "final_pod_health": [
+      {
+        "node_tag": "v11pc-h100-1",
+        "gpu": "NVIDIA H100 80GB HBM3",
+        "vram_allocated_mb": 18049.0,
+        "vram_peak_mb": 23601.3,
+        "vram_total_gb": 79.18,
+        "total_rows_served": 2529,
+        "slow_rows_served": 1145,
+        "slow_trigger_ratio": 0.4527,
+        "requests": 51,
+        "coalesced_batches": 47,
+        "padding_waste_pct": 1.38,
+        "oom_backoffs": 0,
+        "effective_tokens_per_sec": 10819.5,
+        "decisions_per_sec": 23.41
+      },
+      {
+        "node_tag": "v11pc-5090-1",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "vram_allocated_mb": 18025.1,
+        "vram_peak_mb": 20719.6,
+        "vram_total_gb": 31.36,
+        "total_rows_served": 705,
+        "slow_rows_served": 496,
+        "slow_trigger_ratio": 0.7035,
+        "requests": 15,
+        "coalesced_batches": 12,
+        "padding_waste_pct": 1.42,
+        "oom_backoffs": 0,
+        "effective_tokens_per_sec": 7316.6,
+        "decisions_per_sec": 14.14
+      }
+    ]
+  },
+  "total_benchmark_wall_s": 134.04
+}

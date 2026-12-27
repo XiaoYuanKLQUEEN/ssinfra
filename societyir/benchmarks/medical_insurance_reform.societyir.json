@@ -1,0 +1,541 @@
+{
+  "ir_version": "1.0",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.0"
+  },
+  "metadata": {
+    "world_id": "medical_insurance_reform_v1",
+    "title": "Public Medical Insurance Reform & Hospital Capacity Rationing Benchmark",
+    "description": "AGIL Domain G public healthcare benchmark with stratified urban_high/urban_mid/rural_low residents, 19 tiered hospitals (explicit_manifest), conserved integer insurance_pool ledger, broadcast+cliques multiplex topology, algebraic sequential composition (GroupBy(provider_id, K2 std.allocate.capacity@1) -> K1 std.formula_budgeted@1), and Day 5 Enact reimbursement reform (7000 bp -> 8000 bp).",
+    "domain": "G",
+    "version": "1.0.0",
+    "authors": ["SocietyIR Research Group"],
+    "tags": ["healthcare", "medical_insurance", "AGIL-G", "K2", "K1", "sequential_combinator", "CRN"],
+    "root_seed": 202602,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": {
+      "cash": 2,
+      "hospital_slots": 0
+    },
+    "system_accounts": ["@treasury", "@sink", "@nhsa"]
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0,
+      "description": "Exact integer CNY fen (cents) for residents, hospitals, and insurance_pool."
+    },
+    "slot": {
+      "name": "slot",
+      "kind": "count",
+      "unit": "slot",
+      "scale": 0,
+      "min_value": 0,
+      "description": "Daily outpatient/inpatient hospital capacity slots."
+    },
+    "bp": {
+      "name": "bp",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 0,
+      "description": "Basis points (10000 bp = 100%)."
+    }
+  },
+  "population": {
+    "mode": "exact_quota_stratified",
+    "total_agents": 259,
+    "roles": {
+      "urban_high": { "role_id": "urban_high", "name": "Urban High-Income Resident", "weight_bp": 2500 },
+      "urban_mid": { "role_id": "urban_mid", "name": "Urban Middle-Income Resident", "weight_bp": 4000 },
+      "rural_low": { "role_id": "rural_low", "name": "Rural Low-Income Resident", "weight_bp": 3500 },
+      "hospital": { "role_id": "hospital", "name": "Public Hospital", "is_hub": true }
+    },
+    "cohorts": [
+      {
+        "mode": "exact_quota_stratified",
+        "size": 240,
+        "total_agents": 240,
+        "strata": [
+          {
+            "name": "urban_high",
+            "role": "urban_high",
+            "prefix": "res_a_uh",
+            "weight": 2500,
+            "attributes": {
+              "income_tier": "urban_high",
+              "rem_deductible_cent": 2000,
+              "rem_cap_cent": 500000,
+              "attention_slots": 6
+            }
+          },
+          {
+            "name": "urban_mid",
+            "role": "urban_mid",
+            "prefix": "res_b_um",
+            "weight": 4000,
+            "attributes": {
+              "income_tier": "urban_mid",
+              "rem_deductible_cent": 2000,
+              "rem_cap_cent": 500000,
+              "attention_slots": 5
+            }
+          },
+          {
+            "name": "rural_low",
+            "role": "rural_low",
+            "prefix": "res_c_rl",
+            "weight": 3500,
+            "attributes": {
+              "income_tier": "rural_low",
+              "rem_deductible_cent": 2000,
+              "rem_cap_cent": 500000,
+              "attention_slots": 4
+            }
+          }
+        ],
+        "attribute_dag": [
+          {
+            "name": "income",
+            "parent": "role",
+            "kind": "uniform_int",
+            "min": 200000,
+            "max": 2000000,
+            "by_parent": {
+              "urban_high": { "kind": "uniform_int", "min": 1200000, "max": 2400000 },
+              "urban_mid": { "kind": "uniform_int", "min": 500000, "max": 1050000 },
+              "rural_low": { "kind": "uniform_int", "min": 150000, "max": 380000 }
+            }
+          },
+          {
+            "name": "cash_init",
+            "parent": "role",
+            "kind": "uniform_int",
+            "min": 20000,
+            "max": 300000,
+            "by_parent": {
+              "urban_high": { "kind": "uniform_int", "min": 140000, "max": 320000 },
+              "urban_mid": { "kind": "uniform_int", "min": 45000, "max": 110000 },
+              "rural_low": { "kind": "uniform_int", "min": 18000, "max": 38000 }
+            }
+          },
+          {
+            "name": "severity_bp",
+            "parent": "role",
+            "kind": "fixed_bp",
+            "mean_bp": 4800,
+            "std_bp": 1800,
+            "min_bp": 1000,
+            "max_bp": 9600,
+            "by_parent": {
+              "urban_high": { "kind": "fixed_bp", "mean_bp": 4400, "std_bp": 1700, "min_bp": 1000, "max_bp": 9200 },
+              "urban_mid": { "kind": "fixed_bp", "mean_bp": 4800, "std_bp": 1800, "min_bp": 1200, "max_bp": 9400 },
+              "rural_low": { "kind": "fixed_bp", "mean_bp": 5400, "std_bp": 1900, "min_bp": 1500, "max_bp": 9600 }
+            }
+          }
+        ],
+        "ledger_mapping": {
+          "cash_init": "cash"
+        }
+      },
+      {
+        "mode": "explicit_manifest",
+        "entities": [
+          { "agent_id": "hosp_01", "role": "hospital", "attrs": { "name": "Central Tertiary Hospital A", "tier": 3, "daily_slots": 6, "fee": 18000, "quality": 1.35 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_02", "role": "hospital", "attrs": { "name": "Central Tertiary Hospital B", "tier": 3, "daily_slots": 6, "fee": 18000, "quality": 1.32 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_03", "role": "hospital", "attrs": { "name": "University Medical Center", "tier": 3, "daily_slots": 6, "fee": 17500, "quality": 1.30 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_04", "role": "hospital", "attrs": { "name": "Provincial Specialty Hospital", "tier": 3, "daily_slots": 6, "fee": 17000, "quality": 1.28 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_05", "role": "hospital", "attrs": { "name": "East District General Hospital", "tier": 2, "daily_slots": 5, "fee": 12000, "quality": 1.08 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_06", "role": "hospital", "attrs": { "name": "West District General Hospital", "tier": 2, "daily_slots": 5, "fee": 12000, "quality": 1.06 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_07", "role": "hospital", "attrs": { "name": "North District General Hospital", "tier": 2, "daily_slots": 5, "fee": 11500, "quality": 1.05 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_08", "role": "hospital", "attrs": { "name": "South District General Hospital", "tier": 2, "daily_slots": 5, "fee": 11500, "quality": 1.04 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_09", "role": "hospital", "attrs": { "name": "Municipal People Hospital", "tier": 2, "daily_slots": 5, "fee": 12500, "quality": 1.07 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_10", "role": "hospital", "attrs": { "name": "County Central Hospital A", "tier": 2, "daily_slots": 5, "fee": 11000, "quality": 1.02 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_11", "role": "hospital", "attrs": { "name": "County Central Hospital B", "tier": 2, "daily_slots": 5, "fee": 11000, "quality": 1.00 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_12", "role": "hospital", "attrs": { "name": "Community Health Clinic 01", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.88 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_13", "role": "hospital", "attrs": { "name": "Community Health Clinic 02", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.87 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_14", "role": "hospital", "attrs": { "name": "Community Health Clinic 03", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.86 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_15", "role": "hospital", "attrs": { "name": "Community Health Clinic 04", "tier": 1, "daily_slots": 4, "fee": 7800, "quality": 0.85 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_16", "role": "hospital", "attrs": { "name": "Township Health Center 01", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.84 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_17", "role": "hospital", "attrs": { "name": "Township Health Center 02", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.83 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_18", "role": "hospital", "attrs": { "name": "Township Health Center 03", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.82 }, "balances": { "cash": 0 } },
+          { "agent_id": "hosp_19", "role": "hospital", "attrs": { "name": "Township Health Center 04", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.82 }, "balances": { "cash": 0 } }
+        ]
+      }
+    ]
+  },
+  "resources": {
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "description": "Conserved CNY cent ledger spanning residents, 19 hospitals, and insurance_pool."
+    },
+    "insurance_pool": {
+      "name": "insurance_pool",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "account": "insurance_pool",
+      "initial_minor_units": 15000000,
+      "allow_negative": false,
+      "description": "Public basic medical insurance risk pool (150,000 CNY initial reserve)."
+    },
+    "hospital_slots": {
+      "name": "hospital_slots",
+      "asset": "slot",
+      "kind": "CAPACITATED",
+      "unit": "slot",
+      "capacity": 91,
+      "reset_each_tick": true,
+      "description": "Aggregate daily appointment capacity across all 19 hospitals (91 slots/day)."
+    }
+  },
+  "public_state": {
+    "reimbursement_rate_bp": 7000,
+    "copay_rate": 0.3,
+    "visit_fee": 12000,
+    "hospitals": [
+      { "id": "hosp_01", "tier": 3, "daily_slots": 6, "fee": 18000, "quality": 1.35 },
+      { "id": "hosp_02", "tier": 3, "daily_slots": 6, "fee": 18000, "quality": 1.32 },
+      { "id": "hosp_03", "tier": 3, "daily_slots": 6, "fee": 17500, "quality": 1.30 },
+      { "id": "hosp_04", "tier": 3, "daily_slots": 6, "fee": 17000, "quality": 1.28 },
+      { "id": "hosp_05", "tier": 2, "daily_slots": 5, "fee": 12000, "quality": 1.08 },
+      { "id": "hosp_06", "tier": 2, "daily_slots": 5, "fee": 12000, "quality": 1.06 },
+      { "id": "hosp_07", "tier": 2, "daily_slots": 5, "fee": 11500, "quality": 1.05 },
+      { "id": "hosp_08", "tier": 2, "daily_slots": 5, "fee": 11500, "quality": 1.04 },
+      { "id": "hosp_09", "tier": 2, "daily_slots": 5, "fee": 12500, "quality": 1.07 },
+      { "id": "hosp_10", "tier": 2, "daily_slots": 5, "fee": 11000, "quality": 1.02 },
+      { "id": "hosp_11", "tier": 2, "daily_slots": 5, "fee": 11000, "quality": 1.00 },
+      { "id": "hosp_12", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.88 },
+      { "id": "hosp_13", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.87 },
+      { "id": "hosp_14", "tier": 1, "daily_slots": 4, "fee": 8000, "quality": 0.86 },
+      { "id": "hosp_15", "tier": 1, "daily_slots": 4, "fee": 7800, "quality": 0.85 },
+      { "id": "hosp_16", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.84 },
+      { "id": "hosp_17", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.83 },
+      { "id": "hosp_18", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.82 },
+      { "id": "hosp_19", "tier": 1, "daily_slots": 4, "fee": 7500, "quality": 0.82 }
+    ]
+  },
+  "clock": {
+    "unit": "day",
+    "total_ticks": 10,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "communication": {
+    "exposure_funnel": {
+      "max_delay_ticks": 4,
+      "default_attention_slots": 5,
+      "default_confidence_bound_bp": 8000,
+      "default_trust_bp": 8500
+    },
+    "layers": {
+      "nhsa_policy_notices": {
+        "layer_id": "nhsa_policy_notices",
+        "generator": "broadcast",
+        "representation": "IMPLICIT_DESCRIPTOR",
+        "directed": true,
+        "target_roles": ["urban_high", "urban_mid", "rural_low", "hospital"],
+        "p_deliver_bp": 10000,
+        "delay_ticks": 0,
+        "weight_bp": 9500,
+        "fidelity_bp": 10000
+      },
+      "households": {
+        "layer_id": "households",
+        "generator": "cliques",
+        "representation": "GROUP_MAILBOX",
+        "directed": false,
+        "p_deliver_bp": 9800,
+        "delay_ticks": 0,
+        "weight_bp": 8500,
+        "fidelity_bp": 9500,
+        "params": {
+          "group_size": 4,
+          "clique_threshold": 16
+        }
+      }
+    }
+  },
+  "observations": {
+    "urban_high": {
+      "view_id": "urban_high",
+      "role": "urban_high",
+      "public_fields": ["reimbursement_rate_bp", "copay_rate", "visit_fee", "hospitals"],
+      "self_fields": ["income", "severity_bp", "rem_deductible_cent", "rem_cap_cent", "income_tier"],
+      "ledgers": ["cash"],
+      "layers": ["nhsa_policy_notices", "households"]
+    },
+    "urban_mid": {
+      "view_id": "urban_mid",
+      "role": "urban_mid",
+      "public_fields": ["reimbursement_rate_bp", "copay_rate", "visit_fee", "hospitals"],
+      "self_fields": ["income", "severity_bp", "rem_deductible_cent", "rem_cap_cent", "income_tier"],
+      "ledgers": ["cash"],
+      "layers": ["nhsa_policy_notices", "households"]
+    },
+    "rural_low": {
+      "view_id": "rural_low",
+      "role": "rural_low",
+      "public_fields": ["reimbursement_rate_bp", "copay_rate", "visit_fee", "hospitals"],
+      "self_fields": ["income", "severity_bp", "rem_deductible_cent", "rem_cap_cent", "income_tier"],
+      "ledgers": ["cash"],
+      "layers": ["nhsa_policy_notices", "households"]
+    },
+    "hospital": {
+      "view_id": "hospital",
+      "role": "hospital",
+      "public_fields": ["reimbursement_rate_bp", "copay_rate"],
+      "self_fields": ["name", "tier", "daily_slots", "fee", "quality"],
+      "ledgers": ["cash"],
+      "layers": ["nhsa_policy_notices"]
+    }
+  },
+  "intents": {
+    "seek_care": {
+      "intent_type": "seek_care",
+      "allowed_roles": ["urban_high", "urban_mid", "rural_low"],
+      "fields": {
+        "provider_id": { "type": "str", "required": true },
+        "bill_cent": { "type": "fixed", "unit": "CNY_cent", "min": 1, "required": true },
+        "qty": { "type": "int", "unit": "slot", "min": 1, "required": true },
+        "severity_bp": { "type": "int", "unit": "bp", "min": 0, "max": 10000, "required": true }
+      }
+    },
+    "self_care": {
+      "intent_type": "self_care",
+      "allowed_roles": ["urban_high", "urban_mid", "rural_low"],
+      "fields": {
+        "severity_bp": { "type": "int", "unit": "bp", "min": 0, "max": 10000, "required": false }
+      }
+    },
+    "operate_hospital": {
+      "intent_type": "operate_hospital",
+      "allowed_roles": ["hospital"],
+      "fields": {}
+    }
+  },
+  "decisions": {
+    "urban_high_care": {
+      "decision_id": "urban_high_care",
+      "role": "urban_high",
+      "cognitive_mode": "rule_based",
+      "observation_view": "urban_high",
+      "allowed_intents": ["seek_care", "self_care"],
+      "policy_binding": {
+        "domain": "medical",
+        "strategy": "severity_threshold",
+        "severity_threshold": 0.36,
+        "cost_weight": 0.35,
+        "illness_shock_bp": 1600,
+        "provider_choice_noise": 0.42
+      }
+    },
+    "urban_mid_care": {
+      "decision_id": "urban_mid_care",
+      "role": "urban_mid",
+      "cognitive_mode": "rule_based",
+      "observation_view": "urban_mid",
+      "allowed_intents": ["seek_care", "self_care"],
+      "policy_binding": {
+        "domain": "medical",
+        "strategy": "cost_sensitive",
+        "severity_threshold": 0.38,
+        "cost_weight": 1.6,
+        "illness_shock_bp": 1600,
+        "provider_choice_noise": 0.42
+      }
+    },
+    "rural_low_care": {
+      "decision_id": "rural_low_care",
+      "role": "rural_low",
+      "cognitive_mode": "rule_based",
+      "observation_view": "rural_low",
+      "allowed_intents": ["seek_care", "self_care"],
+      "policy_binding": {
+        "domain": "medical",
+        "strategy": "cost_sensitive",
+        "severity_threshold": 0.40,
+        "cost_weight": 4.2,
+        "illness_shock_bp": 1600,
+        "provider_choice_noise": 0.42
+      }
+    },
+    "hospital_ops": {
+      "decision_id": "hospital_ops",
+      "role": "hospital",
+      "cognitive_mode": "rule_based",
+      "observation_view": "hospital",
+      "allowed_intents": ["operate_hospital"],
+      "policy_binding": {
+        "domain": "generic"
+      }
+    }
+  },
+  "institutions": {
+    "medical_care_pipeline": {
+      "institution_id": "medical_care_pipeline",
+      "version": 1,
+      "intent_types": ["seek_care"],
+      "combinator": {
+        "op": "sequential",
+        "adapter": "allocated_only",
+        "steps": [
+          {
+            "combinator": {
+              "op": "groupby",
+              "key": "provider_id",
+              "inner": "std.allocate.capacity@1"
+            }
+          },
+          {
+            "kernel": "std.formula_budgeted@1"
+          }
+        ]
+      },
+      "resource_scope": ["cash", "insurance_pool", "hospital_slots"],
+      "admit_gates": [
+        "intent.bill_cent > 0 and balances.cash >= mul_bp(intent.bill_cent, 4000) + self.rem_deductible_cent"
+      ],
+      "params": {
+        "k1": {
+          "method": "seeded_lottery",
+          "score_field": "severity_bp",
+          "allow_partial": false,
+          "capacity": 4,
+          "per_group": {
+            "hosp_01": { "capacity": 6 },
+            "hosp_02": { "capacity": 6 },
+            "hosp_03": { "capacity": 6 },
+            "hosp_04": { "capacity": 6 },
+            "hosp_05": { "capacity": 5 },
+            "hosp_06": { "capacity": 5 },
+            "hosp_07": { "capacity": 5 },
+            "hosp_08": { "capacity": 5 },
+            "hosp_09": { "capacity": 5 },
+            "hosp_10": { "capacity": 5 },
+            "hosp_11": { "capacity": 5 },
+            "hosp_12": { "capacity": 4 },
+            "hosp_13": { "capacity": 4 },
+            "hosp_14": { "capacity": 4 },
+            "hosp_15": { "capacity": 4 },
+            "hosp_16": { "capacity": 4 },
+            "hosp_17": { "capacity": 4 },
+            "hosp_18": { "capacity": 4 },
+            "hosp_19": { "capacity": 4 }
+          }
+        },
+        "k2": {
+          "mode": "medical_reimbursement",
+          "asset": "cash",
+          "fund_account": "insurance_pool",
+          "treasury_account": "@treasury",
+          "default_deductible_cent": 2000,
+          "default_copay_bp": 3000,
+          "default_annual_cap_cent": 500000,
+          "insolvency_policy": "PRO_RATA_HAIRCUT"
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "event_id": "day5_nhsa_reimbursement_reform",
+      "kind": "emit",
+      "topic": "enact_rule",
+      "tick": 5,
+      "target_phase": 0,
+      "enact_rule": true,
+      "payload": {
+        "institution_id": "medical_care_pipeline",
+        "version": 2,
+        "params": {
+          "k2": {
+            "default_copay_bp": 2000
+          }
+        },
+        "public_state": {
+          "reimbursement_rate_bp": 8000,
+          "copay_rate": 0.2
+        }
+      }
+    },
+    {
+      "event_id": "day5_nhsa_policy_notice",
+      "kind": "emit",
+      "topic": "broadcast",
+      "tick": 5,
+      "target_phase": 1,
+      "payload": {
+        "sender_id": "@nhsa",
+        "layer_id": "nhsa_policy_notices",
+        "msg_topic": "reimbursement_reform",
+        "stance_bp": 8000,
+        "urgency_bp": 9000,
+        "notice": "NHSA raises basic medical reimbursement rate from 70% to 80% effective Day 5."
+      }
+    }
+  ],
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["medical_care_pipeline"],
+    "default_treasury_account": "@treasury",
+    "default_sink_account": "@sink",
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_insurance_pool_nonneg",
+      "kind": "nonnegative",
+      "resource": "insurance_pool",
+      "target": "insurance_pool",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_cash_nonneg",
+      "kind": "nonnegative",
+      "resource": "cash",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "invariant_id": "inv_pool_balance_assert",
+      "kind": "custom_assert",
+      "expr": "balances.cash.insurance_pool >= 0",
+      "severity": "fatal"
+    }
+  ],
+  "evaluation": {
+    "metrics": [
+      {
+        "metric_id": "insurance_pool_balance",
+        "name": "insurance_pool_balance",
+        "expr": "balances.cash.insurance_pool"
+      },
+      {
+        "metric_id": "reimbursement_rate_bp",
+        "name": "reimbursement_rate_bp",
+        "expr": "public.reimbursement_rate_bp"
+      }
+    ]
+  }
+}

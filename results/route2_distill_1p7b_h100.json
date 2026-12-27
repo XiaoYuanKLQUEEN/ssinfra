@@ -1,0 +1,93 @@
+{
+  "model_name": "SSInfra-FastS1-Qwen3-1.7B-Distilled",
+  "student_base": "/mnt/afs/260010107/models/Qwen3-1.7B-Base",
+  "teacher": "YN-9b-Generalist-Final + Qwen3.5-9B (Sys1.5)",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "sensecore_job_id": "pt-2q3uh9r0",
+  "afs_checkpoint_path": "/mnt/afs/260010107/projects/guojiamei/ssinfra/models/SSInfra-FastS1-Qwen3-1.7B-Distilled",
+  "train_examples": 1440,
+  "val_examples": 288,
+  "train_wall_s": 111.6,
+  "zero_shot_before": {
+    "mean_jsd": 0.06391,
+    "p95_jsd": 0.23192,
+    "top1_agreement": 0.6597
+  },
+  "epoch_logs": [
+    {
+      "epoch": 1,
+      "train_kl": 0.06735,
+      "val_mean_jsd": 0.00593,
+      "val_p95_jsd": 0.01984,
+      "val_top1_agree": 0.9514,
+      "val_ag_s": 217.2,
+      "is_best": true
+    },
+    {
+      "epoch": 2,
+      "train_kl": 0.01527,
+      "val_mean_jsd": 0.00503,
+      "val_p95_jsd": 0.01817,
+      "val_top1_agree": 0.9479,
+      "val_ag_s": 217.8,
+      "is_best": true
+    },
+    {
+      "epoch": 3,
+      "train_kl": 0.0131,
+      "val_mean_jsd": 0.0046,
+      "val_p95_jsd": 0.01545,
+      "val_top1_agree": 0.9479,
+      "val_ag_s": 217.1,
+      "is_best": true
+    },
+    {
+      "epoch": 4,
+      "train_kl": 0.01196,
+      "val_mean_jsd": 0.00423,
+      "val_p95_jsd": 0.01658,
+      "val_top1_agree": 0.9618,
+      "val_ag_s": 214.7,
+      "is_best": true
+    }
+  ],
+  "final_val": {
+    "epoch": 4,
+    "train_kl": 0.01196,
+    "val_mean_jsd": 0.00423,
+    "val_p95_jsd": 0.01658,
+    "val_top1_agree": 0.9618,
+    "val_ag_s": 214.7,
+    "is_best": true
+  },
+  "single_pass_k_speed": [
+    {
+      "K": 2,
+      "n_agents": 128,
+      "wall_ms": 369.5,
+      "throughput_ag_s": 346.4,
+      "ms_per_agent": 2.89
+    },
+    {
+      "K": 3,
+      "n_agents": 128,
+      "wall_ms": 333.8,
+      "throughput_ag_s": 383.5,
+      "ms_per_agent": 2.61
+    },
+    {
+      "K": 5,
+      "n_agents": 128,
+      "wall_ms": 338.0,
+      "throughput_ag_s": 378.7,
+      "ms_per_agent": 2.64
+    },
+    {
+      "K": 8,
+      "n_agents": 128,
+      "wall_ms": 343.0,
+      "throughput_ag_s": 373.2,
+      "ms_per_agent": 2.68
+    }
+  ]
+}

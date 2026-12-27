@@ -63,6 +63,7 @@ class MerkleStateLedger:
         self.meta_path = self.sim_dir / "sim_meta.json"
         self.db_path = self.sim_dir / "state_trie.sqlite"
         self._lock = threading.RLock()
+        self._head_block_cache: Optional[SimulationBlock] = None
 
         for d in (self.blobs_dir, self.wal_dir, self.blocks_dir):
             d.mkdir(parents=True, exist_ok=True)
@@ -112,6 +113,14 @@ class MerkleStateLedger:
                 ON agent_states (agent_id, block_height);
                 """
             )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS blobs (
+                    sha256 TEXT PRIMARY KEY,
+                    zdata BLOB NOT NULL
+                );
+                """
+            )
 
     def close(self) -> None:
         with self._lock:
@@ -123,18 +132,39 @@ class MerkleStateLedger:
     def put_blob(self, obj: Any) -> str:
         raw = canonical_json_bytes(obj)
         digest = sha256_bytes(raw)
-        path = self.blobs_dir / f"{digest}.zjson"
-        if not path.exists():
-            compressed = zlib.compress(raw, level=6)
-            tmp = self.blobs_dir / f"{digest}.tmp"
-            with open(tmp, "wb") as f:
-                f.write(compressed)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, path)
+        compressed = zlib.compress(raw, level=4)
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO blobs (sha256, zdata) VALUES (?, ?)",
+                    (digest, compressed),
+                )
         return digest
 
+    def put_blobs_bulk(self, objs: Dict[str, Any]) -> Dict[str, str]:
+        """Store thousands of immutable content-addressed blobs in one atomic SQLite transaction."""
+        rows: List[Tuple[str, bytes]] = []
+        hashes: Dict[str, str] = {}
+        for key, obj in objs.items():
+            raw = canonical_json_bytes(obj)
+            digest = sha256_bytes(raw)
+            hashes[key] = digest
+            rows.append((digest, zlib.compress(raw, level=4)))
+        with self._lock:
+            with self._conn:
+                self._conn.executemany(
+                    "INSERT OR IGNORE INTO blobs (sha256, zdata) VALUES (?, ?)",
+                    rows,
+                )
+        return hashes
+
     def get_blob(self, digest: str) -> Optional[Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT zdata FROM blobs WHERE sha256 = ?", (digest,)
+            ).fetchone()
+        if row is not None:
+            return json.loads(zlib.decompress(row[0]).decode("utf-8"))
         path = self.blobs_dir / f"{digest}.zjson"
         if not path.exists():
             return None
@@ -297,6 +327,8 @@ class MerkleStateLedger:
 
     def get_head_block(self) -> Optional[SimulationBlock]:
         with self._lock:
+            if self._head_block_cache is not None:
+                return self._head_block_cache
             if not self.head_path.exists():
                 return None
             head_hash = self.head_path.read_text(encoding="utf-8").strip()
@@ -304,6 +336,7 @@ class MerkleStateLedger:
             for bp in blocks:
                 blk = SimulationBlock.from_dict(json.loads(bp.read_text(encoding="utf-8")))
                 if blk.block_hash == head_hash:
+                    self._head_block_cache = blk
                     return blk
             return None
 
@@ -364,6 +397,7 @@ class MerkleStateLedger:
             os.fsync(f.fileno())
         os.replace(tmp, bp)
         self._write_head(blk.block_hash)
+        self._head_block_cache = blk
 
     def seal_block(
         self,
@@ -490,6 +524,82 @@ class MerkleStateLedger:
                 ).fetchall()
             return {aid: json.loads(js) for aid, js in rows}
 
+    def query_committed_decisions(
+        self,
+        limit: int = 0,
+        step: Optional[int] = None,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Extract real committed agent decision records directly from persisted tx_records.
+
+        Never synthesizes or fabricates decisions. When `limit <= 0`, exports ALL committed
+        decisions (up to a safety cap of 100,000 rows). When `limit > 0` and total exceeds
+        `limit`, performs deterministic stride sampling and returns `(rows, total_count)`.
+        """
+        with self._lock:
+            if step is not None:
+                tx_rows = self._conn.execute(
+                    """
+                    SELECT block_height, shard_id, target_step, worker_id, tx_id, tx_json
+                    FROM tx_records
+                    WHERE target_step = ?
+                    ORDER BY target_step ASC, block_height ASC, shard_id ASC, tx_id ASC
+                    """,
+                    (int(step),),
+                ).fetchall()
+            else:
+                tx_rows = self._conn.execute(
+                    """
+                    SELECT block_height, shard_id, target_step, worker_id, tx_id, tx_json
+                    FROM tx_records
+                    ORDER BY target_step ASC, block_height ASC, shard_id ASC, tx_id ASC
+                    """
+                ).fetchall()
+
+        parsed_txs: List[Tuple[int, str, int, str, str, List[Dict[str, Any]]]] = []
+        total_decisions = 0
+        for bh, sh, tstep, wid, tid, tjson in tx_rows:
+            try:
+                tx_obj = json.loads(tjson)
+            except Exception:
+                continue
+            decs = tx_obj.get("decisions") or []
+            if not isinstance(decs, list):
+                continue
+            total_decisions += len(decs)
+            parsed_txs.append((int(bh), str(sh), int(tstep), str(wid), str(tid), decs))
+
+        cap = 100000 if int(limit) <= 0 else max(1, min(100000, int(limit)))
+        stride = max(1, (total_decisions + cap - 1) // cap) if total_decisions > cap else 1
+        out: List[Dict[str, Any]] = []
+        seen_idx = 0
+        for bh, sh, tstep, wid, tid, decs in parsed_txs:
+            for d in decs:
+                take = (seen_idx % stride == 0) and (len(out) < cap)
+                seen_idx += 1
+                if not take:
+                    continue
+                probs = d.get("action_probs") or {}
+                prob_vals = [float(v) for v in probs.values() if isinstance(v, (int, float))]
+                max_prob = max(prob_vals) if prob_vals else 0.0
+                cog = d.get("cognitive_state") or {}
+                sys_tier = str(cog.get("system_used") or cog.get("tier") or ("S2" if cog.get("escalated_to_s2") else "S1"))
+                out.append(
+                    {
+                        "block_height": bh,
+                        "target_step": tstep,
+                        "shard_id": sh,
+                        "worker_id": wid,
+                        "tx_id": tid,
+                        "agent_id": str(d.get("agent_id", "")),
+                        "sampled_action": str(d.get("sampled_action", "")),
+                        "max_prob": round(max_prob, 5),
+                        "system_tier": sys_tier,
+                        "rng_seed": int(d.get("rng_seed", 0)),
+                        "action_probs_json": json.dumps(probs, ensure_ascii=False, sort_keys=True),
+                    }
+                )
+        return out, total_decisions
+
     def verify_chain(self) -> Tuple[bool, str, int]:
         """Walk Genesis -> HEAD and verify every block_hash, prev_block_hash, and tx_root."""
         with self._lock:
@@ -526,7 +636,12 @@ class MerkleStateLedger:
             src_meta = self.load_sim_meta() or {}
 
             new_ledger = MerkleStateLedger(root_dir=root_dir, sim_id=new_sim_id)
-            # Reuse profile blobs via symlink/copy on Windows safely
+            blob_rows = self._conn.execute("SELECT sha256, zdata FROM blobs").fetchall()
+            if blob_rows:
+                with new_ledger._conn:
+                    new_ledger._conn.executemany(
+                        "INSERT OR IGNORE INTO blobs (sha256, zdata) VALUES (?, ?)", blob_rows
+                    )
             for bf in self.blobs_dir.glob("*.zjson"):
                 dst = new_ledger.blobs_dir / bf.name
                 if not dst.exists():

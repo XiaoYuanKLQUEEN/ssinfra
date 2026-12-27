@@ -1,0 +1,22 @@
+{
+  "note": "4-Way Multi-Loop Generalist Soup combining v1 low-INV/Psych, v2A lowest-loss, v2B 100%-DIR, and Orig anchor.",
+  "recipe": [
+    {
+      "package": "/data/models/YN-9b",
+      "weight": 0.15
+    },
+    {
+      "package": "/data/projects/guojiamei/ssinfra/models/YN-9b-SocPsych",
+      "weight": 0.35
+    },
+    {
+      "package": "/data/projects/guojiamei/ssinfra/models/YN-9b-Gen-v2A",
+      "weight": 0.25
+    },
+    {
+      "package": "/data/projects/guojiamei/ssinfra/models/YN-9b-Gen-v2B",
+      "weight": 0.25
+    }
+  ],
+  "orig_untouched": "/data/models/YN-9b"
+}

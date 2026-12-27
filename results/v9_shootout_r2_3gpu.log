@@ -1,0 +1,116 @@
+=== Discovered 3 live heterogeneous YN-9b-Generalist-Final + Qwen3.5-9B pods ===
+  - v9-h100-1: NVIDIA H100 80GB HBM3 @ http://10.120.4.226:30091 (auto_bs=384/64)
+  - v9-h100-2: NVIDIA H100 80GB HBM3 @ http://10.120.4.231:30091 (auto_bs=384/64)
+  - v9-5090-2: NVIDIA GeForce RTX 5090 @ http://10.120.4.243:30092 (auto_bs=192/32)
+
+=== [STAGE E2] Flagship 5-Architecture Head-to-Head + Ablation (Table 3) ===
+  [E2 done] Random-Push     @100Mbps | Wall=170.57s | Dec/s= 24.01 | WAN=  7.21MiB | Cut=66.70% | S-TEPS=  231.1
+  [E2 done] Static-Graph    @100Mbps | Wall=173.91s | Dec/s= 23.55 | WAN=  6.40MiB | Cut=41.52% | S-TEPS=  226.7
+  [E2 done] Batch-Engine    @100Mbps | Wall=112.66s | Dec/s= 36.36 | WAN=  7.08MiB | Cut=65.20% | S-TEPS=  350.0
+  [E2 done] ssinfra-Sync    @100Mbps | Wall= 99.55s | Dec/s= 41.15 | WAN=  0.12MiB | Cut=33.49% | S-TEPS=  396.0
+  [E2 done] ssinfra-Full    @100Mbps | Wall= 98.93s | Dec/s= 41.40 | WAN=  0.12MiB | Cut=33.49% | S-TEPS=  398.5
+  [E2 done] Random-Push     @ 50Mbps | Wall=170.91s | Dec/s= 23.97 | WAN=  7.21MiB | Cut=66.70% | S-TEPS=  230.7
+  [E2 done] Static-Graph    @ 50Mbps | Wall=173.83s | Dec/s= 23.56 | WAN=  6.40MiB | Cut=41.52% | S-TEPS=  226.8
+  [E2 done] Batch-Engine    @ 50Mbps | Wall=112.69s | Dec/s= 36.35 | WAN=  7.08MiB | Cut=65.20% | S-TEPS=  349.8
+  [E2 done] +MultiplexFold  @ 50Mbps | Wall=111.95s | Dec/s= 36.59 | WAN=  5.20MiB | Cut=37.39% | S-TEPS=  352.1
+  [E2 done] +Rebalance      @ 50Mbps | Wall=117.62s | Dec/s= 34.82 | WAN=  5.17MiB | Cut=33.46% | S-TEPS=  335.2
+  [E2 done] +HubMirror      @ 50Mbps | Wall=117.70s | Dec/s= 34.80 | WAN=  4.34MiB | Cut=33.46% | S-TEPS=  335.0
+  [E2 done] ssinfra-Sync    @ 50Mbps | Wall= 99.76s | Dec/s= 41.06 | WAN=  0.12MiB | Cut=33.46% | S-TEPS=  395.2
+  [E2 done] ssinfra-Full    @ 50Mbps | Wall= 98.83s | Dec/s= 41.45 | WAN=  0.12MiB | Cut=33.46% | S-TEPS=  398.9
+  [Table 3] Random-Push     @100Mbps | Wall=170.57s | Dec/s= 24.01 | WAN=  7.21MiB | Cut=66.70% | S-TEPS=  231.1 | EIS*=  220.9
+  [Table 3] Static-Graph    @100Mbps | Wall=173.91s | Dec/s= 23.55 | WAN=  6.40MiB | Cut=41.52% | S-TEPS=  226.7 | EIS*=  218.0
+  [Table 3] Batch-Engine    @100Mbps | Wall=112.66s | Dec/s= 36.36 | WAN=  7.08MiB | Cut=65.20% | S-TEPS=  350.0 | EIS*=  347.6
+  [Table 3] ssinfra-Sync    @100Mbps | Wall= 99.55s | Dec/s= 41.15 | WAN=  0.12MiB | Cut=33.49% | S-TEPS=  396.0 | EIS*=  394.1
+  [Table 3] ssinfra-Full    @100Mbps | Wall= 98.93s | Dec/s= 41.40 | WAN=  0.12MiB | Cut=33.49% | S-TEPS=  398.5 | EIS*=  398.3
+  [Table 3] Random-Push     @ 50Mbps | Wall=170.91s | Dec/s= 23.97 | WAN=  7.21MiB | Cut=66.70% | S-TEPS=  230.7 | EIS*=  220.4
+  [Table 3] Static-Graph    @ 50Mbps | Wall=173.83s | Dec/s= 23.56 | WAN=  6.40MiB | Cut=41.52% | S-TEPS=  226.8 | EIS*=  218.1
+  [Table 3] Batch-Engine    @ 50Mbps | Wall=112.69s | Dec/s= 36.35 | WAN=  7.08MiB | Cut=65.20% | S-TEPS=  349.8 | EIS*=  347.5
+  [Table 3] +MultiplexFold  @ 50Mbps | Wall=111.95s | Dec/s= 36.59 | WAN=  5.20MiB | Cut=37.39% | S-TEPS=  352.1 | EIS*=  350.0
+  [Table 3] +Rebalance      @ 50Mbps | Wall=117.62s | Dec/s= 34.82 | WAN=  5.17MiB | Cut=33.46% | S-TEPS=  335.2 | EIS*=  333.0
+  [Table 3] +HubMirror      @ 50Mbps | Wall=117.70s | Dec/s= 34.80 | WAN=  4.34MiB | Cut=33.46% | S-TEPS=  335.0 | EIS*=  332.8
+  [Table 3] ssinfra-Sync    @ 50Mbps | Wall= 99.76s | Dec/s= 41.06 | WAN=  0.12MiB | Cut=33.46% | S-TEPS=  395.2 | EIS*=  393.3
+  [Table 3] ssinfra-Full    @ 50Mbps | Wall= 98.83s | Dec/s= 41.45 | WAN=  0.12MiB | Cut=33.46% | S-TEPS=  398.9 | EIS*=  398.7
+
+=== [STAGE E3] Real 9B Phase-Transition Speed-Fidelity Trade-off (Table 4) ===
+  [Table 4] Sync        | S̄=0.00 | Wall=115.59s | Speedup=1.00× | PeakJSD=0.00000 | Δtc=0.00 | Pass=100.0% | EIS*=  879.0
+  [Table 4] Fixed-1     | S̄=1.00 | Wall=115.61s | Speedup=1.00× | PeakJSD=0.11443 | Δtc=1.00 | Pass=  0.0% | EIS*=  884.9
+  [Table 4] Fixed-2     | S̄=2.00 | Wall=116.65s | Speedup=0.99× | PeakJSD=0.23751 | Δtc=2.00 | Pass=  0.0% | EIS*=  877.3
+  [Table 4] Fixed-3     | S̄=3.00 | Wall=117.50s | Speedup=0.98× | PeakJSD=0.34800 | Δtc=3.00 | Pass=  0.0% | EIS*=  870.8
+  [Table 4] Fixed-3-NC  | S̄=3.00 | Wall=118.56s | Speedup=0.97× | PeakJSD=0.23058 | Δtc=2.00 | Pass=  0.0% | EIS*=  863.1
+  [Table 4] Adaptive    | S̄=1.55 | Wall=148.05s | Speedup=0.78× | PeakJSD=0.00166 | Δtc=0.00 | Pass=100.0% | EIS*=  575.3
+
+=== [STAGE E4] Independent Batching vs Socially-Coupled Scaling (N=1,000 & 5,000) & Fork (Table 5) ===
+  [Table 5] N= 1000 Batch-Engine  | Indep= 40.83 | Coupled= 40.52 | Retention= 99.2% | WAN=   5.05MiB | GPU-h=0.0823 | Fork=Nonems
+  [Table 5] N= 1000 ssinfra-Sync  | Indep= 43.96 | Coupled= 42.95 | Retention= 97.7% | WAN=   0.11MiB | GPU-h=0.0776 | Fork=32.45ms
+  [Table 5] N= 1000 ssinfra-Full  | Indep= 44.03 | Coupled= 43.12 | Retention= 97.9% | WAN=   0.11MiB | GPU-h=0.0773 | Fork=32.45ms
+  [Table 5] N= 5000 Batch-Engine  | Indep= 51.84 | Coupled= 51.48 | Retention= 99.3% | WAN=  10.47MiB | GPU-h=0.1619 | Fork=Nonems
+  [Table 5] N= 5000 ssinfra-Sync  | Indep= 51.51 | Coupled= 52.08 | Retention=101.1% | WAN=   0.33MiB | GPU-h=0.1600 | Fork=134.2ms
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/lib/python3.12/http/client.py", line 1336, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1382, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1331, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1091, in _send_output
+    self.send(msg)
+  File "/usr/lib/python3.12/http/client.py", line 1035, in send
+    self.connect()
+  File "/usr/lib/python3.12/http/client.py", line 1001, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    raise exceptions[0]
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+    sock.connect(sa)
+OSError: [Errno 113] No route to host
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 1659, in <module>
+    main()
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 1641, in main
+    report["stage_e4"] = run_stage_e4_coupling_scaling(pods, pod_opt_bs, pod_weights, large_n=args.large_n)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 1520, in run_stage_e4_coupling_scaling
+    _run_multiplex_social_sim_on_gpus(
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 1074, in _run_multiplex_social_sim_on_gpus
+    preds, dt_g, sc = gf.result()
+                      ^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 203, in _call_pod_sys15
+    res = _http_post_json(f"{endpoint.rstrip('/')}/v1/s2mas/predict_batch_sys15", payload, timeout=600.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 90, in _http_post_json
+    raise last_exc
+  File "/mnt/afs/260010107/projects/guojiamei/ssinfra/scripts/run_v9_unified_yn9b_shootout.py", line 83, in _http_post_json
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 113] No route to host>

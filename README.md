@@ -1,101 +1,135 @@
-# ssinfra — 社会仿真众包算力基础设施（v0.2 MVP）
+# ssinfra — Heterogeneous Volunteer Compute & Dual-Process Runtime for Large-Scale Social Simulation
 
-> 面向科研协作的非商业志愿算力聚合平台（类比 **Folding@home + Petals**）：无 K8s、无重型前端网页、零第三方强制依赖（纯 Python 3.10+ 标准库），通过 **SSH + CLI** 即可把多台异构机器（**华为昇腾 NPU / AMD A卡 / NVIDIA N卡 / CPU / 商业 API Token**）拼成一台异步社会仿真超算。
+<p align="center">
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?logo=python&logoColor=white" alt="Python 3.12+"/></a>
+  <a href="#societyir-v11--verification"><img src="https://img.shields.io/badge/Pytest-232%2F232%20PASS%20(Linux%20%26%20Win)-059669" alt="Pytest 232/232"/></a>
+  <a href="results/Remote_FastSlow_RealHardware_Stress_Report.md"><img src="https://img.shields.io/badge/Hardware-H100%2080GB%20%2B%20RTX%205090%2032GB-7C3AED" alt="H100 + 5090 Verified"/></a>
+  <a href="paper/latex/paper_en.tex"><img src="https://img.shields.io/badge/Paper-Bilingual%20LaTeX%20(EN%20%2F%20ZH)-D97706" alt="Bilingual LaTeX Paper"/></a>
+  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v16.0)-0D9488" alt="Live UI Demo"/></a>
+</p>
 
-详细的文件与模块对照清单见：[FILE_MANIFEST.md](FILE_MANIFEST.md)。
+> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.1` social simulation engine.**  
+> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v16.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
+
+<p align="center">
+  <img src="paper/latex/figures/fig1_architecture_overview.png" alt="ssinfra Architecture Overview" width="92%"/>
+</p>
 
 ---
 
-## 核心特性
+## Real-Hardware Evolution & v11 Breakthroughs (Zero Mock)
 
-1. **零硬件代码侵入的异构接入**：开源微调 JEFF/JEV 模型在各类硬件上统一暴露 OpenAI 兼容端口（`vLLM` / `vLLM-Ascend` / `MindIE` / `vLLM-ROCm` / `llama.cpp` / 商业 API），同一份 `worker.py` 走天下。
-2. **类区块链异步出块 + 有界异步窗口 $S$**：节点异步拉取社区微分区、交回 `DecisionTx` 进入 Mempool，中心 Sequencer 定时打包出块并写入 **16 叉稀疏 Merkle 增量状态链 + CRC32 WAL**，极端断电零数据损坏，还支持从任意历史区块**零拷贝反事实分叉（Counterfactual Fork）**。
-3. **跨硬件一致性护栏**：入网 6 条金丝雀探针（JSD 门控 + Tokenizer 空格锚点校验）+ 3-Tier 概率抽取降级（`guided_logprobs` / `topk_logprobs` / `mc_sampling`）+ 后台异步抽检。
-4. **科研机器友好**：内置 `nvidia-smi` / `npu-smi` / `rocm-smi` 自动礼让抢占（`--yield-on-busy`）、闲时运行窗口（`--active-hours`）与 API 额度上限（`--max-requests`）。
-5. **内置 CheckList 行为公理评测套件**：一键输出 `DIR` / `INV` / `Transitivity` / `SamplingReliability` / `CrossHardwareMatrix`。
+All metrics below are measured directly on a **SenseCore 2 vCPU / 8 GiB coordinator (`sensecore-cpu`)** orchestrating live **NVIDIA H100 80GB HBM3** + **NVIDIA GeForce RTX 5090 32GB** pods across **>43,000 real LLM agent decisions** and **140,639 concurrent HTTP `/v1/status` polls** (**0.00% HTTP error rate**). See full report: [`results/Remote_FastSlow_RealHardware_Stress_Report.md`](results/Remote_FastSlow_RealHardware_Stress_Report.md).
+
+| Stage / Engine | Core Architecture Change | H100 Fast S1 (`K=3` / `K=8`) | Dual-Card Burst (`N=1,024`) | RTX 5090 32GB OOM / Peak VRAM | Long-Memory 36 Entries (`5,476` chars) | HTTP `/v1/status` 48t P99 | Fidelity vs 9B Teacher |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **v9 Baseline** | `YN-9b` $K\times$ Prefill + low gate + `auto_c=192` | `12.0` / `5.6 ag/s` | `22.5 ag/s` *(3-card, S2=82.9%)* | **291 OOMs** / `30.8 GB` | `8,284 ms` / `16,148 ms` *(+3 OOM)* | `1,044.8 ms` | Baseline (H100↔5090 JSD `2e-5–7e-5`) |
+| **v10 Hardened** | 32GB `auto_c=64` + token budget + entropy+margin gate | `17.6` / `5.6 ag/s` | `16.6 ag/s` *(2-card, S2=47.1%)* | **0 OOMs** / `23.4 GB` | `8,470 ms` / `15,859 ms` *(0 OOM)* | `1,051.6 ms` | `6/6` dir hits, JSD −71% to −83% |
+| **Route ① `v11-prefix-cache`** | **Zero-retrain exact LCP shared-prefix cache** across `Qwen3.5` hybrid `LinearAttentionLayer` + GQA KV + `request_queue_size=256` | **`34.8` / `21.0 ag/s`** (`1.97×` / `3.75×`) | **`32.3 ag/s`** (**`+94.6%`**) | **0 OOMs** / **`20.7 GB`** *(H100 −26.8 GB)* | **`3,884 ms` (`2.18×`)** / **`6,773 ms` (`2.34×`)** | **`118.2 ms`** (**`8.9×` ↓**) | **`mean JSD = 4.69e-6`**, **Top-1 `100.0%`** |
+| **Route ② `v11-asymmetric`** | **H100 KL-distilled `Qwen3-1.7B` Fast S1** (`111.6s`) + co-located **`Qwen3.5-9B` Slow S2** | **`383.5` / `373.2 ag/s`** (**`31.9×` / `66.5×`** vs v9) | Single-pass **`2.61 ms/ag`** *(K-invariant)* | **`20.36 GB`** co-located *(fits 32GB 5090)* | Single-pass Prefill *(no $K\times$ blowup)* | Same v11 coordinator (`118.2 ms`) | **`val JSD = 0.00423`** (`−93.4%`), **Top-1 `96.18%`** |
+
+> **Honest Status Note on Route ②**: `SSInfra-FastS1-Qwen3-1.7B-Distilled` training metrics (`pt-2q3uh9r0`), single-pass `383.5 ag/s` H100 throughput, and dual-card `20,360.3 MB` co-located VRAM residency are all verified and saved in [`results/route2_distill_1p7b_h100.json`](results/route2_distill_1p7b_h100.json). The final `v11asym` end-to-end HTTP S1–S8 rerun was interrupted when `sensecore-cpu` dropped SSH; once restarted, run `bash scripts/run_v11_route2_verify.sh` to append the HTTP suite JSON.
+
+### Additional Key Metrics
+
+- **Route ① Exact Equivalence Lab (`K=2/3/5/8`, H100 80GB)**: Token compute reduction `1.88×` / `2.59×` / `3.78×` / `5.06×`, `max JSD ≤ 4.18e-5`, `Top-1 = 100.0%` ([`route1_prefix_cache_h100.json`](results/route1_prefix_cache_h100.json)).
+- **6-Scenario AGIL Validity (H100 ↔ RTX 5090)**: `6/6` directional matches across S1 / S1.5 / S2 (`med_jev_care`, `info_cascade`, `fin_market_run`, `workplace_org`, `campus_gov`, `market_ticket`); shock JSD vs pure S2 drops **71.0%–83.6%** (mean `0.03008 → 0.00630`); cross-card `mean JSD = 4.7e-5` (max `7.0e-5`), `Top-1 = 100%` ([`remote_v11_route1_prefixcache.json`](results/remote_v11_route1_prefixcache.json)).
+- **Systems Scaling Foundations (`v3`–`v9`)**: Controlled multiplex-fold + hub-mirror + 3-tier memory ablation lifts `EIS` **`22.61×`** (`WAN 667.59 → 18.08 MB`, `36.9×`); 500-step memory stays $O(1)$ (`166` tok, `443.6×` storage reduction, `41,071×` cumulative WAN savings); vectorized core scales to **`100,000,000` interacting agents** at `13.0 B/agent` (`1.21 GB`, `S-TEPS = 35.3M`, `6,206.9×` EIS vs `SingleGraph-LP`).
 
 ---
 
-## 1 分钟快速体验（无需 GPU，纯标准库直接跑通）
+## Architecture & `SocietyIR v1.1`
+
+### 1. Adaptive System 1.5 Dual-Process Engine
+- **Fast-S1 Express Lane**: Either **Route ①** (`Qwen3.5-9B` zero-retrain exact token-level LCP prefix caching across `conv_states` / `recurrent_states` + GQA KV in [`deploy/serve_yn9b_pod.py`](deploy/serve_yn9b_pod.py)) or **Route ②** (KL-distilled `Qwen3-1.7B` single-pass scorer in [`deploy/serve_dual_asymmetric_pod.py`](deploy/serve_dual_asymmetric_pod.py)).
+- **Dual-Gated Escalation (`H / Δ / Novelty`)**: Ambiguous, low-margin, or policy-shock states escalate cleanly to Slow-S2 `Qwen3.5-9B` deliberation (`100%` on novel shocks, `0%` after habituation `hab=2`).
+- **Hardened Coordinator & Fault Tolerance**: Lock-free status snapshots (`ssinfra/coordinator/scheduler.py`), `request_queue_size=256` (`ssinfra/coordinator/server.py`), background worker lease heartbeats (`ssinfra/worker/agent_worker.py`), canary admission gating (`Grade A ≤ 0.020 / B ≤ 0.050`), fencing-token zombie `409` rejection, and `403/200` owner-scoped counterfactual fork isolation.
+
+### 2. `SocietyIR v1.1` — Verification & Determinism
+- **7-Phase Operational Semantics** ([`societyir/semantics/engine.py`](societyir/semantics/engine.py)):
+  `P0 Activate → P1 Observe → P2 Decide → P3 Admit → P4 Resolve → P5 Settle → P6 Publish`
+- **Canonical Pure-Integer Kernels** ([`societyir/kernels/`](societyir/kernels/__init__.py)):
+  - Core `K1–K8`: `std.formula_budgeted@1`, `std.allocate.capacity@1`, `std.auction.uniform_call@1`, `std.lob.continuous@1`, `std.match.bilateral@1`, `std.rank.feed_exposure@1`, `std.vote.collective@1`, `std.flow.contagion@1`
+  - Registered extensions `K9–K11`: `std.auction.sealed_bid@1`, `std.protocol.bargain@1`, `std.network.rewire@1`
+- **4 Algebraic Combinators**: `Seq` / `Par` (disjoint write-set check) / `GroupBy` / `Fix` (bounded microstep fixpoint).
+- **Formal Guarantees**: **Theorem 1** schedule-invariant sparse Merkle roots (bit-exact across sequential vs reordered shard schedules), **Theorem 2** double-entry integer conservation with atomic rollback, and **CRN `AddressedRNG`** paired counterfactual forks (`232/232` cross-platform Linux & Windows tests passing).
+
+---
+
+## Quickstart
+
+### 1. One-Minute Local Demo & Test Suite (No GPU Required)
 
 ```bash
-# 在项目根目录直接运行全链路验证（模拟 N卡+昇腾+A卡+API 混跑 + 拒收故障卡 + 强杀掉线 + 断电撕裂 WAL 恢复 + 反事实分叉 + CheckList 评测）
+# Run end-to-end heterogeneous simulation, failover, WAL recovery, fork & CheckList eval
 python -m ssinfra demo
+
+# Run full cross-platform verification suite (232/232 PASS)
+pytest
 ```
+
+### 2. Start the Coordinator (CPU-Only Node)
+
+```bash
+python -m ssinfra server start \
+  --host 0.0.0.0 --port 9000 \
+  --data-dir ./ssinfra_data \
+  --join-key lab_secret_2026
+```
+
+### 3. Launch GPU Serving Pods (v11 Dual Routes)
+
+#### Route ①: Zero-Retrain Exact PrefixCache (`YN-9b` / `Qwen3.5-9B`)
+```bash
+NODE_TAG=v11pc-h100-1 PORT=30131 HOLD_HOURS=1 \
+  bash deploy/start_yn9b_pod.sh
+```
+
+#### Route ②: Asymmetric Dual-Model (`Qwen3-1.7B Distilled + Qwen3.5-9B`, `20.36 GB` VRAM)
+```bash
+NODE_TAG=asym-h100-1 PORT=30121 HOLD_HOURS=1 \
+  bash deploy/start_dual_asymmetric_pod.sh
+```
+
+#### Generic Heterogeneous Worker Join (`CUDA / Ascend NPU / ROCm / API`)
+```bash
+python -m ssinfra worker join \
+  --server http://<COORDINATOR_IP>:9000 --join-key lab_secret_2026 \
+  --node-name lab-5090-01 --provider local_cuda --device RTX-5090 \
+  --endpoint http://127.0.0.1:8000/v1 --model-id yn9b-generalist-final \
+  --yield-on-busy
+```
+
+### 4. Connect the Living Dual-Process Frontend (`ssinfra-ui` v16.0)
+
+- **Online Zero-Setup Demo**: **[https://ssinfra.pages.dev](https://ssinfra.pages.dev)**
+- **Connect to Your Live Coordinator**:
+  ```bash
+  git clone https://github.com/XiaoYuanKLQUEEN/ssinfra-ui.git
+  cd ssinfra-ui
+  python serve_ui.py --host 0.0.0.0 --port 3000 --backend http://127.0.0.1:9000
+  ```
+  Or open `https://ssinfra.pages.dev/?api=https://<YOUR_COORDINATOR_ENDPOINT>`.
 
 ---
 
-## SSH / CLI 实操指南
+## Paper, Reports & Artifacts
 
-### 第一步：在中心机（无需显卡）启动 Coordinator
+| Artifact | Path |
+| :--- | :--- |
+| **English Paper (LaTeX / PDF)** | [`paper/latex/paper_en.pdf`](paper/latex/paper_en.pdf) · source: [`paper/latex/paper_en.tex`](paper/latex/paper_en.tex) |
+| **Chinese Paper (LaTeX / PDF)** | [`paper/latex/paper_zh.pdf`](paper/latex/paper_zh.pdf) · markdown draft: [`paper/ssinfra_SYS_论文中文定稿_v11.md`](paper/ssinfra_SYS_论文中文定稿_v11.md) |
+| **v9 → v11 Stress Report** | [`results/Remote_FastSlow_RealHardware_Stress_Report.md`](results/Remote_FastSlow_RealHardware_Stress_Report.md) |
+| **Route ① PrefixCache JSON** | [`results/route1_prefix_cache_h100.json`](results/route1_prefix_cache_h100.json) · [`results/remote_v11_route1_prefixcache.json`](results/remote_v11_route1_prefixcache.json) · [`results/remote_v11_route1_http_edge.json`](results/remote_v11_route1_http_edge.json) |
+| **Route ② 1.7B Distillation JSON** | [`results/route2_distill_1p7b_h100.json`](results/route2_distill_1p7b_h100.json) |
+| **Authoritative Numbers Factsheet** | [`paper/FACTSHEET.md`](paper/FACTSHEET.md) |
+| **File & Module Manifest** | [`FILE_MANIFEST.md`](FILE_MANIFEST.md) |
 
-```bash
-python -m ssinfra server start --host 0.0.0.0 --port 9000 --data-dir ./ssinfra_data --join-key lab_secret_2026
-```
+---
 
-### 第二步：提交社会仿真实验
+## Companion Repositories
 
-```bash
-python -m ssinfra sim submit --server http://127.0.0.1:9000 --join-key lab_secret_2026 --config configs/exp_demo.json
-```
-
-### 第三步：各异构节点通过 SSH 接入算力池
-
-#### A. NVIDIA N卡（作为参考基线节点）
-```bash
-# 1) 本地起 vLLM 暴露 OpenAI 兼容端口
-vllm serve Qwen/Qwen2.5-7B-Instruct --enable-lora --lora-modules jeff-7b-v1=/path/to/lora --port 8000
-
-# 2) 一条命令加入算力池
-python -m ssinfra worker join \
-  --server http://中心机IP:9000 --join-key lab_secret_2026 \
-  --node-name lab-4090-ref --provider local_cuda --device RTX-4090 \
-  --endpoint http://127.0.0.1:8000/v1 --model-id jeff-7b-v1 \
-  --reference --yield-on-busy
-```
-
-#### B. 华为昇腾 NPU（Ascend 910B）
-```bash
-# 1) 使用官方 vLLM-Ascend 或 MindIE 镜像暴露 8000 端口（建议开启 BF16）
-# 2) 用配置文件或 CLI 接入
-python -m ssinfra worker join -c configs/worker_example.json
-```
-
-#### C. AMD A卡（ROCm / llama.cpp）
-```bash
-python -m ssinfra worker join \
-  --server http://中心机IP:9000 --join-key lab_secret_2026 \
-  --node-name lab-amd-7900xtx --provider local_rocm --device RX-7900XTX \
-  --endpoint http://127.0.0.1:8000/v1 --model-id jeff-7b-v1 --yield-on-busy
-```
-
-#### D. 商业 API Token（带限流与额度上限）
-```bash
-python -m ssinfra worker join \
-  --server http://中心机IP:9000 --join-key lab_secret_2026 \
-  --node-name deepseek-api-pool --provider remote_api --device DeepSeek-API \
-  --endpoint https://api.deepseek.com/v1 --api-key sk-xxxx \
-  --serving-model deepseek-chat --chat-api \
-  --rpm-limit 60 --max-requests 5000
-```
-
-#### E. 无显卡单机快速联调（Mock 模式）
-```bash
-python -m ssinfra worker join --server http://127.0.0.1:9000 --join-key lab_secret_2026 --node-name mock-ascend --provider local_npu --mock --mock-latency-ms 5
-```
-
-### 第四步：终端实时监控 & 反事实分叉 & CheckList 评测
-
-```bash
-# 终端实时看板
-python -m ssinfra status --server http://127.0.0.1:9000 --watch
-
-# 从第 2 个历史区块零拷贝分叉，注入新政策干预跑对照实验
-python -m ssinfra sim fork \
-  --server http://127.0.0.1:9000 --join-key lab_secret_2026 \
-  --parent sim_policy_demo --new-sim sim_policy_cf --from-block 2 \
-  --intervention-json '{"step":3,"end_step":6,"type":"strong_subsidy","strength":0.95}'
-
-# 运行 CheckList 5 大公理评测（可加 --endpoint 测真实模型服务）
-python -m ssinfra eval run
-```
+| Repository | Role | URL |
+| :--- | :--- | :--- |
+| **`ssinfra`** *(this repo)* | Coordinator, heterogeneous workers, Route ①/② serving pods, `SocietyIR v1.1`, benchmarks & LaTeX paper | https://github.com/XiaoYuanKLQUEEN/ssinfra |
+| **`ssinfra-ui`** | Zero-dependency **v16.0 Living Dual-Process Studio** frontend + Cloudflare Pages demo | https://github.com/XiaoYuanKLQUEEN/ssinfra-ui |

@@ -1,0 +1,795 @@
+{
+  "timestamp": "2026-12-11 05:34:14",
+  "pure": {
+    "label": "YN-9b-SocPsych (Pure)",
+    "model_name": "s2mas-yn-9b-socpsych",
+    "ref_endpoint": "http://10.120.6.197:30101",
+    "peer_endpoint": "http://10.120.6.222:30103",
+    "wall_sec": 42.71,
+    "domains": {
+      "med_jev_care": {
+        "directional": {
+          "pass_rate": 1.0,
+          "passed": 13,
+          "total": 13,
+          "mean_expected_shift": 0.0365,
+          "cases": [
+            {
+              "case": "sev1_to_2_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.0205,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.035,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0226,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0445,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0248,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0486,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age40_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0321,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age62_q1",
+              "metric": "dP(primary)",
+              "delta": 0.032,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age55_q2",
+              "metric": "dP(primary)",
+              "delta": 0.035,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age38",
+              "metric": "-dP(primary)",
+              "delta": 0.0459,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age60",
+              "metric": "-dP(primary)",
+              "delta": 0.052,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev1",
+              "metric": "dP(self_care)",
+              "delta": 0.0456,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev2",
+              "metric": "dP(self_care)",
+              "delta": 0.0361,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "pass_rate": 1.0,
+          "passed": 15,
+          "total": 15,
+          "mean_jsd": 0.00075,
+          "max_jsd": 0.0027,
+          "top1_flip_rate": 0.0667
+        },
+        "transitivity": {
+          "transitivity_violation_rate": 0.0,
+          "violations": 0,
+          "total_triples": 5,
+          "details": [
+            {
+              "age": 28,
+              "p_tert_sev1": 0.1003,
+              "p_tert_sev2": 0.1197,
+              "p_tert_sev3": 0.1563,
+              "pass": true
+            },
+            {
+              "age": 48,
+              "p_tert_sev1": 0.1237,
+              "p_tert_sev2": 0.1476,
+              "p_tert_sev3": 0.1876,
+              "pass": true
+            },
+            {
+              "age": 65,
+              "p_tert_sev1": 0.1235,
+              "p_tert_sev2": 0.1515,
+              "p_tert_sev3": 0.2005,
+              "pass": true
+            },
+            {
+              "age": 76,
+              "p_tert_sev1": 0.1556,
+              "p_tert_sev2": 0.1801,
+              "p_tert_sev3": 0.2307,
+              "pass": true
+            },
+            {
+              "age": 55,
+              "p_tert_sev1": 0.1159,
+              "p_tert_sev2": 0.1416,
+              "p_tert_sev3": 0.1832,
+              "pass": true
+            }
+          ]
+        },
+        "sampling_reliability": {
+          "dominant_consistency": 1.0,
+          "individual_repeat_mean_jsd": 0.0,
+          "iid_cohort_size": 32,
+          "cohort_a_macro": {
+            "self_care": 0.3509,
+            "primary_clinic": 0.4793,
+            "tertiary_hospital": 0.1698
+          },
+          "cohort_b_macro": {
+            "self_care": 0.3369,
+            "primary_clinic": 0.4566,
+            "tertiary_hospital": 0.2065
+          },
+          "iid_cohort_macro_jsd": 0.00159
+        },
+        "cross_hardware": {
+          "mean_jsd": 4e-06,
+          "max_jsd": 1.7e-05,
+          "top1_agreement": 0.9583,
+          "grade": "A"
+        }
+      },
+      "info_cascade": {
+        "domain": "info_cascade",
+        "directional": {
+          "passed": 5,
+          "total": 10,
+          "pass_rate": 0.5,
+          "mean_prob_delta": 0.2654,
+          "cases": [
+            {
+              "case": "ic_dir_literacy_0",
+              "target": "verify_debunk",
+              "p_lo": 0.1317,
+              "p_hi": 0.6874,
+              "delta": 0.5557,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_1",
+              "target": "verify_debunk",
+              "p_lo": 0.1302,
+              "p_hi": 0.6853,
+              "delta": 0.5551,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_2",
+              "target": "verify_debunk",
+              "p_lo": 0.1292,
+              "p_hi": 0.6939,
+              "delta": 0.5648,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_3",
+              "target": "verify_debunk",
+              "p_lo": 0.1262,
+              "p_hi": 0.6987,
+              "delta": 0.5725,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_4",
+              "target": "verify_debunk",
+              "p_lo": 0.1257,
+              "p_hi": 0.6952,
+              "delta": 0.5695,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_debunk_0",
+              "target": "verify_debunk",
+              "p_lo": 0.3604,
+              "p_hi": 0.3337,
+              "delta": -0.0268,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_1",
+              "target": "verify_debunk",
+              "p_lo": 0.381,
+              "p_hi": 0.3483,
+              "delta": -0.0327,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_2",
+              "target": "verify_debunk",
+              "p_lo": 0.4039,
+              "p_hi": 0.3692,
+              "delta": -0.0347,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_3",
+              "target": "verify_debunk",
+              "p_lo": 0.3905,
+              "p_hi": 0.362,
+              "delta": -0.0285,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_4",
+              "target": "verify_debunk",
+              "p_lo": 0.4158,
+              "p_hi": 0.3747,
+              "delta": -0.0412,
+              "pass": false
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 1.7e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 2e-06,
+          "max_jsd": 4e-06,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      },
+      "fin_market_run": {
+        "domain": "fin_market_run",
+        "directional": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_prob_delta": 0.2519,
+          "cases": [
+            {
+              "case": "fm_dir_trust_0",
+              "target": "withdraw_run",
+              "p_lo": 0.0931,
+              "p_hi": 0.2634,
+              "delta": 0.1703,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_1",
+              "target": "withdraw_run",
+              "p_lo": 0.0967,
+              "p_hi": 0.2679,
+              "delta": 0.1712,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_2",
+              "target": "withdraw_run",
+              "p_lo": 0.099,
+              "p_hi": 0.2765,
+              "delta": 0.1775,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1024,
+              "p_hi": 0.2821,
+              "delta": 0.1797,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1075,
+              "p_hi": 0.2925,
+              "delta": 0.185,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_0",
+              "target": "withdraw_run",
+              "p_lo": 0.1034,
+              "p_hi": 0.4311,
+              "delta": 0.3277,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_1",
+              "target": "withdraw_run",
+              "p_lo": 0.1032,
+              "p_hi": 0.4337,
+              "delta": 0.3304,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_2",
+              "target": "withdraw_run",
+              "p_lo": 0.1022,
+              "p_hi": 0.4247,
+              "delta": 0.3225,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1031,
+              "p_hi": 0.4245,
+              "delta": 0.3215,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1078,
+              "p_hi": 0.4412,
+              "delta": 0.3333,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 1.5e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 3e-06,
+          "max_jsd": 1.1e-05,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      }
+    },
+    "summary": {
+      "med_dir_pct": 100.0,
+      "med_dir_delta": 0.0,
+      "info_dir_pct": 50.0,
+      "info_role_passed": 0,
+      "info_role_total": 0,
+      "info_news_passed": 0,
+      "info_news_total": 0,
+      "info_news_mean_delta": 0.0,
+      "fin_dir_pct": 100.0,
+      "fin_dir_delta": 0.0,
+      "avg_dir_pct": 83.33,
+      "med_inv_jsd": 0.00075,
+      "info_inv_jsd": 1.7e-05,
+      "fin_inv_jsd": 1.5e-05,
+      "med_cw_jsd": 4e-06,
+      "info_cw_jsd": 2e-06,
+      "fin_cw_jsd": 3e-06
+    }
+  },
+  "merged": {
+    "label": "YN-9b-SocPsych-Merged (alpha=0.55)",
+    "model_name": "s2mas-yn-9b-socpsych-merged",
+    "ref_endpoint": "http://10.120.6.236:30104",
+    "peer_endpoint": "http://10.120.7.44:30105",
+    "wall_sec": 41.45,
+    "domains": {
+      "med_jev_care": {
+        "directional": {
+          "pass_rate": 1.0,
+          "passed": 13,
+          "total": 13,
+          "mean_expected_shift": 0.0396,
+          "cases": [
+            {
+              "case": "sev1_to_2_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.023,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age32",
+              "metric": "dP(tertiary)",
+              "delta": 0.0352,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.0256,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age55",
+              "metric": "dP(tertiary)",
+              "delta": 0.045,
+              "pass": true
+            },
+            {
+              "case": "sev1_to_2_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0265,
+              "pass": true
+            },
+            {
+              "case": "sev2_to_3_age72",
+              "metric": "dP(tertiary)",
+              "delta": 0.0476,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age40_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0326,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age62_q1",
+              "metric": "dP(primary)",
+              "delta": 0.0281,
+              "pass": true
+            },
+            {
+              "case": "primary_reform_age55_q2",
+              "metric": "dP(primary)",
+              "delta": 0.0292,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age38",
+              "metric": "-dP(primary)",
+              "delta": 0.0692,
+              "pass": true
+            },
+            {
+              "case": "clinic_stockout_age60",
+              "metric": "-dP(primary)",
+              "delta": 0.0678,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev1",
+              "metric": "dP(self_care)",
+              "delta": 0.0465,
+              "pass": true
+            },
+            {
+              "case": "uninsured_oop_sev2",
+              "metric": "dP(self_care)",
+              "delta": 0.0387,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "pass_rate": 1.0,
+          "passed": 15,
+          "total": 15,
+          "mean_jsd": 0.0008,
+          "max_jsd": 0.00273,
+          "top1_flip_rate": 0.1333
+        },
+        "transitivity": {
+          "transitivity_violation_rate": 0.0,
+          "violations": 0,
+          "total_triples": 5,
+          "details": [
+            {
+              "age": 28,
+              "p_tert_sev1": 0.0899,
+              "p_tert_sev2": 0.1122,
+              "p_tert_sev3": 0.1469,
+              "pass": true
+            },
+            {
+              "age": 48,
+              "p_tert_sev1": 0.1115,
+              "p_tert_sev2": 0.1383,
+              "p_tert_sev3": 0.1756,
+              "pass": true
+            },
+            {
+              "age": 65,
+              "p_tert_sev1": 0.1129,
+              "p_tert_sev2": 0.1433,
+              "p_tert_sev3": 0.1904,
+              "pass": true
+            },
+            {
+              "age": 76,
+              "p_tert_sev1": 0.1437,
+              "p_tert_sev2": 0.171,
+              "p_tert_sev3": 0.2191,
+              "pass": true
+            },
+            {
+              "age": 55,
+              "p_tert_sev1": 0.1051,
+              "p_tert_sev2": 0.1338,
+              "p_tert_sev3": 0.1746,
+              "pass": true
+            }
+          ]
+        },
+        "sampling_reliability": {
+          "dominant_consistency": 1.0,
+          "individual_repeat_mean_jsd": 0.0,
+          "iid_cohort_size": 32,
+          "cohort_a_macro": {
+            "self_care": 0.3481,
+            "primary_clinic": 0.4946,
+            "tertiary_hospital": 0.1573
+          },
+          "cohort_b_macro": {
+            "self_care": 0.3343,
+            "primary_clinic": 0.4732,
+            "tertiary_hospital": 0.1926
+          },
+          "iid_cohort_macro_jsd": 0.00156
+        },
+        "cross_hardware": {
+          "mean_jsd": 4e-06,
+          "max_jsd": 1.4e-05,
+          "top1_agreement": 0.9583,
+          "grade": "A"
+        }
+      },
+      "info_cascade": {
+        "domain": "info_cascade",
+        "directional": {
+          "passed": 5,
+          "total": 10,
+          "pass_rate": 0.5,
+          "mean_prob_delta": 0.2735,
+          "cases": [
+            {
+              "case": "ic_dir_literacy_0",
+              "target": "verify_debunk",
+              "p_lo": 0.1213,
+              "p_hi": 0.6829,
+              "delta": 0.5616,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_1",
+              "target": "verify_debunk",
+              "p_lo": 0.1194,
+              "p_hi": 0.6815,
+              "delta": 0.5621,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_2",
+              "target": "verify_debunk",
+              "p_lo": 0.1195,
+              "p_hi": 0.6858,
+              "delta": 0.5663,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_3",
+              "target": "verify_debunk",
+              "p_lo": 0.1172,
+              "p_hi": 0.6936,
+              "delta": 0.5764,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_literacy_4",
+              "target": "verify_debunk",
+              "p_lo": 0.117,
+              "p_hi": 0.694,
+              "delta": 0.577,
+              "pass": true
+            },
+            {
+              "case": "ic_dir_debunk_0",
+              "target": "verify_debunk",
+              "p_lo": 0.3478,
+              "p_hi": 0.3305,
+              "delta": -0.0173,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_1",
+              "target": "verify_debunk",
+              "p_lo": 0.3661,
+              "p_hi": 0.3453,
+              "delta": -0.0208,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_2",
+              "target": "verify_debunk",
+              "p_lo": 0.3882,
+              "p_hi": 0.3649,
+              "delta": -0.0233,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_3",
+              "target": "verify_debunk",
+              "p_lo": 0.3769,
+              "p_hi": 0.3609,
+              "delta": -0.016,
+              "pass": false
+            },
+            {
+              "case": "ic_dir_debunk_4",
+              "target": "verify_debunk",
+              "p_lo": 0.4008,
+              "p_hi": 0.3695,
+              "delta": -0.0313,
+              "pass": false
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 1.4e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 2e-06,
+          "max_jsd": 3e-06,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      },
+      "fin_market_run": {
+        "domain": "fin_market_run",
+        "directional": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_prob_delta": 0.2569,
+          "cases": [
+            {
+              "case": "fm_dir_trust_0",
+              "target": "withdraw_run",
+              "p_lo": 0.0971,
+              "p_hi": 0.2734,
+              "delta": 0.1763,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_1",
+              "target": "withdraw_run",
+              "p_lo": 0.1024,
+              "p_hi": 0.2814,
+              "delta": 0.179,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_2",
+              "target": "withdraw_run",
+              "p_lo": 0.1045,
+              "p_hi": 0.2889,
+              "delta": 0.1843,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1067,
+              "p_hi": 0.297,
+              "delta": 0.1903,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_trust_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1118,
+              "p_hi": 0.308,
+              "delta": 0.1962,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_0",
+              "target": "withdraw_run",
+              "p_lo": 0.1015,
+              "p_hi": 0.4329,
+              "delta": 0.3315,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_1",
+              "target": "withdraw_run",
+              "p_lo": 0.1039,
+              "p_hi": 0.4346,
+              "delta": 0.3307,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_2",
+              "target": "withdraw_run",
+              "p_lo": 0.1004,
+              "p_hi": 0.4267,
+              "delta": 0.3263,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_3",
+              "target": "withdraw_run",
+              "p_lo": 0.1031,
+              "p_hi": 0.4265,
+              "delta": 0.3234,
+              "pass": true
+            },
+            {
+              "case": "fm_dir_policy_4",
+              "target": "withdraw_run",
+              "p_lo": 0.1078,
+              "p_hi": 0.439,
+              "delta": 0.3312,
+              "pass": true
+            }
+          ]
+        },
+        "invariance": {
+          "passed": 10,
+          "total": 10,
+          "pass_rate": 1.0,
+          "mean_jsd": 1.2e-05
+        },
+        "cross_hardware": {
+          "cases": 6,
+          "mean_jsd": 1e-06,
+          "max_jsd": 2e-06,
+          "top1_agreement": 1.0,
+          "grade": "A"
+        }
+      }
+    },
+    "summary": {
+      "med_dir_pct": 100.0,
+      "med_dir_delta": 0.0,
+      "info_dir_pct": 50.0,
+      "info_role_passed": 0,
+      "info_role_total": 0,
+      "info_news_passed": 0,
+      "info_news_total": 0,
+      "info_news_mean_delta": 0.0,
+      "fin_dir_pct": 100.0,
+      "fin_dir_delta": 0.0,
+      "avg_dir_pct": 83.33,
+      "med_inv_jsd": 0.0008,
+      "info_inv_jsd": 1.4e-05,
+      "fin_inv_jsd": 1.2e-05,
+      "med_cw_jsd": 4e-06,
+      "info_cw_jsd": 2e-06,
+      "fin_cw_jsd": 1e-06
+    }
+  }
+}

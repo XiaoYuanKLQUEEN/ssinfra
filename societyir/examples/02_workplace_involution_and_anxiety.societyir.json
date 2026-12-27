@@ -1,0 +1,287 @@
+{
+  "_section_0_overview": "========================================================================",
+  "$comment": "SocietyIR v1.1 教学示范世界 02：职场内卷晋升锦标赛 + 同伴焦虑复杂传染（B10 Level-k + B4 从众压力 + K2 锦标赛 + K8 复杂传染，纯 JSON 直接可跑！）",
+  "ir_version": "1.1",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.1"
+  },
+
+  "_section_1_world_and_population": "========== 板块一：世界元数据、计量类型与职场分层人群 ==========",
+  "metadata": {
+    "$comment": "模拟互联网大厂晋升季：少数卷王通过 Level-k 策略博弈主动拉高加班时长，经由团队网络引发焦虑传染与从众跟随。",
+    "world_id": "showcase_02_workplace_involution_anxiety",
+    "title": "职场内卷锦标赛与同伴焦虑复杂传染实验",
+    "description": "结合 B10 Level-k 策略升级（卷王）、B4 规范从众心理（普通员工）、K2 晋升名额锦标赛（按加班时长排序分配稀缺晋升名额）与 K8 复杂传染（双缓冲同步传播职场焦虑），完整复现“个体理性 -> 集体过劳”的内卷陷阱。",
+    "domain": "I",
+    "version": "1.1.0",
+    "tags": ["showcase", "involution", "workplace", "B10_level_k", "B4_conformity", "K2", "K8"],
+    "root_seed": 20261102,
+    "determinism_level": "R2_SEEDED_REEXEC"
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY",
+      "scale": 2,
+      "min_value": 0
+    },
+    "promo_slot": {
+      "name": "promo_slot",
+      "kind": "count",
+      "unit": "promo_slot",
+      "scale": 0,
+      "min_value": 0
+    }
+  },
+  "population": {
+    "$comment": "6 名团队成员：3 名高野心卷王（初始焦虑态）+ 3 名原本追求工作生活平衡的普通员工。",
+    "mode": "exact_quota_stratified",
+    "total_agents": 6,
+    "roles": {
+      "striver": {
+        "role_id": "striver",
+        "name": "晋升卷王（Level-k 策略型）",
+        "quota": 3
+      },
+      "employee": {
+        "role_id": "employee",
+        "name": "普通员工（B4 从众敏感型）",
+        "quota": 3
+      }
+    },
+    "strata": [
+      {
+        "name": "striver_group",
+        "role": "striver",
+        "prefix": "strv",
+        "weight": 3,
+        "attributes": {
+          "anxious": true,
+          "private_work_pref": 0.85
+        }
+      },
+      {
+        "name": "employee_group",
+        "role": "employee",
+        "prefix": "emp",
+        "weight": 3,
+        "attributes": {
+          "anxious": false,
+          "private_work_pref": 0.20
+        }
+      }
+    ],
+    "default_ledgers": {
+      "cash": 20000
+    }
+  },
+
+  "_section_2_resources_and_topology": "========== 板块二：稀缺晋升名额、办公社交拓扑与观测视图 ==========",
+  "resources": {
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY",
+      "scale": 2,
+      "allow_negative": false
+    },
+    "senior_promotions": {
+      "$comment": "每季仅提供 2 个晋升名额，加剧零和竞争。",
+      "name": "senior_promotions",
+      "asset": "promo_slot",
+      "kind": "CAPACITATED",
+      "unit": "promo_slot",
+      "capacity": 2,
+      "reset_each_tick": true
+    }
+  },
+  "public_state": {
+    "$comment": "团队公开可见的平均加班规范强度（0~1），随内卷升级攀升。",
+    "team_overtime_norm": 0.85,
+    "adopted_fraction_bp": 5000
+  },
+  "clock": {
+    "unit": "quarter",
+    "total_ticks": 4,
+    "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+    "max_microsteps": 8,
+    "start_tick": 0
+  },
+  "communication": {
+    "$comment": "办公室同事圈层网络：所有成员处于同一紧密协作小组，用于观测焦虑传染与组织通知。",
+    "layers": {
+      "office_team": {
+        "layer_id": "office_team",
+        "generator": "cliques",
+        "directed": false,
+        "params": {
+          "group_size": 6
+        }
+      }
+    }
+  },
+  "observations": {
+    "striver_view": {
+      "view_id": "striver_view",
+      "role": "striver",
+      "public_fields": ["team_overtime_norm", "adopted_fraction_bp"],
+      "self_fields": ["anxious", "private_work_pref"],
+      "layers": ["office_team"]
+    },
+    "employee_view": {
+      "view_id": "employee_view",
+      "role": "employee",
+      "public_fields": ["team_overtime_norm", "adopted_fraction_bp"],
+      "self_fields": ["anxious", "private_work_pref"],
+      "layers": ["office_team"]
+    }
+  },
+
+  "_section_3_behavior_and_decisions": "========== 板块三：纯声明式内卷博弈（B10）与规范从众（B4） ==========",
+  "intents": {
+    "submit_workload": {
+      "intent_type": "submit_workload",
+      "allowed_roles": ["striver", "employee"],
+      "fields": {
+        "qty": { "type": "int", "min": 1, "required": true },
+        "overtime_hours": { "type": "int", "min": 0, "required": true }
+      }
+    },
+    "anxiety_pulse": {
+      "intent_type": "anxiety_pulse",
+      "allowed_roles": ["striver", "employee"]
+    }
+  },
+  "decisions": {
+    "striver_strategy": {
+      "_comment_theory": "B10 Level-k（level=2）：卷王将晋升视作囚徒困境锦标赛，推演对手选择后主动升级至 996 极限工时（14 小时）。",
+      "decision_id": "striver_strategy",
+      "role": "striver",
+      "observation_view": "striver_view",
+      "allowed_intents": ["submit_workload"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "grind_996",
+            "intent_type": "submit_workload",
+            "payload": { "qty": 1, "overtime_hours": 14 }
+          },
+          {
+            "action_id": "normal_955",
+            "intent_type": "submit_workload",
+            "payload": { "qty": 1, "overtime_hours": 8 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "preset.level_k@1",
+        "level": 2,
+        "choice": "argmax",
+        "payoff_matrix": {
+          "grind_996": { "grind_996": 3.0, "normal_955": 10.0 },
+          "normal_955": { "grind_996": 0.0, "normal_955": 6.0 }
+        }
+      }
+    },
+    "employee_strategy": {
+      "_comment_theory": "B4 社会规范从众（normative_conformity）：普通员工私下偏好 955（private_work_pref=0.20），但在强团队加班规范（0.85）与从众权重（3.0）下被迫跟随加班！",
+      "decision_id": "employee_strategy",
+      "role": "employee",
+      "observation_view": "employee_view",
+      "allowed_intents": ["submit_workload"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "follow_overtime",
+            "intent_type": "submit_workload",
+            "payload": { "qty": 1, "overtime_hours": 12 },
+            "features": { "public_expression": 0.85 }
+          },
+          {
+            "action_id": "keep_955",
+            "intent_type": "submit_workload",
+            "payload": { "qty": 1, "overtime_hours": 8 },
+            "features": { "public_expression": 0.20 }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "preset.social_conformity@1",
+        "mechanism": "normative_conformity",
+        "private_belief_expr": "self.private_work_pref",
+        "observed_majority_expr": "public.team_overtime_norm",
+        "conformity_weight": 3.0,
+        "authenticity_weight": 0.5,
+        "choice": "argmax"
+      }
+    }
+  },
+
+  "_section_4_institutions_and_invariants": "========== 板块四：K2 晋升锦标赛 + K8 职场焦虑复杂传染 + 审计不变量 ==========",
+  "institutions": {
+    "promotion_tournament": {
+      "$comment": "K2 稀缺晋升分配核：每季按 overtime_hours 降序录取前 2 名员工获得晋升名额。",
+      "institution_id": "promotion_tournament",
+      "version": 1,
+      "order": 1,
+      "kernel": "std.allocate.capacity@1",
+      "intent_types": ["submit_workload"],
+      "resource_scope": ["senior_promotions"],
+      "params": {
+        "resource_id": "senior_promotions",
+        "capacity": 2,
+        "method": "priority_score",
+        "score_field": "overtime_hours",
+        "allow_partial": false
+      }
+    },
+    "anxiety_contagion": {
+      "$comment": "K8 双缓冲复杂传染核（Centola 2010）：当一名普通员工身边至少有 2 位卷王同事处于焦虑状态时，该员工下一期同步被传染焦虑（anxious=true）。",
+      "institution_id": "anxiety_contagion",
+      "version": 1,
+      "order": 2,
+      "kernel": "std.flow.contagion@1",
+      "intent_types": ["anxiety_pulse"],
+      "resource_scope": [],
+      "params": {
+        "mode": "complex_contagion",
+        "state_field": "anxious",
+        "rule": "ABS_ONLY",
+        "default_abs_thresh": 2,
+        "in_edges": {
+          "emp_0000": [["strv_0000", 10000], ["strv_0001", 10000]],
+          "emp_0001": [["strv_0001", 10000], ["strv_0002", 10000]],
+          "emp_0002": [["strv_0000", 10000], ["strv_0002", 10000]]
+        }
+      }
+    }
+  },
+  "settlement": {
+    "mode": "double_entry_strict",
+    "clearing_order": ["promotion_tournament", "anxiety_contagion"],
+    "fail_on_invariant_violation": true,
+    "atomic": true
+  },
+  "invariants": [
+    {
+      "invariant_id": "inv_cash_balanced",
+      "kind": "balanced_journal",
+      "asset": "cash",
+      "severity": "fatal"
+    },
+    {
+      "$comment": "验证传染比例字段合法处于 [0, 10000] 基点区间。",
+      "invariant_id": "inv_contagion_fraction_valid",
+      "kind": "custom_assert",
+      "expr": "public.adopted_fraction_bp >= 0 and public.adopted_fraction_bp <= 10000",
+      "severity": "fatal"
+    }
+  ]
+}
