@@ -4,9 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ssinfra"
-version = "0.2.0"
-description = "Crowdsourced Heterogeneous Compute Infrastructure for Agent-Based Social Simulation"
+version = "1.2.0"
+description = "Socially-Structured Crowdsourced Heterogeneous Infrastructure, SocietyIR v1.1 & Dual-Route Fast-Slow LLM Engine for Society-Scale Simulation"
 readme = "README.md"
+license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 dependencies = []
 
@@ -17,4 +18,4 @@ yaml = ["pyyaml>=6.0"]
 ssinfra = "ssinfra.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["ssinfra*"]
+include = ["ssinfra*", "societyir*"]
