@@ -64,6 +64,24 @@ def _as_set(values: str | Iterable[str] | None, *, upper: bool = False, lower: b
     return out if out else None
 
 
+def get_facet_groups(path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return the 8 Life-Domain Facet Group definitions from the persona pool bundle."""
+    bundle = load_persona_pool_bundle(path=path)
+    return list(bundle.get("facet_groups", []))
+
+
+def get_household_members(
+    household_id: str,
+    personas: Sequence[Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Return all individuals sharing a given relational ``household_id`` (e.g. ``F001``)."""
+    source: Sequence[Mapping[str, Any]] = (
+        personas if personas is not None else load_persona_pool()  # type: ignore[assignment]
+    )
+    target = str(household_id).strip().upper()
+    return [copy.deepcopy(dict(p)) for p in source if str(p.get("household_id", "")).upper() == target]
+
+
 def filter_personas(
     personas: Sequence[Mapping[str, Any]] | None = None,
     *,
@@ -74,6 +92,15 @@ def filter_personas(
     genders: str | Iterable[str] | None = None,
     network_tiers: str | Iterable[str] | None = None,
     household_types: str | Iterable[str] | None = None,
+    household_ids: str | Iterable[str] | None = None,
+    marital_statuses: str | Iterable[str] | None = None,
+    housing_statuses: str | Iterable[str] | None = None,
+    employment_statuses: str | Iterable[str] | None = None,
+    work_sectors: str | Iterable[str] | None = None,
+    isco_groups: str | Iterable[str] | None = None,
+    consumption_styles: str | Iterable[str] | None = None,
+    investment_habits: str | Iterable[str] | None = None,
+    health_statuses: str | Iterable[str] | None = None,
     schwartz_values: str | Iterable[str] | None = None,
     scenarios: str | Iterable[str] | None = None,
     min_age: int | None = None,
@@ -88,7 +115,7 @@ def filter_personas(
     max_s2_rate: float | None = None,
     search_query: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Filter personas across demographic, socio-economic, behavioral, and narrative facets."""
+    """Filter personas across all 8 life-domain facets (identity, family, school, work, finance, social, health, psych)."""
     source: Sequence[Mapping[str, Any]] = (
         personas if personas is not None else load_persona_pool()  # type: ignore[assignment]
     )
@@ -100,6 +127,15 @@ def filter_personas(
     gen_set = _as_set(genders)
     net_set = _as_set(network_tiers, lower=True)
     hh_set = _as_set(household_types)
+    hhid_set = _as_set(household_ids, upper=True)
+    mar_set = _as_set(marital_statuses)
+    hou_set = _as_set(housing_statuses)
+    emp_set = _as_set(employment_statuses)
+    sec_set = _as_set(work_sectors)
+    isco_set = _as_set(isco_groups)
+    cons_set = _as_set(consumption_styles)
+    inv_set = _as_set(investment_habits)
+    hea_set = _as_set(health_statuses)
     val_set = _as_set(schwartz_values)
     scen_set = _as_set(scenarios)
     q = search_query.strip().lower() if search_query else ""
@@ -119,6 +155,48 @@ def filter_personas(
         if net_set and str(p.get("network_tier", "")).lower() not in net_set:
             continue
         if hh_set and str(p.get("household_type", "")) not in hh_set:
+            continue
+        if hhid_set and str(p.get("household_id", "")).upper() not in hhid_set:
+            continue
+        if mar_set and (
+            str(p.get("marital_status_zh", "")) not in mar_set
+            and str(p.get("marital_status_en", "")) not in mar_set
+        ):
+            continue
+        if hou_set and (
+            str(p.get("housing_status_zh", "")) not in hou_set
+            and str(p.get("housing_status_en", "")) not in hou_set
+        ):
+            continue
+        if emp_set and (
+            str(p.get("employment_status_zh", "")) not in emp_set
+            and str(p.get("employment_status_en", "")) not in emp_set
+        ):
+            continue
+        if sec_set and (
+            str(p.get("work_sector_zh", "")) not in sec_set
+            and str(p.get("work_sector_en", "")) not in sec_set
+        ):
+            continue
+        if isco_set and (
+            str(p.get("isco_group_zh", "")) not in isco_set
+            and str(p.get("isco_group_en", "")) not in isco_set
+        ):
+            continue
+        if cons_set and (
+            str(p.get("consumption_style_zh", "")) not in cons_set
+            and str(p.get("consumption_style_en", "")) not in cons_set
+        ):
+            continue
+        if inv_set and (
+            str(p.get("investment_habit_zh", "")) not in inv_set
+            and str(p.get("investment_habit_en", "")) not in inv_set
+        ):
+            continue
+        if hea_set and (
+            str(p.get("health_status_zh", "")) not in hea_set
+            and str(p.get("health_status_en", "")) not in hea_set
+        ):
             continue
         if val_set and str(p.get("schwartz_value", "")) not in val_set:
             continue
@@ -162,14 +240,41 @@ def filter_personas(
                 str(p.get(k, ""))
                 for k in (
                     "persona_id",
+                    "household_id",
                     "name_zh",
                     "name_en",
+                    "city_zh",
+                    "city_en",
+                    "city_tier",
+                    "city_tier_zh",
+                    "marital_status_zh",
+                    "education_zh",
+                    "family_role_zh",
+                    "family_role_en",
+                    "dependents_zh",
+                    "housing_status_zh",
+                    "school_status_zh",
+                    "major_background_zh",
+                    "info_learning_habit_zh",
+                    "employment_status_zh",
+                    "work_sector_zh",
                     "occupation_zh",
                     "occupation_en",
+                    "isco_group_zh",
+                    "work_schedule_zh",
+                    "work_pressure_zh",
+                    "consumption_style_zh",
+                    "investment_habit_zh",
                     "role_archetype",
-                    "city_tier",
                     "primary_circle",
+                    "offline_circles_zh",
                     "media_channel",
+                    "online_platforms_zh",
+                    "community_role_zh",
+                    "health_status_zh",
+                    "daily_routine_zh",
+                    "personality_summary_zh",
+                    "personality_summary_en",
                     "bio_zh",
                     "bio_en",
                     "decision_motto_zh",
@@ -382,22 +487,80 @@ def personas_to_societyir_population(
         attrs: dict[str, Any] = {
             "is_institution": False,
             "persona_id": base_pid,
+            "household_id": str(p.get("household_id", "")),
             "name_zh": str(p.get("name_zh", "")),
             "name_en": str(p.get("name_en", "")),
             "age": int(p.get("age", 30)),
             "gender": str(p.get("gender", "")),
+            "marital_status_zh": str(p.get("marital_status_zh", "")),
+            "marital_status_en": str(p.get("marital_status_en", "")),
             "city_tier": str(p.get("city_tier", "Tier2")),
+            "city_tier_zh": str(p.get("city_tier_zh", "")),
+            "city_zh": str(p.get("city_zh", "")),
+            "city_en": str(p.get("city_en", "")),
             "education": str(p.get("education", "Bachelor")),
-            "occupation_zh": str(p.get("occupation_zh", "")),
-            "occupation_en": str(p.get("occupation_en", "")),
-            "household_type": str(p.get("household_type", "")),
+            "education_zh": str(p.get("education_zh", "")),
             "agil_domain": str(p.get("agil_domain", "A")),
             "role_archetype": str(p.get("role_archetype", mapped_role)),
-            "is_hub": is_hub,
-            "network_tier": str(p.get("network_tier", "regular")),
+            # Family facet
+            "family_role_zh": str(p.get("family_role_zh", "")),
+            "family_role_en": str(p.get("family_role_en", "")),
+            "household_type": str(p.get("household_type", "")),
+            "household_size": int(p.get("household_size", 1)),
+            "dependents_zh": str(p.get("dependents_zh", "")),
+            "dependents_en": str(p.get("dependents_en", "")),
+            "housing_status_zh": str(p.get("housing_status_zh", "")),
+            "housing_status_en": str(p.get("housing_status_en", "")),
+            "family_decision_role_zh": str(p.get("family_decision_role_zh", "")),
+            "family_decision_role_en": str(p.get("family_decision_role_en", "")),
+            # School facet
+            "school_status_zh": str(p.get("school_status_zh", "")),
+            "school_status_en": str(p.get("school_status_en", "")),
+            "major_background_zh": str(p.get("major_background_zh", "")),
+            "major_background_en": str(p.get("major_background_en", "")),
+            "info_learning_habit_zh": str(p.get("info_learning_habit_zh", "")),
+            "info_learning_habit_en": str(p.get("info_learning_habit_en", "")),
+            # Work facet
+            "employment_status_zh": str(p.get("employment_status_zh", "")),
+            "employment_status_en": str(p.get("employment_status_en", "")),
+            "work_sector_zh": str(p.get("work_sector_zh", "")),
+            "work_sector_en": str(p.get("work_sector_en", "")),
+            "occupation_zh": str(p.get("occupation_zh", "")),
+            "occupation_en": str(p.get("occupation_en", "")),
+            "isco_group_zh": str(p.get("isco_group_zh", "")),
+            "isco_group_en": str(p.get("isco_group_en", "")),
+            "work_schedule_zh": str(p.get("work_schedule_zh", "")),
+            "work_schedule_en": str(p.get("work_schedule_en", "")),
+            "work_pressure_zh": str(p.get("work_pressure_zh", "")),
+            "work_pressure_en": str(p.get("work_pressure_en", "")),
+            # Finance facet
             "monthly_income_cny": int(p.get("monthly_income_cny", 0)),
             "liquid_savings_cny": int(p.get("liquid_savings_cny", 0)),
             "debt_cny": int(p.get("debt_cny", 0)),
+            "monthly_fixed_cost_cny": int(p.get("monthly_fixed_cost_cny", 0)),
+            "consumption_style_zh": str(p.get("consumption_style_zh", "")),
+            "consumption_style_en": str(p.get("consumption_style_en", "")),
+            "investment_habit_zh": str(p.get("investment_habit_zh", "")),
+            "investment_habit_en": str(p.get("investment_habit_en", "")),
+            # Social facet
+            "is_hub": is_hub,
+            "network_tier": str(p.get("network_tier", "regular")),
+            "primary_circle": str(p.get("primary_circle", "")),
+            "offline_circles_zh": str(p.get("offline_circles_zh", "")),
+            "offline_circles_en": str(p.get("offline_circles_en", "")),
+            "media_channel": str(p.get("media_channel", "")),
+            "online_platforms_zh": str(p.get("online_platforms_zh", "")),
+            "online_platforms_en": str(p.get("online_platforms_en", "")),
+            "community_role_zh": str(p.get("community_role_zh", "")),
+            "community_role_en": str(p.get("community_role_en", "")),
+            # Health & ATUS routine facet
+            "health_status_zh": str(p.get("health_status_zh", "")),
+            "health_status_en": str(p.get("health_status_en", "")),
+            "daily_routine_zh": str(p.get("daily_routine_zh", "")),
+            "daily_routine_en": str(p.get("daily_routine_en", "")),
+            # Psych & Calibration facet (v1 compatible)
+            "personality_summary_zh": str(p.get("personality_summary_zh", "")),
+            "personality_summary_en": str(p.get("personality_summary_en", "")),
             "skill_productivity": round(float(p.get("skill_productivity", 1.0)), 4),
             "economic_capital": econ_cap,
             "cultural_capital": cult_cap,
@@ -415,8 +578,6 @@ def personas_to_societyir_population(
             "institutional_trust": round(float(p.get("institutional_trust", 0.5)), 4),
             "fairness_sensitivity": round(float(p.get("fairness_sensitivity", 0.5)), 4),
             "s2_deliberation_rate": round(s2_rate, 4),
-            "primary_circle": str(p.get("primary_circle", "")),
-            "media_channel": str(p.get("media_channel", "")),
             "schwartz_value": str(p.get("schwartz_value", "")),
             # Harmonized SocietyIR canonical sub-structures (matches agil_calibrated)
             "psych_baseline": {
@@ -497,6 +658,8 @@ __all__ = [
     "DEFAULT_PERSONA_CSV_PATH",
     "load_persona_pool_bundle",
     "load_persona_pool",
+    "get_facet_groups",
+    "get_household_members",
     "filter_personas",
     "sample_cohort",
     "personas_to_societyir_population",

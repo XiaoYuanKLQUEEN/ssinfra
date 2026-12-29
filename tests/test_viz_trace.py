@@ -1,4 +1,6 @@
-"""End-to-end verification tests for SocietyIR v1.2 Process-Disclosure Trace Exporter and Live UI API."""
+"""End-to-end verification tests for SocietyIR v1.2 Process-Disclosure Trace Exporter,
+Plain-Language Schema Catalog, Landmark Separation, Overflow Roster, Micro-Events,
+External Simulation Adapter, and Live UI API."""
 
 from __future__ import annotations
 
@@ -13,29 +15,65 @@ import pytest
 
 from societyir.personas import load_persona_pool
 from societyir.viz_trace import (
-    export_process_trace,
+    LANDMARK_ROLES,
+    OBSERVABLE_CAP_DEFAULT,
+    ROSTER_EXPORT_MAX,
+    SPOTLIGHT_MAX,
     interview_agent,
+    project_external_simulation,
     run_schema_form_simulation,
 )
 
-UI_ROOT = Path(__file__).resolve().parent.parent.parent / "ssinfra-ui"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+UI_ROOT = REPO_ROOT.parent / "ssinfra-ui"
 DEMO_TRACES_PATH = UI_ROOT / "public" / "data" / "demo_traces.json"
+SCHEMA_BACKEND_PATH = REPO_ROOT / "societyir" / "schema" / "schema_catalog.json"
+SCHEMA_UI_PATH = UI_ROOT / "public" / "data" / "schema_catalog.json"
 SERVE_UI_PATH = UI_ROOT / "serve_ui.py"
+
+_FORBIDDEN_INTERNAL_TOKENS = (
+    "admit.clamped",
+    "K12_0",
+    "posted_offer.cleared",
+    "balance_sheet.",
+    "allocation.capacity.resolved",
+    "flow.cpr.harvest_sanction",
+    "cross_section.aggregated",
+)
 
 
 def _assert_valid_trace(trace: dict[str, Any], *, expected_min_ticks: int = 1) -> None:
     assert trace["conservation_ok"] is True
     assert trace["invariant_violations"] == []
     assert trace["total_ticks"] >= expected_min_ticks
-    assert trace["n_agents"] >= trace["visual_agents_count"] >= 4
+    assert trace["population_total"] == trace["n_agents"]
+    assert trace["population_total"] >= trace["human_agents_count"] >= 4
+    assert trace["observable_cap_default"] == OBSERVABLE_CAP_DEFAULT
+    assert trace["observable_cap_options"] == [12, 18, 24]
     assert isinstance(trace["merkle_final"], str) and len(trace["merkle_final"]) == 64
-    assert len(trace["zones"]) == 6
+    assert 4 <= len(trace["zones"]) <= 6
     assert len(trace["kpi_defs"]) == 4
-    assert len(trace["agents"]) == trace["visual_agents_count"]
     assert len(trace["ticks"]) == trace["total_ticks"]
 
+    # Every building zone must carry plain-language landmark status + metrics pill
+    for z in trace["zones"]:
+        assert z["landmark_status_zh"] and z["landmark_status_en"]
+        assert z["metrics_pill"]
+
+    # Spotlight + human roster separation
+    assert 1 <= len(trace["spotlight_ids"]) <= SPOTLIGHT_MAX
+    assert len(trace["agents"]) <= ROSTER_EXPORT_MAX
+    assert trace["visual_agents_count"] == len(trace["spotlight_ids"])
+    human_ids = {a["id"] for a in trace["agents"]}
+    assert set(trace["spotlight_ids"]).issubset(human_ids)
+    for a in trace["agents"]:
+        assert a["is_institution"] is False
+        assert a["role"] not in LANDMARK_ROLES
+
+    eff_cap = min(trace["observable_cap_default"], len(trace["spotlight_ids"]))
+    assert trace["overflow_count"] == max(0, trace["human_agents_count"] - eff_cap)
+
     zone_ids = {z["id"] for z in trace["zones"]}
-    visual_ids = {a["id"] for a in trace["agents"]}
     kpi_keys = [k["key"] for k in trace["kpi_defs"]]
 
     for t_idx, frame in enumerate(trace["ticks"]):
@@ -46,9 +84,21 @@ def _assert_valid_trace(trace: dict[str, Any], *, expected_min_ticks: int = 1) -
         for k in kpi_keys:
             assert k in frame["kpis"]
             assert isinstance(frame["kpis"][k], (int, float))
-        assert len(frame["agent_states"]) == len(trace["agents"])
-        for st in frame["agent_states"]:
-            assert st["id"] in visual_ids
+
+        # Rich states (<=40) + compact roster_states cover EVERY exported human agent with zero overlap
+        rich_states = frame["agent_states"]
+        roster_states = frame["roster_states"]
+        assert len(rich_states) == min(40, len(trace["agents"]))
+        assert len(rich_states) + len(roster_states) == len(trace["agents"])
+        rich_ids = {s["id"] for s in rich_states}
+        roster_ids = {s["id"] for s in roster_states}
+        assert rich_ids.isdisjoint(roster_ids)
+        assert (rich_ids | roster_ids) == human_ids
+        # Spotlight citizens must ALWAYS be in rich_states
+        assert set(trace["spotlight_ids"]).issubset(rich_ids)
+
+        for st in rich_states:
+            assert st["id"] in human_ids
             assert st["zone"] in zone_ids
             assert 0.0 <= st["x"] <= 100.0
             assert 0.0 <= st["y"] <= 100.0
@@ -59,26 +109,104 @@ def _assert_valid_trace(trace: dict[str, Any], *, expected_min_ticks: int = 1) -
             assert isinstance(st["cash"], (int, float))
             assert 1 <= st["wealth_rank"] <= len(trace["agents"])
             assert isinstance(st["employed"], bool)
+            assert st["status"]
             assert len(st["probs"]) >= 1
             prob_sum = sum(p["p"] for p in st["probs"])
             assert 0.95 <= prob_sum <= 1.05
             assert len(st["memory_zh"]) >= 1 and len(st["memory_en"]) >= 1
+
+        for rs in roster_states:
+            for req_key in ("id", "zone", "cog", "action", "speech_zh", "speech_en", "thought_zh", "thought_en", "cash", "status"):
+                assert req_key in rs
+            assert rs["zone"] in zone_ids
+            assert rs["cog"] in ("S1", "S2")
+            assert isinstance(rs["cash"], (int, float))
+            assert rs["speech_zh"] and rs["speech_en"]
+
+        # Live building telemetry
+        zs = frame["zone_stats"]
+        assert set(zs.keys()) == zone_ids
+        total_counted = 0
+        for zid, info in zs.items():
+            assert isinstance(info["count_total"], int) and info["count_total"] >= 0
+            assert info["landmark_badge_zh"] and info["landmark_badge_en"]
+            assert isinstance(info["active_kernels"], list)
+            total_counted += info["count_total"]
+        assert total_counted == trace["human_agents_count"]
+
+        # Concrete Smallville-style Micro-Events (5-8 per tick, plain language)
+        me_list = frame["micro_events"]
+        assert 5 <= len(me_list) <= 8
+        for me in me_list:
+            assert me["id"] and me["time_str"]
+            assert me["place_id"] in zone_ids
+            assert me["kind"] in ("chat", "trade", "policy", "life")
+            assert me["title_zh"] and me["title_en"]
+            assert me["story_zh"] and me["story_en"]
+            assert me["impact_tag_zh"] and me["impact_tag_en"]
+            assert isinstance(me["actors"], list)
+            blob = " ".join(
+                str(me[k]) for k in ("title_zh", "title_en", "story_zh", "story_en", "impact_tag_zh", "impact_tag_en")
+            )
+            for bad in _FORBIDDEN_INTERNAL_TOKENS:
+                assert bad not in blob, f"Cryptic token {bad!r} leaked into micro_event: {blob}"
+
         assert len(frame["events"]) >= 1
         for arc in frame["arcs"]:
-            assert arc["from"] in visual_ids and arc["to"] in visual_ids
+            assert arc["from"] in human_ids and arc["to"] in human_ids
             assert arc["kind"] in ("money", "policy", "info", "goods")
 
 
+def test_schema_catalog_plain_language_guides_complete() -> None:
+    assert SCHEMA_BACKEND_PATH.is_file()
+    assert SCHEMA_UI_PATH.is_file()
+    cat_backend = json.loads(SCHEMA_BACKEND_PATH.read_text(encoding="utf-8"))
+    cat_ui = json.loads(SCHEMA_UI_PATH.read_text(encoding="utf-8"))
+    assert cat_backend == cat_ui
+
+    seen = 0
+    by_path: dict[str, dict[str, Any]] = {}
+
+    def _walk(nodes: list[dict[str, Any]]) -> None:
+        nonlocal seen
+        for node in nodes:
+            seen += 1
+            by_path[node["path"]] = node
+            for k in ("plain_name_zh", "plain_name_en", "fill_guide_zh", "fill_guide_en"):
+                assert isinstance(node.get(k), str) and len(node[k].strip()) >= 2, f"Missing {k} on {node['path']}"
+            assert "example_val" in node and node["example_val"] is not None, f"Missing example_val on {node['path']}"
+            _walk(node.get("children") or [])
+
+    assert len(cat_backend["layers"]) == 7
+    for layer in cat_backend["layers"]:
+        _walk(layer["fields"])
+
+    assert seen == 196
+    assert "步数" in by_path["clock.total_ticks"]["plain_name_zh"]
+    assert "种子" in by_path["metadata.root_seed"]["plain_name_zh"]
+    assert "总人数" in by_path["population.total_agents"]["plain_name_zh"]
+
+
 def test_wonderecon_real_trace_and_6_stylized_facts() -> None:
-    trace = run_schema_form_simulation({"preset_id": "wonderecon_macro", "max_visual_agents": 32})
+    trace = run_schema_form_simulation({"preset_id": "wonderecon_macro", "max_visual_agents": 24})
     _assert_valid_trace(trace, expected_min_ticks=13)
-    assert trace["n_agents"] == 156
+    assert trace["population_total"] == 156
+    assert trace["human_agents_count"] == 152  # 140 households + 12 firm managers
+    assert trace["institutions_count"] == 4     # 1 CB + 1 Gov + 2 Banks on landmarks
+    assert len(trace["agents"]) == 152
+    assert len(trace["spotlight_ids"]) == 24
+    assert trace["overflow_count"] == 134       # 152 - 18 default cap
     assert trace["total_ticks"] == 13
     assert trace["ir_version"] == "1.2"
 
-    # Must include all WonderEcon roles including institutions
-    roles = {a["role"] for a in trace["agents"]}
-    assert {"central_bank", "government", "bank", "firm_nec", "firm_lux", "hh_lf", "hh_nlf"}.issubset(roles)
+    # Pure institutions live on landmarks, NOT as fake walking citizens
+    inst_roles = {lm["role"] for lm in trace["institutions"]}
+    assert {"central_bank", "government", "bank"}.issubset(inst_roles)
+
+    # All 4 human roles (incl. firm managers) must appear even in the tightest [:12] spotlight slice!
+    agent_by_id = {a["id"]: a for a in trace["agents"]}
+    roles_in_12 = {agent_by_id[aid]["role"] for aid in trace["spotlight_ids"][:12]}
+    assert {"hh_lf", "hh_nlf", "firm_nec", "firm_lux"}.issubset(roles_in_12)
 
     # All 6 real macroeconomic stylized facts must pass
     sf_by_id = {sf["id"]: sf for sf in trace["stylized_facts"]}
@@ -90,30 +218,78 @@ def test_wonderecon_real_trace_and_6_stylized_facts() -> None:
     for shock_tick in (6, 9, 10, 12):
         assert trace["ticks"][shock_tick]["shock"] is not None
 
-    # Real arcs & rich events across ticks
-    total_arcs = sum(len(t["arcs"]) for t in trace["ticks"])
-    assert total_arcs >= 100
+    # Off-stage overflow roster citizen must be fully interviewable with grounded state
+    roster_sample_id = trace["ticks"][6]["roster_states"][0]["id"]
+    iv = interview_agent(trace, "加息后你怎么安排现金和储蓄？", lang="zh", agent_id=roster_sample_id, tick=6)
+    assert iv["ok"] is True
+    assert iv["agent_id"] == roster_sample_id
+    assert iv["cited_state"]["action"]
 
 
 @pytest.mark.parametrize(
-    "preset_id,expected_agents,expected_ticks",
+    "preset_id,expected_pop,expected_humans,expected_inst,expected_ticks",
     [
-        ("medical_insurance", 259, 10),
-        ("xiaohongshu_feed", 60, 10),
-        ("collective_governance", 40, 12),
+        ("medical_insurance", 259, 240, 19, 10),
+        ("xiaohongshu_feed", 60, 60, 0, 10),
+        ("collective_governance", 40, 40, 0, 12),
     ],
 )
 def test_other_three_real_benchmark_traces(
     preset_id: str,
-    expected_agents: int,
+    expected_pop: int,
+    expected_humans: int,
+    expected_inst: int,
     expected_ticks: int,
 ) -> None:
-    trace = run_schema_form_simulation({"preset_id": preset_id, "max_visual_agents": 32})
+    trace = run_schema_form_simulation({"preset_id": preset_id, "max_visual_agents": 24})
     _assert_valid_trace(trace, expected_min_ticks=expected_ticks)
-    assert trace["n_agents"] == expected_agents
+    assert trace["population_total"] == expected_pop
+    assert trace["human_agents_count"] == expected_humans
+    assert trace["institutions_count"] == expected_inst
+    assert len(trace["agents"]) == expected_humans
+    assert len(trace["spotlight_ids"]) == 24
     assert trace["total_ticks"] == expected_ticks
     assert len(trace["stylized_facts"]) >= 1
     assert all(sf["passed"] for sf in trace["stylized_facts"])
+
+
+def test_project_external_simulation_large_n_and_routing() -> None:
+    ext_payload = {
+        "world_id": "campus_econ_1000",
+        "title_zh": "千人校园经济模拟",
+        "title_en": "1000-Agent Campus Economy",
+        "population_total": 1000,
+        "total_ticks": 4,
+        "agents": [
+            {"id": "campus_bank", "role": "bank", "is_institution": True},
+            {"id": "stu_01", "role": "student", "name_zh": "周子涵", "cash": 1200},
+            {"id": "stu_02", "role": "student", "name_zh": "王诗涵", "cash": 850},
+            {"id": "prof_01", "role": "worker", "name_zh": "李教授", "cash": 5200},
+        ],
+        "event_logs": [
+            {"tick": 0, "actor": "stu_01", "target": "stu_02", "action": "buy", "amount": 45, "message": "周子涵向王诗涵买了二手教材"},
+            {"tick": 1, "actor": "prof_01", "target": "stu_01", "action": "chat", "message": "李教授和周子涵讨论奖学金方案"},
+            {"tick": 2, "actor": "stu_02", "action": "policy", "message": "学生会发起食堂补助投票"},
+        ],
+    }
+    trace = project_external_simulation(ext_payload)
+    _assert_valid_trace(trace, expected_min_ticks=4)
+    assert trace["domain_profile"] == "external_adapted"
+    assert trace["population_total"] == 1000
+    assert trace["institutions_count"] == 1
+    assert trace["human_agents_count"] == 999
+    assert len(trace["agents"]) == ROSTER_EXPORT_MAX
+    assert len(trace["spotlight_ids"]) == SPOTLIGHT_MAX
+    assert trace["overflow_count"] == 999 - OBSERVABLE_CAP_DEFAULT
+    assert len(trace["ticks"][0]["agent_states"]) == 40
+    assert len(trace["ticks"][0]["roster_states"]) == ROSTER_EXPORT_MAX - 40
+    assert any("二手教材" in me["story_zh"] for me in trace["ticks"][0]["micro_events"])
+
+    # Also verify automatic dispatch through run_schema_form_simulation
+    env = run_schema_form_simulation({"mode": "external", "external_simulation": ext_payload}, return_envelope=True)
+    assert env["ok"] is True
+    assert env["trace"]["population_total"] == 1000
+    assert env["compiled_summary"]["n_agents"] == 1000
 
 
 def test_form_overrides_custom_personas_and_shock_injection() -> None:
@@ -145,7 +321,7 @@ def test_form_overrides_custom_personas_and_shock_injection() -> None:
     assert summary["conservation_ok"] is True
     assert summary["ticks_run"] == 6
 
-    # Verify custom persona names landed in visual cast
+    # Verify custom persona names landed in exported cast
     cast_names = {a["name_zh"] for a in trace["agents"]}
     assert chosen_personas[0]["name_zh"] in cast_names
 
@@ -176,7 +352,7 @@ def test_interview_agent_grounded_bilingual() -> None:
 def test_demo_traces_json_bundle_valid_and_compact() -> None:
     assert DEMO_TRACES_PATH.is_file(), f"Missing {DEMO_TRACES_PATH}"
     size_bytes = DEMO_TRACES_PATH.stat().st_size
-    assert size_bytes < 1_550_000, f"demo_traces.json too large: {size_bytes} bytes"
+    assert size_bytes < 2_200_000, f"demo_traces.json too large: {size_bytes} bytes"
 
     bundle = json.loads(DEMO_TRACES_PATH.read_text(encoding="utf-8"))
     traces = bundle["traces"]

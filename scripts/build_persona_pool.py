@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Deterministic Multi-Faceted Persona Population Pool Builder for ssinfra & SocietyIR.
+"""Deterministic Multi-Life-Domain Relational Person Database Builder for ssinfra & SocietyIR.
 
-Generates 240 zero-duplicate, social-science-grounded individual personas
-(60 per Parsons AGIL domain: A / G / I / L) with 41 structured fields spanning:
-  - Demographics & AGIL / WonderEcon role archetypes
-  - Socio-economic status & Bourdieu (1986) capitals
-  - Big Five OCEAN personality traits (Costa & McCrae, 1992)
-  - Behavioral economics & dual-process cognition (Kahneman & Tversky, 1979;
-    Fehr & Schmidt, 1999; Evans & Stanovich, 2013)
-  - Social network tier, media ecology & Schwartz (1992) values
-  - Bilingual narratives, decision mottos & SocietyIR scenario bindings
+Generates 240 zero-duplicate, social-science-authentic individuals (60 per Parsons AGIL
+domain: A / G / I / L; seed=2026) linked across 165 households (F001–F165) with 90
+structured bilingual fields organized into 8 concrete Life-Domain Facet Groups modeled on:
+  - CFPS (Peking University ISSS — China Family Panel Studies)
+  - CGSS (Renmin University / HKUST — Chinese General Social Survey)
+  - CHFS (SWUFE — China Household Finance Survey)
+  - US GSS (NORC) & PSID (University of Michigan)
+  - ATUS (U.S. Bureau of Labor Statistics — American Time Use Survey)
+  - ISCO-08 (ILO) & EGP Class Schema
+  - Park et al. (2024) Generative Agent Simulations of 1,000 People
+  - Piao et al. (2025) AgentSociety & Zhang et al. (2025) SocioVerse
+  - Parsons AGIL (1951), Bourdieu Capitals (1986), Big Five OCEAN (1992),
+    Prospect Theory (1979), Fehr-Schmidt (1999), Schwartz Values (1992),
+    and Dual-Process Cognition (2013)
+
+Preserves 100% of v1 quantitative and narrative keys for backward compatibility.
 
 Outputs:
   - societyir/personas/persona_pool.json
-  - societyir/personas/persona_pool.csv (UTF-8-SIG for Excel / Pandas)
+  - societyir/personas/persona_pool.csv (UTF-8-SIG, ordered by the 8 Life-Domain Facets)
   - ../ssinfra-ui/public/data/persona_pool.json (synced for frontend studio)
 
 Usage:
@@ -26,12 +33,14 @@ import csv
 import json
 import math
 import random
-from collections import Counter
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 SEED = 2026
-POOL_VERSION = "1.0.0"
+POOL_VERSION = "2.0.0"
+TARGET_HOUSEHOLDS = 165
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 BACKEND_PERSONA_DIR = ROOT_DIR / "societyir" / "personas"
@@ -41,6 +50,51 @@ FRONTEND_DATA_DIR = ROOT_DIR.parent / "ssinfra-ui" / "public" / "data"
 # Academic Grounding Citations
 # ---------------------------------------------------------------------------
 CITATIONS: list[dict[str, str]] = [
+    {
+        "id": "cfps_pku",
+        "short": "CFPS (PKU ISSS)",
+        "full": "Peking University Institute of Social Science Survey. China Family Panel Studies (CFPS). [Household Roster, Family Linkages, Education & Living Standards]",
+    },
+    {
+        "id": "cgss_ruc",
+        "short": "CGSS (RUC/HKUST)",
+        "full": "Renmin University of China & HKUST. Chinese General Social Survey (CGSS). [Employment Sector, Work Schedule, Occupation & Subjective Stressors]",
+    },
+    {
+        "id": "chfs_swufe",
+        "short": "CHFS (SWUFE)",
+        "full": "Southwestern University of Finance and Economics. China Household Finance Survey (CHFS). [Income, Liquid Savings, Mortgage Debt, Fixed Costs & Asset Allocation]",
+    },
+    {
+        "id": "gss_psid",
+        "short": "US GSS / PSID",
+        "full": "NORC General Social Survey (GSS) & University of Michigan Panel Study of Income Dynamics (PSID). [Multi-Domain Life-Course & Intergenerational Structure]",
+    },
+    {
+        "id": "atus_bls",
+        "short": "ATUS (BLS)",
+        "full": "U.S. Bureau of Labor Statistics. American Time Use Survey (ATUS). [Time-Anchored Daily Activity Trajectories & Health Routines]",
+    },
+    {
+        "id": "isco_08_egp",
+        "short": "ISCO-08 / EGP",
+        "full": "International Labour Organization (2012). International Standard Classification of Occupations (ISCO-08); Erikson, Goldthorpe & Portocarero (EGP) Class Schema.",
+    },
+    {
+        "id": "park_2024_1000",
+        "short": "Park et al. (2024)",
+        "full": "Park, J. S., Zou, C. Q., Shaw, A., Hill, B. M., Cai, C., Morris, M. R., Willer, R., Liang, P., & Bernstein, M. S. (2024). Generative Agent Simulations of 1,000 People. arXiv:2411.10109.",
+    },
+    {
+        "id": "agentsociety_2025",
+        "short": "Piao et al. (2025) AgentSociety",
+        "full": "Piao, J., et al. (2025). AgentSociety: Large-Scale Simulation of LLM-Driven Generative Agents Advances Understanding of Human Behaviors and Society. arXiv:2502.08691.",
+    },
+    {
+        "id": "socioverse_2025",
+        "short": "Zhang et al. (2025) SocioVerse",
+        "full": "Zhang, X., et al. (2025). SocioVerse: A World Model for Social Simulation Powered by LLM Agents and A Pool of 10 Million Real-World Users. arXiv:2504.10157.",
+    },
     {
         "id": "parsons_1951",
         "short": "Parsons (1951)",
@@ -76,74 +130,200 @@ CITATIONS: list[dict[str, str]] = [
         "short": "Evans & Stanovich (2013)",
         "full": "Evans, J. S. B. T., & Stanovich, K. E. (2013). Dual-Process Theories of Higher Cognition: Advancing the Debate. Perspectives on Psychological Science, 8(3), 223-241.",
     },
-    {
-        "id": "personahub_2024",
-        "short": "Chan et al. (2024) PersonaHub",
-        "full": "Chan, X., Wang, X., Yu, D., Mi, H., & Yu, D. (2024). Scaling Synthetic Data Creation with 1,000,000,000 Personas (PersonaHub). arXiv:2406.20094.",
-    },
-    {
-        "id": "nemotron_personas_2024",
-        "short": "NVIDIA Nemotron-Personas",
-        "full": "NVIDIA (2024). Nemotron-Personas: Grounded Multi-Faceted Synthetic Population Profiles for Socio-Demographic Coverage.",
-    },
-    {
-        "id": "cfps_gss_wvs",
-        "short": "CFPS / GSS / WVS",
-        "full": "China Family Panel Studies (CFPS, Peking University ISSS); General Social Survey (GSS, NORC); World Values Survey (WVS Wave 7) empirical socio-economic & trust stratifications.",
-    },
 ]
 
 # ---------------------------------------------------------------------------
-# Schema Column Metadata (41 Structured Fields for UI / Spreadsheet / API)
+# 8 Authentic Life-Domain Facet Groups & Schema Columns (90 Fields)
 # ---------------------------------------------------------------------------
+FACET_GROUPS: list[dict[str, Any]] = [
+    {
+        "id": "identity",
+        "label_zh": "基础人口",
+        "label_en": "Identity & Household",
+        "source_standard": "CFPS (PKU) / GSS (NORC)",
+        "columns": [
+            "persona_id", "household_id", "name_zh", "name_en", "gender", "age",
+            "marital_status_zh", "marital_status_en", "city_tier", "city_tier_zh",
+            "city_zh", "city_en", "education", "education_zh", "agil_domain", "role_archetype",
+        ],
+    },
+    {
+        "id": "family",
+        "label_zh": "家庭生活",
+        "label_en": "Family Life",
+        "source_standard": "CFPS (PKU) / PSID (Michigan)",
+        "columns": [
+            "family_role_zh", "family_role_en", "household_type", "household_size",
+            "dependents_zh", "dependents_en", "housing_status_zh", "housing_status_en",
+            "family_decision_role_zh", "family_decision_role_en",
+        ],
+    },
+    {
+        "id": "school",
+        "label_zh": "学校与学习",
+        "label_en": "School & Learning",
+        "source_standard": "CFPS Education / GSS",
+        "columns": [
+            "school_status_zh", "school_status_en", "major_background_zh", "major_background_en",
+            "info_learning_habit_zh", "info_learning_habit_en",
+        ],
+    },
+    {
+        "id": "work",
+        "label_zh": "职场与工作",
+        "label_en": "Work & Career",
+        "source_standard": "CGSS / ISCO-08 / EGP",
+        "columns": [
+            "employment_status_zh", "employment_status_en", "work_sector_zh", "work_sector_en",
+            "occupation_zh", "occupation_en", "isco_group_zh", "isco_group_en",
+            "work_schedule_zh", "work_schedule_en", "work_pressure_zh", "work_pressure_en",
+        ],
+    },
+    {
+        "id": "finance",
+        "label_zh": "消费与财务",
+        "label_en": "Finance & Consumption",
+        "source_standard": "CHFS (SWUFE)",
+        "columns": [
+            "monthly_income_cny", "liquid_savings_cny", "debt_cny", "monthly_fixed_cost_cny",
+            "consumption_style_zh", "consumption_style_en", "investment_habit_zh", "investment_habit_en",
+        ],
+    },
+    {
+        "id": "social",
+        "label_zh": "社交与媒介",
+        "label_en": "Social Circles & Media",
+        "source_standard": "SocioVerse / AgentSociety",
+        "columns": [
+            "primary_circle", "offline_circles_zh", "offline_circles_en",
+            "media_channel", "online_platforms_zh", "online_platforms_en",
+            "network_tier", "community_role_zh", "community_role_en",
+        ],
+    },
+    {
+        "id": "health_routine",
+        "label_zh": "健康与作息",
+        "label_en": "Health & Daily Routine",
+        "source_standard": "ATUS (BLS) / AgentSociety",
+        "columns": [
+            "health_status_zh", "health_status_en", "daily_routine_zh", "daily_routine_en",
+        ],
+    },
+    {
+        "id": "psych",
+        "label_zh": "心理与行为参数",
+        "label_en": "Psych & Calibration",
+        "source_standard": "Big Five / Prospect Theory / Park et al.",
+        "columns": [
+            "personality_summary_zh", "personality_summary_en", "schwartz_value",
+            "skill_productivity", "economic_capital", "cultural_capital", "social_capital",
+            "openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism",
+            "risk_aversion", "loss_aversion_lambda", "price_sensitivity", "discount_factor_beta",
+            "conformity_index", "institutional_trust", "fairness_sensitivity", "s2_deliberation_rate",
+            "bio_zh", "bio_en", "decision_motto_zh", "decision_motto_en", "recommended_scenarios",
+        ],
+    },
+]
+
 SCHEMA_COLUMNS: list[dict[str, Any]] = [
-    # Demographics (12)
-    {"key": "persona_id", "label_zh": "个体编号", "label_en": "Persona ID", "group": "demographics", "type": "string", "unit": "", "range": "P001-P240"},
-    {"key": "name_zh", "label_zh": "中文姓名", "label_en": "Name (ZH)", "group": "demographics", "type": "string", "unit": "", "range": "unique"},
-    {"key": "name_en", "label_zh": "英文姓名", "label_en": "Name (EN)", "group": "demographics", "type": "string", "unit": "", "range": "unique"},
-    {"key": "age", "label_zh": "年龄", "label_en": "Age", "group": "demographics", "type": "int", "unit": "yr", "range": "18-78"},
-    {"key": "gender", "label_zh": "性别", "label_en": "Gender", "group": "demographics", "type": "enum", "unit": "", "range": "Female|Male"},
-    {"key": "city_tier", "label_zh": "城市层级", "label_en": "City Tier", "group": "demographics", "type": "enum", "unit": "", "range": "Tier1|Tier2|Tier3|TownRural"},
-    {"key": "education", "label_zh": "学历", "label_en": "Education", "group": "demographics", "type": "enum", "unit": "", "range": "MiddleSchool|HighSchool|Vocational|Bachelor|Master|Doctorate"},
-    {"key": "occupation_zh", "label_zh": "职业(中)", "label_en": "Occupation (ZH)", "group": "demographics", "type": "string", "unit": "", "range": ""},
-    {"key": "occupation_en", "label_zh": "职业(英)", "label_en": "Occupation (EN)", "group": "demographics", "type": "string", "unit": "", "range": ""},
-    {"key": "household_type", "label_zh": "家庭结构", "label_en": "Household Type", "group": "demographics", "type": "enum", "unit": "", "range": "CampusDorm|SingleYouth|YoungCouple|NuclearFamily|MultiGenFamily|SingleParent|EmptyNestSenior"},
-    {"key": "agil_domain", "label_zh": "AGIL 域", "label_en": "AGIL Domain", "group": "demographics", "type": "enum", "unit": "", "range": "A|G|I|L"},
-    {"key": "role_archetype", "label_zh": "角色原型", "label_en": "Role Archetype", "group": "demographics", "type": "string", "unit": "", "range": "AGIL/WonderEcon"},
-    # Socio-Economic & Capitals (7)
-    {"key": "monthly_income_cny", "label_zh": "月收入(元)", "label_en": "Monthly Income", "group": "socioeconomic", "type": "int", "unit": "CNY", "range": "1200-180000"},
-    {"key": "liquid_savings_cny", "label_zh": "流动储蓄(元)", "label_en": "Liquid Savings", "group": "socioeconomic", "type": "int", "unit": "CNY", "range": "1500-6000000"},
-    {"key": "debt_cny", "label_zh": "负债(元)", "label_en": "Total Debt", "group": "socioeconomic", "type": "int", "unit": "CNY", "range": "0-3500000"},
-    {"key": "skill_productivity", "label_zh": "技能生产率", "label_en": "Skill Productivity", "group": "socioeconomic", "type": "float", "unit": "x", "range": "0.40-2.50"},
-    {"key": "economic_capital", "label_zh": "经济资本", "label_en": "Economic Capital", "group": "socioeconomic", "type": "int", "unit": "pts", "range": "0-100"},
-    {"key": "cultural_capital", "label_zh": "文化资本", "label_en": "Cultural Capital", "group": "socioeconomic", "type": "int", "unit": "pts", "range": "0-100"},
-    {"key": "social_capital", "label_zh": "社会资本", "label_en": "Social Capital", "group": "socioeconomic", "type": "int", "unit": "pts", "range": "0-100"},
-    # Big Five OCEAN (5)
-    {"key": "openness", "label_zh": "开放性 O", "label_en": "Openness", "group": "ocean", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "conscientiousness", "label_zh": "尽责性 C", "label_en": "Conscientiousness", "group": "ocean", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "extraversion", "label_zh": "外向性 E", "label_en": "Extraversion", "group": "ocean", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "agreeableness", "label_zh": "宜人性 A", "label_en": "Agreeableness", "group": "ocean", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "neuroticism", "label_zh": "神经质 N", "label_en": "Neuroticism", "group": "ocean", "type": "float", "unit": "", "range": "0.00-1.00"},
-    # Behavioral Economics & Cognitive (8)
-    {"key": "risk_aversion", "label_zh": "风险厌恶", "label_en": "Risk Aversion", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "loss_aversion_lambda", "label_zh": "损失厌恶 λ", "label_en": "Loss Aversion λ", "group": "behavioral", "type": "float", "unit": "λ", "range": "1.10-3.40"},
-    {"key": "price_sensitivity", "label_zh": "价格敏感度", "label_en": "Price Sensitivity", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "discount_factor_beta", "label_zh": "时间折现 β", "label_en": "Discount Factor β", "group": "behavioral", "type": "float", "unit": "β", "range": "0.70-0.99"},
-    {"key": "conformity_index", "label_zh": "从众指数", "label_en": "Conformity Index", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "institutional_trust", "label_zh": "制度信任", "label_en": "Institutional Trust", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "fairness_sensitivity", "label_zh": "公平敏感度", "label_en": "Fairness Sensitivity", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    {"key": "s2_deliberation_rate", "label_zh": "S2 慢思考率", "label_en": "S2 Deliberation Rate", "group": "behavioral", "type": "float", "unit": "", "range": "0.00-1.00"},
-    # Social Circle & Media (4)
-    {"key": "primary_circle", "label_zh": "核心社交圈", "label_en": "Primary Circle", "group": "social_media", "type": "string", "unit": "", "range": ""},
-    {"key": "media_channel", "label_zh": "主要信息源", "label_en": "Media Channel", "group": "social_media", "type": "string", "unit": "", "range": ""},
-    {"key": "network_tier", "label_zh": "网络层级", "label_en": "Network Tier", "group": "social_media", "type": "enum", "unit": "", "range": "hub|bridge|regular|peripheral"},
-    {"key": "schwartz_value", "label_zh": "施瓦茨价值观", "label_en": "Schwartz Value", "group": "social_media", "type": "enum", "unit": "", "range": "Security|Achievement|Self-Direction|Benevolence|Universalism|Conformity|Tradition|Power|Stimulation|Hedonism"},
-    # Narrative & Binding (5)
-    {"key": "bio_zh", "label_zh": "人物画像(中)", "label_en": "Bio (ZH)", "group": "narrative", "type": "text", "unit": "", "range": ""},
-    {"key": "bio_en", "label_zh": "人物画像(英)", "label_en": "Bio (EN)", "group": "narrative", "type": "text", "unit": "", "range": ""},
-    {"key": "decision_motto_zh", "label_zh": "决策格言(中)", "label_en": "Decision Motto (ZH)", "group": "narrative", "type": "text", "unit": "", "range": ""},
-    {"key": "decision_motto_en", "label_zh": "决策格言(英)", "label_en": "Decision Motto (EN)", "group": "narrative", "type": "text", "unit": "", "range": ""},
-    {"key": "recommended_scenarios", "label_zh": "推荐场景", "label_en": "Recommended Scenarios", "group": "narrative", "type": "list", "unit": "", "range": "SocietyIR/AGIL IDs"},
+    # 1. identity (16)
+    {"key": "persona_id", "label_zh": "个体编号", "label_en": "Persona ID", "group": "identity", "type": "string", "unit": "", "range": "P001-P240"},
+    {"key": "household_id", "label_zh": "家庭编号", "label_en": "Household ID", "group": "identity", "type": "string", "unit": "", "range": "F001-F165"},
+    {"key": "name_zh", "label_zh": "中文姓名", "label_en": "Name (ZH)", "group": "identity", "type": "string", "unit": "", "range": "unique"},
+    {"key": "name_en", "label_zh": "英文姓名", "label_en": "Name (EN)", "group": "identity", "type": "string", "unit": "", "range": "unique"},
+    {"key": "gender", "label_zh": "性别", "label_en": "Gender", "group": "identity", "type": "enum", "unit": "", "range": "Female|Male"},
+    {"key": "age", "label_zh": "年龄", "label_en": "Age", "group": "identity", "type": "int", "unit": "yr", "range": "18-78"},
+    {"key": "marital_status_zh", "label_zh": "婚姻状况(中)", "label_en": "Marital Status (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "未婚|已婚|离异|丧偶"},
+    {"key": "marital_status_en", "label_zh": "婚姻状况(英)", "label_en": "Marital Status (EN)", "group": "identity", "type": "enum", "unit": "", "range": "Single|Married|Divorced|Widowed"},
+    {"key": "city_tier", "label_zh": "城市层级代码", "label_en": "City Tier Code", "group": "identity", "type": "enum", "unit": "", "range": "Tier1|Tier2|Tier3|TownRural"},
+    {"key": "city_tier_zh", "label_zh": "城市层级", "label_en": "City Tier (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "一线城市|新一线·二线|三四线城市|县镇与农村"},
+    {"key": "city_zh", "label_zh": "常住城市(中)", "label_en": "City (ZH)", "group": "identity", "type": "string", "unit": "", "range": ""},
+    {"key": "city_en", "label_zh": "常住城市(英)", "label_en": "City (EN)", "group": "identity", "type": "string", "unit": "", "range": ""},
+    {"key": "education", "label_zh": "学历代码", "label_en": "Education Code", "group": "identity", "type": "enum", "unit": "", "range": "MiddleSchool|HighSchool|Vocational|Bachelor|Master|Doctorate"},
+    {"key": "education_zh", "label_zh": "学历", "label_en": "Education (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "初中|高中|大专/高职|本科|硕士|博士"},
+    {"key": "agil_domain", "label_zh": "AGIL 域", "label_en": "AGIL Domain", "group": "identity", "type": "enum", "unit": "", "range": "A|G|I|L"},
+    {"key": "role_archetype", "label_zh": "角色原型", "label_en": "Role Archetype", "group": "identity", "type": "string", "unit": "", "range": "AGIL/WonderEcon"},
+    # 2. family (10)
+    {"key": "family_role_zh", "label_zh": "家庭角色(中)", "label_en": "Family Role (ZH)", "group": "family", "type": "string", "unit": "", "range": ""},
+    {"key": "family_role_en", "label_zh": "家庭角色(英)", "label_en": "Family Role (EN)", "group": "family", "type": "string", "unit": "", "range": ""},
+    {"key": "household_type", "label_zh": "家庭结构代码", "label_en": "Household Type", "group": "family", "type": "enum", "unit": "", "range": "CampusDorm|SingleYouth|YoungCouple|NuclearFamily|MultiGenFamily|SingleParent|EmptyNestSenior"},
+    {"key": "household_size", "label_zh": "家庭人口数", "label_en": "Household Size", "group": "family", "type": "int", "unit": "ppl", "range": "1-6"},
+    {"key": "dependents_zh", "label_zh": "抚养与赡养(中)", "label_en": "Dependents (ZH)", "group": "family", "type": "string", "unit": "", "range": ""},
+    {"key": "dependents_en", "label_zh": "抚养与赡养(英)", "label_en": "Dependents (EN)", "group": "family", "type": "string", "unit": "", "range": ""},
+    {"key": "housing_status_zh", "label_zh": "住房状态(中)", "label_en": "Housing Status (ZH)", "group": "family", "type": "enum", "unit": "", "range": "全款自有房|按揭供房中|整租公寓|合租单间|高校宿舍|乡镇自建房"},
+    {"key": "housing_status_en", "label_zh": "住房状态(英)", "label_en": "Housing Status (EN)", "group": "family", "type": "enum", "unit": "", "range": "Owned Outright|Mortgaged Home|Whole Apartment Rental|Shared Room Rental|University Dorm|Self-Built Township Home"},
+    {"key": "family_decision_role_zh", "label_zh": "家庭决策权(中)", "label_en": "Family Decision Role (ZH)", "group": "family", "type": "enum", "unit": "", "range": "家庭财务主导者|夫妻共同商议|听从父母建议|独立个人决策"},
+    {"key": "family_decision_role_en", "label_zh": "家庭决策权(英)", "label_en": "Family Decision Role (EN)", "group": "family", "type": "enum", "unit": "", "range": "Primary Financial Decision-Maker|Joint Spousal Deliberation|Defers to Parents' Advice|Independent Personal Decision"},
+    # 3. school (6)
+    {"key": "school_status_zh", "label_zh": "学业/校园状态(中)", "label_en": "School Status (ZH)", "group": "school", "type": "string", "unit": "", "range": ""},
+    {"key": "school_status_en", "label_zh": "学业/校园状态(英)", "label_en": "School Status (EN)", "group": "school", "type": "string", "unit": "", "range": ""},
+    {"key": "major_background_zh", "label_zh": "专业背景(中)", "label_en": "Major Background (ZH)", "group": "school", "type": "string", "unit": "", "range": ""},
+    {"key": "major_background_en", "label_zh": "专业背景(英)", "label_en": "Major Background (EN)", "group": "school", "type": "string", "unit": "", "range": ""},
+    {"key": "info_learning_habit_zh", "label_zh": "学习与查证习惯(中)", "label_en": "Info Learning Habit (ZH)", "group": "school", "type": "string", "unit": "", "range": ""},
+    {"key": "info_learning_habit_en", "label_zh": "学习与查证习惯(英)", "label_en": "Info Learning Habit (EN)", "group": "school", "type": "string", "unit": "", "range": ""},
+    # 4. work (12)
+    {"key": "employment_status_zh", "label_zh": "就业状态(中)", "label_en": "Employment Status (ZH)", "group": "work", "type": "enum", "unit": "", "range": "全职在职|自由职业·平台零工|私营企业主·个体户|全日制在读|已退休|求职过渡期"},
+    {"key": "employment_status_en", "label_zh": "就业状态(英)", "label_en": "Employment Status (EN)", "group": "work", "type": "enum", "unit": "", "range": "Full-Time Employed|Freelance / Gig Work|Business Owner / Self-Employed|Full-Time Student|Retired|Job-Seeking / Transition"},
+    {"key": "work_sector_zh", "label_zh": "单位性质(中)", "label_en": "Work Sector (ZH)", "group": "work", "type": "enum", "unit": "", "range": "机关事业单位|国有企业|民营互联网与科技|民营制造与商贸|平台零工与配送|医疗教育机构|高校/无固定单位"},
+    {"key": "work_sector_en", "label_zh": "单位性质(英)", "label_en": "Work Sector (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "occupation_zh", "label_zh": "职业(中)", "label_en": "Occupation (ZH)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "occupation_en", "label_zh": "职业(英)", "label_en": "Occupation (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "isco_group_zh", "label_zh": "ISCO-08 职业大类(中)", "label_en": "ISCO-08 Group (ZH)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "isco_group_en", "label_zh": "ISCO-08 职业大类(英)", "label_en": "ISCO-08 Group (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "work_schedule_zh", "label_zh": "工作作息(中)", "label_en": "Work Schedule (ZH)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "work_schedule_en", "label_zh": "工作作息(英)", "label_en": "Work Schedule (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "work_pressure_zh", "label_zh": "现实职场压力(中)", "label_en": "Work Pressure (ZH)", "group": "work", "type": "text", "unit": "", "range": ""},
+    {"key": "work_pressure_en", "label_zh": "现实职场压力(英)", "label_en": "Work Pressure (EN)", "group": "work", "type": "text", "unit": "", "range": ""},
+    # 5. finance (8)
+    {"key": "monthly_income_cny", "label_zh": "月收入(元)", "label_en": "Monthly Income", "group": "finance", "type": "int", "unit": "CNY", "range": "1200-120000"},
+    {"key": "liquid_savings_cny", "label_zh": "流动储蓄(元)", "label_en": "Liquid Savings", "group": "finance", "type": "int", "unit": "CNY", "range": "2000-4800000"},
+    {"key": "debt_cny", "label_zh": "负债(元)", "label_en": "Total Debt", "group": "finance", "type": "int", "unit": "CNY", "range": "0-2600000"},
+    {"key": "monthly_fixed_cost_cny", "label_zh": "月固定刚性支出(元)", "label_en": "Monthly Fixed Cost", "group": "finance", "type": "int", "unit": "CNY", "range": "800-35000"},
+    {"key": "consumption_style_zh", "label_zh": "消费风格(中)", "label_en": "Consumption Style (ZH)", "group": "finance", "type": "enum", "unit": "", "range": "精打细算比价囤券|家庭刚需稳健消费|品质体验与社交打卡|极简主义高储蓄"},
+    {"key": "consumption_style_en", "label_zh": "消费风格(英)", "label_en": "Consumption Style (EN)", "group": "finance", "type": "string", "unit": "", "range": ""},
+    {"key": "investment_habit_zh", "label_zh": "投资理财习惯(中)", "label_en": "Investment Habit (ZH)", "group": "finance", "type": "enum", "unit": "", "range": "只存银行定期与大额存单|稳健货币基金与国债|A股/偏股基金活跃交易|现金流紧张暂无理财|多元资产配置"},
+    {"key": "investment_habit_en", "label_zh": "投资理财习惯(英)", "label_en": "Investment Habit (EN)", "group": "finance", "type": "string", "unit": "", "range": ""},
+    # 6. social (9)
+    {"key": "primary_circle", "label_zh": "核心社交圈(键)", "label_en": "Primary Circle", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "offline_circles_zh", "label_zh": "线下/群聊圈层(中)", "label_en": "Offline Circles (ZH)", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "offline_circles_en", "label_zh": "线下/群聊圈层(英)", "label_en": "Offline Circles (EN)", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "media_channel", "label_zh": "主要信息源(键)", "label_en": "Media Channel", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "online_platforms_zh", "label_zh": "常用线上平台(中)", "label_en": "Online Platforms (ZH)", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "online_platforms_en", "label_zh": "常用线上平台(英)", "label_en": "Online Platforms (EN)", "group": "social", "type": "string", "unit": "", "range": ""},
+    {"key": "network_tier", "label_zh": "网络层级", "label_en": "Network Tier", "group": "social", "type": "enum", "unit": "", "range": "hub|bridge|regular|peripheral"},
+    {"key": "community_role_zh", "label_zh": "社群传播角色(中)", "label_en": "Community Role (ZH)", "group": "social", "type": "enum", "unit": "", "range": "意见领袖 KOL|跨群转发桥梁|常规互动市民|低频潜水旁观"},
+    {"key": "community_role_en", "label_zh": "社群传播角色(英)", "label_en": "Community Role (EN)", "group": "social", "type": "string", "unit": "", "range": ""},
+    # 7. health_routine (4)
+    {"key": "health_status_zh", "label_zh": "健康状态(中)", "label_en": "Health Status (ZH)", "group": "health_routine", "type": "enum", "unit": "", "range": "身体健康·定期体检|熬夜亚健康·偶发焦虑|慢性病管理·定期医院复诊开药|高龄需家属陪诊关注医保"},
+    {"key": "health_status_en", "label_zh": "健康状态(英)", "label_en": "Health Status (EN)", "group": "health_routine", "type": "string", "unit": "", "range": ""},
+    {"key": "daily_routine_zh", "label_zh": "一日作息轨迹(中)", "label_en": "Daily Routine (ZH)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
+    {"key": "daily_routine_en", "label_zh": "一日作息轨迹(英)", "label_en": "Daily Routine (EN)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
+    # 8. psych (25)
+    {"key": "personality_summary_zh", "label_zh": "性格一句话(中)", "label_en": "Personality Summary (ZH)", "group": "psych", "type": "string", "unit": "", "range": ""},
+    {"key": "personality_summary_en", "label_zh": "性格一句话(英)", "label_en": "Personality Summary (EN)", "group": "psych", "type": "string", "unit": "", "range": ""},
+    {"key": "schwartz_value", "label_zh": "施瓦茨价值观", "label_en": "Schwartz Value", "group": "psych", "type": "enum", "unit": "", "range": "Security|Achievement|Self-Direction|Benevolence|Universalism|Conformity|Tradition|Power|Stimulation|Hedonism"},
+    {"key": "skill_productivity", "label_zh": "技能生产率", "label_en": "Skill Productivity", "group": "psych", "type": "float", "unit": "x", "range": "0.40-2.50"},
+    {"key": "economic_capital", "label_zh": "经济资本", "label_en": "Economic Capital", "group": "psych", "type": "int", "unit": "pts", "range": "0-100"},
+    {"key": "cultural_capital", "label_zh": "文化资本", "label_en": "Cultural Capital", "group": "psych", "type": "int", "unit": "pts", "range": "0-100"},
+    {"key": "social_capital", "label_zh": "社会资本", "label_en": "Social Capital", "group": "psych", "type": "int", "unit": "pts", "range": "0-100"},
+    {"key": "openness", "label_zh": "开放性 O", "label_en": "Openness", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "conscientiousness", "label_zh": "尽责性 C", "label_en": "Conscientiousness", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "extraversion", "label_zh": "外向性 E", "label_en": "Extraversion", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "agreeableness", "label_zh": "宜人性 A", "label_en": "Agreeableness", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "neuroticism", "label_zh": "神经质 N", "label_en": "Neuroticism", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "risk_aversion", "label_zh": "风险厌恶", "label_en": "Risk Aversion", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "loss_aversion_lambda", "label_zh": "损失厌恶 λ", "label_en": "Loss Aversion λ", "group": "psych", "type": "float", "unit": "λ", "range": "1.10-3.40"},
+    {"key": "price_sensitivity", "label_zh": "价格敏感度", "label_en": "Price Sensitivity", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "discount_factor_beta", "label_zh": "时间折现 β", "label_en": "Discount Factor β", "group": "psych", "type": "float", "unit": "β", "range": "0.70-0.99"},
+    {"key": "conformity_index", "label_zh": "从众指数", "label_en": "Conformity Index", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "institutional_trust", "label_zh": "制度信任", "label_en": "Institutional Trust", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "fairness_sensitivity", "label_zh": "公平敏感度", "label_en": "Fairness Sensitivity", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "s2_deliberation_rate", "label_zh": "S2 慢思考率", "label_en": "S2 Deliberation Rate", "group": "psych", "type": "float", "unit": "", "range": "0.00-1.00"},
+    {"key": "bio_zh", "label_zh": "人物画像(中)", "label_en": "Bio (ZH)", "group": "psych", "type": "text", "unit": "", "range": ""},
+    {"key": "bio_en", "label_zh": "人物画像(英)", "label_en": "Bio (EN)", "group": "psych", "type": "text", "unit": "", "range": ""},
+    {"key": "decision_motto_zh", "label_zh": "决策格言(中)", "label_en": "Decision Motto (ZH)", "group": "psych", "type": "text", "unit": "", "range": ""},
+    {"key": "decision_motto_en", "label_zh": "决策格言(英)", "label_en": "Decision Motto (EN)", "group": "psych", "type": "text", "unit": "", "range": ""},
+    {"key": "recommended_scenarios", "label_zh": "推荐场景", "label_en": "Recommended Scenarios", "group": "psych", "type": "list", "unit": "", "range": "SocietyIR/AGIL IDs"},
 ]
 
 FIELD_ORDER: list[str] = [col["key"] for col in SCHEMA_COLUMNS]
@@ -1767,8 +1947,150 @@ ARCHETYPE_BLUEPRINTS: list[dict[str, Any]] = [
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Helpers & Multi-Life-Domain Facet Mapping Tables
 # ---------------------------------------------------------------------------
+CITY_TIER_ZH: dict[str, str] = {
+    "Tier1": "一线城市",
+    "Tier2": "新一线·二线",
+    "Tier3": "三四线城市",
+    "TownRural": "县镇与农村",
+}
+
+MARITAL_EN: dict[str, str] = {
+    "未婚": "Single",
+    "已婚": "Married",
+    "离异": "Divorced",
+    "丧偶": "Widowed",
+}
+
+HOUSING_EN: dict[str, str] = {
+    "全款自有房": "Owned Outright",
+    "按揭供房中": "Mortgaged Home",
+    "整租公寓": "Whole Apartment Rental",
+    "合租单间": "Shared Room Rental",
+    "高校宿舍": "University Dorm",
+    "乡镇自建房": "Self-Built Township Home",
+}
+
+DECISION_ROLE_EN: dict[str, str] = {
+    "家庭财务主导者": "Primary Financial Decision-Maker",
+    "夫妻共同商议": "Joint Spousal Deliberation",
+    "听从父母建议": "Defers to Parents' Advice",
+    "独立个人决策": "Independent Personal Decision",
+}
+
+EMPLOYMENT_EN: dict[str, str] = {
+    "全职在职": "Full-Time Employed",
+    "自由职业·平台零工": "Freelance / Gig Work",
+    "私营企业主·个体户": "Business Owner / Self-Employed",
+    "全日制在读": "Full-Time Student",
+    "已退休": "Retired",
+    "求职过渡期": "Job-Seeking / Transition",
+}
+
+SECTOR_EN: dict[str, str] = {
+    "机关事业单位": "Government & Public Agency",
+    "国有企业": "State-Owned Enterprise",
+    "民营互联网与科技": "Private Tech & Internet",
+    "民营制造与商贸": "Private Manufacturing & Trade",
+    "平台零工与配送": "Platform Gig & Delivery",
+    "医疗教育机构": "Healthcare & Education",
+    "高校/无固定单位": "University / No Fixed Employer",
+}
+
+SCHEDULE_EN: dict[str, str] = {
+    "朝九晚五规律": "9-to-5 Regular",
+    "996高压加班": "High-Intensity Overtime (996)",
+    "医护/厂区三班倒": "Rotating Shift Work",
+    "高峰时段接单计件": "Peak-Hour Piece-Rate",
+    "弹性远程办公": "Flexible / Remote",
+    "高校课表弹性": "University Timetable",
+    "退休自由": "Retired & Flexible",
+    "弹性求职日程": "Self-Paced Job Search",
+}
+
+CONSUMPTION_EN: dict[str, str] = {
+    "精打细算比价囤券": "Bargain-Hunting & Coupon Stacking",
+    "家庭刚需稳健消费": "Essentials-First Steady Spending",
+    "品质体验与社交打卡": "Quality Experience & Social Check-In",
+    "极简主义高储蓄": "Minimalist High-Saver",
+}
+
+INVESTMENT_EN: dict[str, str] = {
+    "只存银行定期与大额存单": "Bank Term Deposits & CDs Only",
+    "稳健货币基金与国债": "Money Market Funds & Treasuries",
+    "A股/偏股基金活跃交易": "Active A-Share & Equity Funds",
+    "现金流紧张暂无理财": "Tight Cash Flow, No Investments",
+    "多元资产配置": "Diversified Asset Allocation",
+}
+
+COMMUNITY_ROLE_MAP: dict[str, tuple[str, str]] = {
+    "hub": ("意见领袖 KOL", "Opinion Leader (KOL)"),
+    "bridge": ("跨群转发桥梁", "Cross-Group Bridge"),
+    "regular": ("常规互动市民", "Regular Active Citizen"),
+    "peripheral": ("低频潜水旁观", "Low-Frequency Silent Observer"),
+}
+
+HEALTH_EN: dict[str, str] = {
+    "身体健康·定期体检": "Healthy · Annual Checkups",
+    "熬夜亚健康·偶发焦虑": "Sub-Healthy · Late-Night Fatigue",
+    "慢性病管理·定期医院复诊开药": "Chronic-Care · Regular Clinic Refills",
+    "高龄需家属陪诊关注医保": "Senior Care · Escorted Visits & Insurance",
+}
+
+CIRCLE_ZH_MAP: dict[str, tuple[str, str]] = {
+    "Factory & Commuter Peers": ("产线/通勤工友群", "Factory & Commuter Peers"),
+    "Neighborhood & Family WeChat": ("家族群 · 小区业主群", "Family & Neighborhood WeChat"),
+    "Workplace Colleague Group": ("公司部门群", "Workplace Colleague Group"),
+    "Consumer Deal-Hunting Group": ("薅羊毛比价团购群", "Consumer Deal-Hunting Group"),
+    "Lifestyle & Coffee Enthusiasts": ("同城探店咖啡搭子群", "Lifestyle & Coffee Group"),
+    "SME Founder & Chamber Circle": ("商会创业者交流圈", "SME Founder & Chamber Circle"),
+    "Tech & Startup Circle": ("科技创投交流群", "Tech & Startup Circle"),
+    "Supply Chain & Merchant Alliance": ("供应链商户联盟", "Supply Chain & Merchant Alliance"),
+    "Corporate Management & MBA Alumni": ("MBA校友与高管群", "MBA Alumni & Exec Circle"),
+    "Corporate Office Team": ("公司业务项目群", "Corporate Office Team"),
+    "Finance & Trading Desk": ("金融同业与投研群", "Finance & Trading Desk"),
+    "Retail Investor Chatroom": ("股民交流讨论群", "Retail Investor Chatroom"),
+    "Gig Driver & Rider Guild": ("骑手/司机接单互助群", "Gig Driver & Rider Guild"),
+    "Migrant Worker Hometown Group": ("异地务工老乡群", "Migrant Hometown Group"),
+    "Rural Kinship & Co-op": ("村组乡亲与合作社群", "Rural Kinship & Co-op"),
+    "Village WeChat & Agri-Tech Group": ("村务群 · 农技交流群", "Village & Agri-Tech Group"),
+    "Community Park & Senior Club": ("公园晨练与银发兴趣群", "Senior Park & Hobby Club"),
+    "Retired Colleague Circle": ("退休老同事聚会群", "Retired Colleague Circle"),
+    "Job-Seeking & Alumni Forum": ("求职内推与校友群", "Job-Seeking & Alumni Forum"),
+    "Campus & Student Union": ("高校社团与学生会群", "Campus & Student Union"),
+    "Public Sector & Civic Forum": ("政务工作与社区议事群", "Public Sector & Civic Forum"),
+    "Academic & Policy Think-Tank": ("学术与政策研讨圈", "Academic & Policy Think-Tank"),
+    "Legal & Compliance Network": ("法务合规同行群", "Legal & Compliance Network"),
+    "County Town Colleague Network": ("县城单位熟人圈", "County Colleague Network"),
+    "Clinic & Healthcare Peers": ("科室医护同行群", "Clinic & Healthcare Peers"),
+    "Patient Mutual-Aid Group": ("病友互助复诊群", "Patient Mutual-Aid Group"),
+    "Dormitory & Study Group": ("宿舍同学群 · 自习小组", "Dorm & Study Group"),
+    "Volunteer & NGO Network": ("公益志愿服务群", "Volunteer & NGO Network"),
+    "School & Parent Committee": ("中小学家校家长群", "School & Parent Group"),
+    "Public Service Crew": ("一线公共服务班组群", "Public Service Crew"),
+    "Engineering & Specialist Guild": ("工程师技术同行群", "Engineering Specialist Guild"),
+    "HR & People-Ops Network": ("HRBP 与人力同行群", "HR & People-Ops Network"),
+    "Open-Source & GitHub Guild": ("开源社区维护者群", "Open-Source Maintainer Guild"),
+    "Creator & MCN Network": ("博主与 MCN 创作群", "Creator & MCN Network"),
+    "Media & Editorial Desk": ("媒体采编同行群", "Media & Editorial Desk"),
+    "Online Topic & Fandom Forum": ("兴趣同好与超话群", "Topic & Fandom Forum"),
+    "Weibo & Hot-Search Debaters": ("热搜议题讨论群", "Hot-Search Debaters"),
+}
+
+PLATFORM_ZH_MAP: dict[str, tuple[str, str]] = {
+    "WeChat Official & Moments": ("微信朋友圈", "WeChat Moments"),
+    "Douyin / Kuaishou": ("抖音", "Douyin"),
+    "Local Community Board & TV": ("电视晚间新闻", "Evening TV News"),
+    "Xiaohongshu": ("小红书", "Xiaohongshu"),
+    "Financial Terminals & Caixin": ("财新", "Caixin"),
+    "Academic & Industry Podcasts": ("行业播客", "Industry Podcasts"),
+    "CCTV / Official News Apps": ("央视新闻", "CCTV News"),
+    "Weibo / Hot Search": ("微博热搜", "Weibo Hot Search"),
+    "Bilibili / Zhihu": ("B站", "Bilibili"),
+}
+
+
 def clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
@@ -1779,18 +2101,896 @@ def weighted_choice(rng: random.Random, weights_map: dict[str, float]) -> str:
     return rng.choices(keys, weights=weights, k=1)[0]
 
 
-def pick_household_type(rng: random.Random, age: int, role_archetype: str) -> str:
-    if role_archetype == "student" and age <= 26:
-        return rng.choices(["CampusDorm", "SingleYouth"], weights=[0.78, 0.22], k=1)[0]
-    if age <= 25:
-        return rng.choices(["SingleYouth", "YoungCouple", "MultiGenFamily"], weights=[0.66, 0.20, 0.14], k=1)[0]
-    if age <= 33:
-        return rng.choices(["SingleYouth", "YoungCouple", "NuclearFamily", "MultiGenFamily"], weights=[0.34, 0.34, 0.24, 0.08], k=1)[0]
-    if age <= 50:
-        return rng.choices(["NuclearFamily", "MultiGenFamily", "YoungCouple", "SingleParent", "SingleYouth"], weights=[0.50, 0.24, 0.10, 0.09, 0.07], k=1)[0]
-    if age <= 60:
-        return rng.choices(["NuclearFamily", "MultiGenFamily", "EmptyNestSenior"], weights=[0.35, 0.40, 0.25], k=1)[0]
-    return rng.choices(["EmptyNestSenior", "MultiGenFamily"], weights=[0.64, 0.36], k=1)[0]
+def _classify_student_or_retiree(role: str, occ_zh: str) -> tuple[bool, bool, str | None]:
+    """Identify exact student / retiree / job-seeker overrides from occupation text."""
+    is_student = (
+        role == "student"
+        or "研究生" in occ_zh
+        or "博士生" in occ_zh
+        or "临床规培实习生" in occ_zh
+        or "高校宿舍楼层互助" in occ_zh
+        or "高校校园表白墙" in occ_zh
+    )
+    is_retiree = (
+        role == "retiree"
+        or "退休" in occ_zh
+        or "银发" in occ_zh
+    )
+    fixed_gender: str | None = None
+    if "准妈妈" in occ_zh:
+        fixed_gender = "Female"
+    elif "老大哥" in occ_zh:
+        fixed_gender = "Male"
+    return is_student, is_retiree, fixed_gender
+
+
+def _adjust_age_edu_bounds(
+    bp: dict[str, Any],
+    occ_zh: str,
+    is_student: bool,
+    is_retiree: bool,
+) -> tuple[int, int, dict[str, float]]:
+    """Enforce realistic occupation-specific age bands and degree distributions."""
+    age_lo, age_hi = bp["age_range"]
+    edu_weights = dict(bp["edu_weights"])
+
+    if is_retiree:
+        if any(k in occ_zh for k in ("教师", "医务")):
+            edu_weights = {"Vocational": 0.45, "Bachelor": 0.55}
+        elif "会计" in occ_zh:
+            edu_weights = {"HighSchool": 0.35, "Vocational": 0.50, "Bachelor": 0.15}
+        elif "车工" in occ_zh:
+            edu_weights = {"MiddleSchool": 0.25, "HighSchool": 0.55, "Vocational": 0.20}
+        return max(age_lo, 61), max(age_hi, 75), edu_weights
+    if is_student:
+        if "博士" in occ_zh:
+            return 24, 30, {"Doctorate": 1.0}
+        if "硕士" in occ_zh or "研究生" in occ_zh:
+            return 22, 26, {"Master": 1.0}
+        if "临床规培" in occ_zh:
+            return 22, 25, {"Bachelor": 0.65, "Master": 0.35}
+        if "高职" in occ_zh:
+            return 18, 21, {"Vocational": 1.0}
+        return 18, 23, {"Bachelor": 1.0}
+
+    # Non-retiree active adults stay strictly < 60 to guarantee 0 retirement ambiguity
+    age_hi = min(age_hi, 59)
+
+    if "坚守传统电视与纸媒" in occ_zh:
+        return 60, 72, {"MiddleSchool": 0.25, "HighSchool": 0.35, "Vocational": 0.25, "Bachelor": 0.15}
+    if "应届" in occ_zh or "刚入职" in occ_zh:
+        return 21, 24, {"Bachelor": 0.80, "Master": 0.20}
+    if "二十年工龄" in occ_zh:
+        return 42, 57, edu_weights
+    if any(k in occ_zh for k in ("主任医师", "首席", "CEO", "CFO", "COO", "副行长", "教授", "校长")):
+        return max(age_lo, 36), max(min(age_hi, 59), 48), edu_weights
+    if any(k in occ_zh for k in ("跨区地铁通勤年轻白领", "深圳本地年轻互联网白领", "一线城市独居租房设计师", "新市民青年技工")):
+        return 23, 33, edu_weights
+    if "三代同堂学区房家庭支柱" in occ_zh:
+        return 34, 50, edu_weights
+    if "中产教育家长群" in occ_zh or "忙碌带娃" in occ_zh or "全职家庭主理人" in occ_zh:
+        return 29, 46, edu_weights
+    if "母婴育儿" in occ_zh:
+        return 28, 39, edu_weights
+    if "常带幼童" in occ_zh or "双职工家庭采购" in occ_zh:
+        return 27, 41, edu_weights
+    if "准妈妈" in occ_zh:
+        return 26, 36, {"Vocational": 0.20, "Bachelor": 0.58, "Master": 0.22}
+    if "老大哥" in occ_zh:
+        return 33, 47, edu_weights
+    if "县城备考公务员" in occ_zh:
+        return 22, 28, {"Bachelor": 0.78, "Vocational": 0.22}
+    if "高净值外企市场总监" in occ_zh:
+        return 34, 48, {"Bachelor": 0.55, "Master": 0.45}
+    if "业主委员会主任" in occ_zh:
+        return 35, 56, {"Vocational": 0.25, "Bachelor": 0.60, "Master": 0.15}
+    if "互联网市场部" in occ_zh or "互联网" in occ_zh:
+        edu_weights = {k: v for k, v in edu_weights.items() if k not in ("MiddleSchool", "HighSchool")} or {"Bachelor": 0.75, "Master": 0.25}
+    if "转行新能源维保的中年求职者" in occ_zh:
+        return 34, 46, {"HighSchool": 0.35, "Vocational": 0.55, "Bachelor": 0.10}
+    if "互联网行业裁员转型" in occ_zh:
+        return 29, 39, {"Bachelor": 0.75, "Master": 0.25}
+    if "返乡寻求本地就业" in occ_zh:
+        return 25, 38, {"HighSchool": 0.30, "Vocational": 0.55, "Bachelor": 0.15}
+    if "留学生" in occ_zh:
+        return 24, 34, {"Master": 0.70, "Doctorate": 0.30}
+    if "异地医保报销的外来务工建筑工" in occ_zh:
+        return 28, 52, {"MiddleSchool": 0.45, "HighSchool": 0.40, "Vocational": 0.15}
+    if "患高血压" in occ_zh or "长期配药" in occ_zh:
+        return 62, 76, edu_weights
+    if "术后康复期中小厂技术员" in occ_zh:
+        return 34, 54, {"MiddleSchool": 0.20, "HighSchool": 0.35, "Vocational": 0.35, "Bachelor": 0.10}
+    if "亚健康颈椎劳损的都市上班族" in occ_zh:
+        return 26, 40, {"Bachelor": 0.70, "Master": 0.25, "Vocational": 0.05}
+    if "县城体制内稳健消费家庭户主" in occ_zh:
+        return 30, 50, {"Bachelor": 0.72, "Master": 0.18, "Vocational": 0.10}
+    if "只看不评的都市白领潜水党" in occ_zh:
+        return 25, 38, {"Bachelor": 0.65, "Master": 0.30, "Vocational": 0.05}
+    if age_hi < age_lo:
+        age_hi = age_lo
+    return age_lo, age_hi, edu_weights
+
+
+def pick_household_and_marital(
+    rng: random.Random,
+    age: int,
+    role: str,
+    occ_zh: str,
+    is_student: bool,
+    is_retiree: bool,
+) -> tuple[str, str]:
+    """Return strictly coherent (household_type, marital_status_zh)."""
+    if is_student:
+        hh = "CampusDorm" if (age <= 25 or "宿舍" in occ_zh) else rng.choices(["CampusDorm", "SingleYouth"], weights=[0.55, 0.45])[0]
+        return hh, "未婚"
+    if is_retiree:
+        if "帮带孙辈" in occ_zh:
+            return "MultiGenFamily", rng.choices(["已婚", "丧偶"], weights=[0.78, 0.22])[0]
+        hh = rng.choices(["EmptyNestSenior", "MultiGenFamily"], weights=[0.66, 0.34])[0]
+        marital = rng.choices(["已婚", "丧偶", "离异"], weights=[0.72, 0.22, 0.06])[0]
+        return hh, marital
+    if "准妈妈" in occ_zh:
+        return rng.choices(["YoungCouple", "NuclearFamily"], weights=[0.70, 0.30])[0], "已婚"
+    if "三代同堂学区房" in occ_zh:
+        return "MultiGenFamily", "已婚"
+    if any(k in occ_zh for k in ("常带幼童", "中产教育家长群", "全职家庭主理人", "双职工家庭采购", "县城体制内稳健消费家庭户主")):
+        return rng.choices(["NuclearFamily", "MultiGenFamily"], weights=[0.68, 0.32])[0], "已婚"
+    if "母婴育儿" in occ_zh:
+        return rng.choices(["NuclearFamily", "MultiGenFamily"], weights=[0.72, 0.28])[0], "已婚"
+    if "忙碌带娃" in occ_zh:
+        hh = rng.choices(["NuclearFamily", "MultiGenFamily", "SingleParent"], weights=[0.65, 0.22, 0.13])[0]
+        return hh, ("离异" if hh == "SingleParent" else "已婚")
+    if "独居" in occ_zh:
+        return "SingleYouth", "未婚"
+    if "申请公租房" in occ_zh:
+        return rng.choices(["SingleYouth", "YoungCouple"], weights=[0.65, 0.35])[0], ("已婚" if rng.random() < 0.35 else "未婚")
+
+    if age <= 24:
+        hh = rng.choices(["SingleYouth", "YoungCouple"], weights=[0.80, 0.20])[0]
+        return hh, ("已婚" if hh == "YoungCouple" else "未婚")
+    if age <= 30:
+        hh = rng.choices(["SingleYouth", "YoungCouple", "NuclearFamily", "MultiGenFamily"], weights=[0.28, 0.38, 0.22, 0.12])[0]
+        return hh, ("未婚" if hh == "SingleYouth" else "已婚")
+    if age <= 49:
+        hh = rng.choices(["NuclearFamily", "MultiGenFamily", "YoungCouple", "SingleParent", "SingleYouth"], weights=[0.48, 0.28, 0.10, 0.08, 0.06])[0]
+        if hh == "SingleYouth":
+            marital = rng.choices(["未婚", "离异"], weights=[0.72, 0.28])[0]
+        elif hh == "SingleParent":
+            marital = rng.choices(["离异", "丧偶"], weights=[0.84, 0.16])[0]
+        else:
+            marital = "已婚"
+        return hh, marital
+    # age 50-59
+    hh = rng.choices(["NuclearFamily", "MultiGenFamily", "EmptyNestSenior"], weights=[0.36, 0.44, 0.20])[0]
+    if hh == "EmptyNestSenior":
+        marital = rng.choices(["已婚", "离异", "丧偶"], weights=[0.80, 0.12, 0.08])[0]
+    else:
+        marital = "已婚"
+    return hh, marital
+
+
+def assign_housing_status(
+    rng: random.Random,
+    city_tier: str,
+    age: int,
+    hh: str,
+    role: str,
+    occ_zh: str,
+    is_student: bool,
+    is_retiree: bool,
+    debt_prob_hint: float,
+) -> str:
+    """Strictly coherent housing status across city tier, household type, and lifecycle."""
+    if hh == "CampusDorm":
+        return "高校宿舍"
+    if is_student:
+        return rng.choices(["合租单间", "整租公寓"], weights=[0.70, 0.30])[0]
+    if "申请公租房" in occ_zh or "外来务工" in occ_zh or "独居租房" in occ_zh:
+        return rng.choices(["合租单间", "整租公寓"], weights=[0.55, 0.45])[0]
+    if is_retiree:
+        if city_tier == "TownRural":
+            return rng.choices(["乡镇自建房", "全款自有房"], weights=[0.72, 0.28])[0]
+        return "全款自有房"
+    if city_tier == "TownRural":
+        if hh in ("NuclearFamily", "MultiGenFamily", "EmptyNestSenior"):
+            return rng.choices(["乡镇自建房", "全款自有房", "按揭供房中"], weights=[0.62, 0.20, 0.18])[0]
+        return rng.choices(["乡镇自建房", "整租公寓"], weights=[0.65, 0.35])[0]
+    if role == "job_seeker":
+        if hh in ("NuclearFamily", "MultiGenFamily") and age >= 32:
+            return rng.choices(["按揭供房中", "整租公寓", "全款自有房"], weights=[0.55, 0.30, 0.15])[0]
+        return rng.choices(["合租单间", "整租公寓"], weights=[0.58, 0.42])[0]
+    if hh == "SingleYouth":
+        if age <= 29:
+            return rng.choices(["合租单间", "整租公寓", "按揭供房中"], weights=[0.42, 0.46, 0.12])[0]
+        return rng.choices(["整租公寓", "按揭供房中", "全款自有房"], weights=[0.48, 0.36, 0.16])[0]
+    if hh == "YoungCouple":
+        return rng.choices(["整租公寓", "按揭供房中", "全款自有房"], weights=[0.35, 0.48, 0.17])[0]
+    if hh == "SingleParent":
+        return rng.choices(["按揭供房中", "整租公寓", "全款自有房"], weights=[0.45, 0.35, 0.20])[0]
+    if hh == "EmptyNestSenior":
+        return "全款自有房" if age >= 55 else rng.choices(["全款自有房", "按揭供房中"], weights=[0.78, 0.22])[0]
+    # NuclearFamily / MultiGenFamily urban
+    if age >= 50:
+        return rng.choices(["全款自有房", "按揭供房中"], weights=[0.65, 0.35])[0]
+    mort_w = clamp(0.42 + 0.30 * debt_prob_hint, 0.42, 0.72)
+    own_w = 0.22 if city_tier in ("Tier3",) else 0.14
+    rent_w = max(0.08, 1.0 - mort_w - own_w)
+    return rng.choices(["按揭供房中", "全款自有房", "整租公寓"], weights=[mort_w, own_w, rent_w])[0]
+
+
+def assign_work_fields(
+    role: str,
+    occ_zh: str,
+    is_student: bool,
+    is_retiree: bool,
+    age: int,
+) -> tuple[str, str, str, str, str, str, str, str]:
+    """Return (employment_status_zh, work_sector_zh, isco_zh, isco_en, work_schedule_zh, work_pressure_zh, work_pressure_en, major_key)."""
+    if is_student:
+        emp = "全日制在读"
+        sec = "高校/无固定单位"
+        isco_zh, isco_en = ("非在业·全日制在读", "Non-Employed (Student)")
+        sched = "高校课表弹性"
+        if "博士" in occ_zh:
+            pz, pe = ("论文发表、导师课题进度与学术求职竞争", "Publication pressure, lab deadlines, and academic job competition")
+            mk = "econ" if "经济学" in occ_zh else "cs"
+        elif "临床规培" in occ_zh:
+            pz, pe = ("值班排班强度大、规培补贴微薄与考执医压力", "Heavy ward rotations, low intern stipend, and licensing exam stress")
+            mk = "med"
+        elif "高职" in occ_zh:
+            pz, pe = ("实训考证通过率与校企顶岗实习待遇担忧", "Skills-cert pass rates and factory internship pay concerns")
+            mk = "mech"
+        elif "表白墙" in occ_zh or "小红书" in occ_zh or "新媒体" in occ_zh:
+            pz, pe = ("爆款选题断档、课程学分与社团运维双线兼顾", "Content fatigue while balancing coursework and campus ops")
+            mk = "comm"
+        elif "宿舍楼层互助" in occ_zh or "公共管理" in occ_zh or "学生会" in occ_zh:
+            pz, pe = ("期末绩点、校内协调事务与秋招/保研选择焦虑", "GPA, campus coordination, and grad-school/job crossroads")
+            mk = "pub"
+        else:
+            pz, pe = ("论文/求职双线焦虑与生活费预算紧绷", "Thesis and job-hunt pressure alongside tight monthly allowance")
+            mk = "cs" if "工科" in occ_zh else "comm"
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if is_retiree:
+        emp = "已退休"
+        sched = "退休自由"
+        if "国企" in occ_zh:
+            sec, mk = "国有企业", "mech"
+        elif "教师" in occ_zh or "医务" in occ_zh:
+            sec, mk = "医疗教育机构", ("edu" if "教师" in occ_zh else "med")
+        elif "供销社" in occ_zh:
+            sec, mk = "机关事业单位", "fin"
+        else:
+            sec, mk = "机关事业单位", "gen"
+        isco_zh, isco_en = ("非在业·已退休", "Non-Employed (Retired)")
+        if "慢病" in occ_zh or "配药" in occ_zh:
+            pz, pe = ("慢病复诊开药排队、医保报销目录变动与养老金跑赢通胀担忧", "Clinic refill queues, insurance formulary shifts, and inflation eroding pension")
+        elif "帮带孙辈" in occ_zh:
+            pz, pe = ("隔代带娃体力吃紧与子女家庭开支隐忧", "Physical strain of childcare and concern over children's living costs")
+        elif "转发达人" in occ_zh:
+            pz, pe = ("担心家人误信养生骗局与养老金理财踩雷", "Fear of family falling for scams or losing savings to bad products")
+        else:
+            pz, pe = ("养老金跑赢通胀与医保报销担忧", "Concerns over pension purchasing power and medical reimbursement")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "job_seeker":
+        emp = "求职过渡期"
+        sec = "高校/无固定单位"
+        isco_zh, isco_en = ("非在业·求职过渡", "Non-Employed (Job-Seeking)")
+        sched = "弹性求职日程"
+        if "应届" in occ_zh:
+            pz, pe, mk = ("论文/求职双线焦虑，秋招春招竞争激烈", "Dual thesis and grad-hiring pressure in a tight market", "cs")
+        elif "公务员" in occ_zh:
+            pz, pe, mk = ("脱产备考进面焦虑与家庭催促压力", "Civil-service exam uncertainty and family expectations", "pub")
+        elif "裁员" in occ_zh:
+            pz, pe, mk = ("35岁职场门槛担忧与现金流空窗焦虑", "Mid-career age bias fears and savings burn-rate anxiety", "mgmt")
+        elif "返乡" in occ_zh:
+            pz, pe, mk = ("本地岗位薪资偏低且社保规范程度有限", "Lower local wages and patchy social-insurance coverage", "mech")
+        else:
+            pz, pe, mk = ("中年转行技能重构与过渡期房贷刚性支出", "Retraining mid-career while covering fixed housing costs", "mech")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "farmer":
+        emp = "私营企业主·个体户"
+        sec = "民营制造与商贸"
+        isco_zh, isco_en = ("6 农林牧渔熟练劳动者", "6 Skilled Agricultural Workers")
+        sched = "高峰时段接单计件"
+        pz, pe = ("农资化肥涨价、天气灾害与收购价格波动", "Rising input costs, weather risk, and volatile farm-gate prices")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, "agri"
+
+    if role == "gig_worker":
+        emp = "自由职业·平台零工"
+        sec = "民营制造与商贸" if "夜市" in occ_zh else "平台零工与配送"
+        if "平面" in occ_zh:
+            isco_zh, isco_en = ("2 专业技术人员", "2 Professionals")
+            sched, mk = "弹性远程办公", "design"
+            pz, pe = ("甲方案件不稳定、尾款拖延与低价内卷", "Irregular client pipelines, late payments, and price undercutting")
+        elif "夜市" in occ_zh:
+            isco_zh, isco_en = ("5 服务与销售人员", "5 Service & Sales Workers")
+            sched, mk = "高峰时段接单计件", "gen"
+            pz, pe = ("摆摊点位城管检查、食材涨价与天气影响客流", "Street-stall enforcement, food inflation, and weather-hit footfall")
+        else:
+            isco_zh, isco_en = ("8 设备操作与运输人员", "8 Plant/Machine Operators & Drivers")
+            sched, mk = "高峰时段接单计件", "mech"
+            pz, pe = ("算法派单扣款、平台抽成上涨与暴雨配送风险", "Algorithm penalties, rising take-rates, and bad-weather safety risks")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "freelancer":
+        emp = "自由职业·平台零工"
+        sec = "民营互联网与科技"
+        isco_zh, isco_en = ("2 专业技术人员", "2 Professionals")
+        sched = "弹性远程办公"
+        mk = "design" if "交互" in occ_zh else ("cs" if ("开发者" in occ_zh or "测试" in occ_zh) else "mgmt")
+        pz, pe = ("项目续单空窗、自主缴社保压力与需求变更扯皮", "Renewal gaps, self-paid benefits, and scope-creep disputes")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "entrepreneur":
+        emp = "私营企业主·个体户"
+        sec = "民营互联网与科技" if "SaaS" in occ_zh else "民营制造与商贸"
+        isco_zh, isco_en = ("1 经理与管理人员", "1 Managers")
+        sched = "996高压加班" if ("SaaS" in occ_zh or "电商" in occ_zh or "跨境" in occ_zh) else "朝九晚五规律"
+        mk = "cs" if "SaaS" in occ_zh else ("mech" if "工厂" in occ_zh else "mgmt")
+        pz, pe = ("门店房租上涨、客流下滑与现金流回款压力", "Rising rent, softer footfall, and working-capital cash squeeze")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "kol_creator":
+        emp = "自由职业·平台零工"
+        sec = "民营互联网与科技"
+        isco_zh, isco_en = ("2 专业技术人员", "2 Professionals")
+        sched = "弹性远程办公"
+        mk = "cs" if ("科技" in occ_zh or "AIGC" in occ_zh) else "comm"
+        pz, pe = ("平台算法限流焦虑、内容同质化与商单压价", "Algorithm reach volatility, creative burnout, and sponsor rate cuts")
+        return emp, sec, isco_zh, isco_en, sched, pz, pe, mk
+
+    if role == "policymaker":
+        return ("全职在职", "机关事业单位", "1 经理与管理人员", "1 Managers", "朝九晚五规律",
+                "多目标权衡、财政约束与政策外溢问责压力", "Balancing fiscal limits, public trade-offs, and policy spillovers", "pub")
+    if role == "regulator":
+        return ("全职在职", "机关事业单位", "2 专业技术人员", "2 Professionals", "朝九晚五规律",
+                "抽检督查人力有限与舆情合规问责压力", "Limited inspection manpower alongside public accountability", "law")
+    if role == "civil_servant":
+        return ("全职在职", "机关事业单位", "4 办事人员与行政支持", "4 Clerical Support Workers", "朝九晚五规律",
+                "体制内稳定但晋升缓慢，一线群众协调压力大", "Stable role with slow promotion and grassroots service friction", "pub")
+    if role == "doctor":
+        sched = "医护/厂区三班倒" if ("急诊" in occ_zh or "儿科" in occ_zh or "心内" in occ_zh) else "朝九晚五规律"
+        return ("全职在职", "医疗教育机构", "2 专业技术人员", "2 Professionals", sched,
+                "夜班排班紧凑且医患沟通与医保控费压力大", "Tight shifts, doctor-patient tension, and reimbursement caps", "med")
+    if role == "educator":
+        sched = "朝九晚五规律" if "教授" not in occ_zh else "弹性远程办公"
+        return ("全职在职", "医疗教育机构", "2 专业技术人员", "2 Professionals", sched,
+                "升学/科研双考核与家校高频沟通耗能", "Dual teaching/research metrics and demanding parent communication", "edu")
+    if role == "community_organizer":
+        sec = "机关事业单位" if "居委会" in occ_zh else ("民营制造与商贸" if "业主" in occ_zh else "机关事业单位")
+        isco_zh, isco_en = ("5 服务与销售人员", "5 Service & Sales Workers")
+        return ("全职在职", sec, isco_zh, isco_en, "朝九晚五规律",
+                "邻里诉求众口难调与公益协调费力不讨好", "Mediating competing resident demands with modest authority", "pub")
+    if role == "public_service_worker":
+        sec = "医疗教育机构" if ("图书馆" in occ_zh or "高校" in occ_zh) else ("国有企业" if "公交" in occ_zh else "机关事业单位")
+        if "公交" in occ_zh:
+            isco_zh, isco_en, sched = "8 设备操作与运输人员", "8 Plant/Machine Operators & Drivers", "医护/厂区三班倒"
+        elif "环卫" in occ_zh:
+            isco_zh, isco_en, sched = "9 基础服务与简单劳动", "9 Elementary Occupations", "医护/厂区三班倒"
+        elif "食堂" in occ_zh:
+            isco_zh, isco_en, sched = "5 服务与销售人员", "5 Service & Sales Workers", "医护/厂区三班倒"
+        else:
+            isco_zh, isco_en, sched = "4 办事人员与行政支持", "4 Clerical Support Workers", "朝九晚五规律"
+        return ("全职在职", sec, isco_zh, isco_en, sched,
+                "客流高峰超负荷与预算刚性下的服务口碑压力", "Peak-hour congestion and service complaints on tight budgets", "gen")
+    if role == "banker":
+        sec = "国有企业" if any(k in occ_zh for k in ("商业银行", "农商行", "城商行")) else "民营互联网与科技"
+        mk = "fin"
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", "朝九晚五规律",
+                "存款揽储指标、不良率风控与合规问责", "Deposit targets, NPL risk exposure, and regulatory audits", mk)
+    if role == "investor":
+        if "量化" in occ_zh or "VC" in occ_zh:
+            emp, sec, sched = "全职在职", "民营互联网与科技", "996高压加班"
+            pz, pe = ("净值回撤考核、资金募集压力与流动性突变风险", "Drawdown metrics, fundraising pressure, and liquidity shocks")
+        else:
+            emp, sec, sched = "自由职业·平台零工", "民营互联网与科技", "弹性远程办公"
+            pz, pe = ("市场剧烈波动带来的本金回撤与情绪内耗", "Capital drawdown risk and emotional fatigue from volatility")
+        return emp, sec, "2 专业技术人员", "2 Professionals", sched, pz, pe, "fin"
+    if role == "executive":
+        sec = "国有企业" if "银行" in occ_zh else ("医疗教育机构" if "医疗" in occ_zh else ("民营制造与商贸" if ("制造" in occ_zh or "餐饮" in occ_zh) else "民营互联网与科技"))
+        mk = "fin" if ("CFO" in occ_zh or "银行" in occ_zh) else "mgmt"
+        return ("全职在职", sec, "1 经理与管理人员", "1 Managers", "996高压加班",
+                "现金跑道、降本增效指标与核心人才留存博弈", "Cash runway, margin targets, and retaining key talent", mk)
+    if role in ("firm_manager", "middle_manager"):
+        sec = "民营互联网与科技" if any(k in occ_zh for k in ("互联网", "研发", "数据中心", "增长")) else "民营制造与商贸"
+        sched = "996高压加班" if ("互联网" in occ_zh or "研发" in occ_zh or "咨询" in occ_zh) else "朝九晚五规律"
+        mk = "cs" if ("研发" in occ_zh or "数据中心" in occ_zh) else "mgmt"
+        return ("全职在职", sec, "1 经理与管理人员", "1 Managers", sched,
+                "夹在高层KPI降本与下属士气流失间的双重压力", "Sandwiched between top-down cuts and team morale erosion", mk)
+    if role == "hr_admin":
+        sec = "民营互联网与科技" if "科技" in occ_zh else "民营制造与商贸"
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", "朝九晚五规律",
+                "裁员/调薪安抚情绪与招聘到岗率KPI考核", "Managing layoff/pay friction alongside hiring KPIs", "mgmt")
+    if role == "senior_specialist":
+        if "护士长" in occ_zh:
+            return ("全职在职", "医疗教育机构", "2 专业技术人员", "2 Professionals", "医护/厂区三班倒",
+                    "科室排班缺人、质控检查与护理团队倦怠", "Nursing shortages, QA audits, and team burnout", "med")
+        if "特级技师" in occ_zh:
+            return ("全职在职", "国有企业", "7 工艺与相关技工", "7 Craft & Related Trades Workers", "医护/厂区三班倒",
+                    "精密良品率交付节点与老带新技工断层", "Tight precision-yield deadlines and apprentice shortages", "mech")
+        sec = "民营互联网与科技" if any(k in occ_zh for k in ("架构师", "AI", "算法")) else "民营制造与商贸"
+        mk = "cs" if ("架构师" in occ_zh or "AI" in occ_zh) else ("law" if "法务" in occ_zh else ("fin" if "财务" in occ_zh else "med"))
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", "朝九晚五规律",
+                "核心技术兜底责任与跨部门无休止评审消耗", "On-call reliability ownership and endless review meetings", mk)
+    if role == "open_source_maintainer":
+        return ("全职在职", "民营互联网与科技", "2 专业技术人员", "2 Professionals", "弹性远程办公",
+                "社区海量 Issue 维护倦怠与商业赞助不确定性", "Maintainer burnout from endless issues and unstable funding", "cs")
+    if role in ("employee", "informal_leader"):
+        sec = "民营制造与商贸" if any(k in occ_zh for k in ("制造", "工业", "快消", "外企")) else "民营互联网与科技"
+        sched = "996高压加班" if any(k in occ_zh for k in ("互联网", "研发", "产品", "售前", "沙龙")) else "朝九晚五规律"
+        mk = "design" if ("设计" in occ_zh) else ("fin" if "财务" in occ_zh else ("cs" if any(k in occ_zh for k in ("开发", "测试", "研发", "工程师")) else "mgmt"))
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", sched,
+                "35岁裁员焦虑与季度KPI考核，兼顾通勤耗能", "Mid-career layoff fears, quarterly KPIs, and long commutes", mk)
+    if role == "journalist":
+        sec = "机关事业单位" if ("官媒" in occ_zh or "政务" in occ_zh) else "民营互联网与科技"
+        sched = "弹性远程办公" if ("专栏" in occ_zh or "播客" in occ_zh) else "朝九晚五规律"
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", sched,
+                "突发截稿时效、事实核查压力与流量指标冲突", "Breaking deadlines, verification rigor, and traffic KPIs", "comm")
+    if role == "fact_checker":
+        sec = "医疗教育机构" if any(k in occ_zh for k in ("高校", "医院")) else "民营互联网与科技"
+        mk = "med" if ("医院" in occ_zh or "营养" in occ_zh) else ("law" if "法学" in occ_zh else "comm")
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", "弹性远程办公",
+                "辟谣跑不过谣言传播速度与网络攻击私信干扰", "Exhaustion chasing viral rumors and hostile comment pushback", mk)
+    if role == "media_operator":
+        return ("全职在职", "民营互联网与科技", "2 专业技术人员", "2 Professionals", "996高压加班",
+                "点击率/留存率日报压力与舆情突发凌晨应急", "Daily CTR/retention targets and late-night crisis response", "comm")
+    if role == "union_civic_member":
+        sec = "医疗教育机构" if "期刊" in occ_zh else ("国有企业" if "工人" in occ_zh else "机关事业单位")
+        mk = "edu" if ("期刊" in occ_zh or "学会" in occ_zh) else "pub"
+        return ("全职在职", sec, "2 专业技术人员", "2 Professionals", "朝九晚五规律",
+                "自治组织资金有限、审稿/协调志愿成本偏高", "Tight NGO/society budgets and unpaid coordination fatigue", mk)
+
+    # General household_worker, consumer, patient (working), media_audience, vocal_commenter, silent_lurker, community_connector, brand_advocate
+    if "外来务工建筑工" in occ_zh:
+        return ("全职在职", "民营制造与商贸", "7 工艺与相关技工", "7 Craft & Related Trades Workers", "医护/厂区三班倒",
+                "工期赶进度、异地医保报销不便与工程尾款拖欠", "Heavy site schedules, cross-province medical claims, and late pay", "mech")
+    if "便利店" in occ_zh:
+        return ("私营企业主·个体户", "民营制造与商贸", "5 服务与销售人员", "5 Service & Sales Workers", "医护/厂区三班倒",
+                "门店房租上涨与夜间守店时长拉长", "Rising shop rent and exhausting late-night counter hours", "mgmt")
+    if "全职家庭主理人" in occ_zh:
+        return ("自由职业·平台零工", "高校/无固定单位", "5 服务与销售人员", "5 Service & Sales Workers", "弹性远程办公",
+                "家庭开支精打细算、育儿接送与无偿照护隐形疲劳", "Managing tight household budgets and invisible care load", "gen")
+    if "银行柜面" in occ_zh:
+        return ("全职在职", "国有企业", "4 办事人员与行政支持", "4 Clerical Support Workers", "朝九晚五规律",
+                "窗口服务投诉考核与理财/开卡交叉营销指标", "Counter service metrics and cross-sell quotas", "fin")
+    if any(k in occ_zh for k in ("产线", "封装", "维修工", "技术员")):
+        return ("全职在职", "民营制造与商贸", "7 工艺与相关技工", "7 Craft & Related Trades Workers", "医护/厂区三班倒",
+                "产线倒班熬夜、计件良品率考核与薪资涨幅放缓", "Rotating plant shifts, yield quotas, and flat wage growth", "mech")
+    if "体制内" in occ_zh or "事业单位" in occ_zh:
+        return ("全职在职", "机关事业单位", "4 办事人员与行政支持", "4 Clerical Support Workers", "朝九晚五规律",
+                "体制内稳定但晋升缓慢，兼顾家庭开支平衡", "Stable yet slow-track role balancing household obligations", "pub")
+    if any(k in occ_zh for k in ("互联网", "市场部", "设计师", "买手", "数码")):
+        sched = "996高压加班" if "互联网" in occ_zh else "朝九晚五规律"
+        mk = "design" if "设计" in occ_zh else "comm"
+        return ("全职在职", "民营互联网与科技", "2 专业技术人员", "2 Professionals", sched,
+                "季度KPI冲刺、通勤疲惫与行业缩编担忧", "Quarterly KPI sprints, long commutes, and sector downsizing", mk)
+    if any(k in occ_zh for k in ("外企", "总监")):
+        return ("全职在职", "民营制造与商贸", "1 经理与管理人员", "1 Managers", "朝九晚五规律",
+                "全球总部成本审视与业务增长承压", "HQ cost scrutiny paired with regional growth targets", "mgmt")
+    if "调度员" in occ_zh or "单证" in occ_zh or "店长助理" in occ_zh or "会计" in occ_zh:
+        isco_zh, isco_en = ("4 办事人员与行政支持", "4 Clerical Support Workers") if "会计" in occ_zh or "单证" in occ_zh else ("3 技术员与助理专业人员", "3 Technicians & Associate Professionals")
+        return ("全职在职", "民营制造与商贸", isco_zh, isco_en, "朝九晚五规律",
+                "排班高峰、账期对账琐碎与通胀下家庭支出上涨", "Peak-hour coordination and rising household bills", "fin" if "会计" in occ_zh else "mgmt")
+    # Default realistic urban worker
+    sec = "国有企业" if age >= 42 else "民营制造与商贸"
+    return ("全职在职", sec, "4 办事人员与行政支持", "4 Clerical Support Workers", "朝九晚五规律",
+            "房贷/租房刚性开支与日常通勤绩效考核压力", "Fixed housing costs alongside steady commute and KPI demands", "gen")
+
+
+MAJOR_MAP: dict[str, tuple[str, str]] = {
+    "med": ("临床医学与公共卫生", "Clinical Medicine & Public Health"),
+    "fin": ("金融与会计", "Finance & Accounting"),
+    "cs": ("计算机与软件工程", "Computer Science & Software Eng."),
+    "comm": ("汉语言与新闻传播", "Chinese Literature & Journalism"),
+    "mech": ("机械制造与自动化", "Mechanical Mfg. & Automation"),
+    "mgmt": ("工商管理", "Business Administration"),
+    "agri": ("农业与实用技能", "Agriculture & Practical Skills"),
+    "law": ("法学与公共治理", "Law & Public Governance"),
+    "pub": ("公共管理与社会学", "Public Admin. & Sociology"),
+    "edu": ("教育学与师范", "Education & Pedagogy"),
+    "design": ("视觉传达与工业设计", "Visual & Industrial Design"),
+    "econ": ("经济学与统计学", "Economics & Statistics"),
+    "gen": ("综合文理与实用技能", "General Studies & Practical Skills"),
+}
+
+
+def assign_school_fields(
+    education: str,
+    age: int,
+    occ_zh: str,
+    is_student: bool,
+    is_retiree: bool,
+    hh: str,
+    major_key: str,
+    media_channel: str,
+    s2_rate: float,
+) -> tuple[str, str, str, str, str, str]:
+    """Return (school_status_zh/en, major_background_zh/en, info_learning_habit_zh/en)."""
+    maj_zh, maj_en = MAJOR_MAP[major_key]
+
+    if is_student:
+        if education == "Doctorate":
+            ss_zh, ss_en = "双一流高校博士在读·科研冲刺", "PhD Candidate · Research Sprint"
+        elif education == "Master":
+            ss_zh, ss_en = "双一流高校在读硕士", "Enrolled Master's Student"
+        elif education == "Vocational":
+            ss_zh, ss_en = "高职院校在读·准备技能考证", "Vocational College · Cert Prep"
+        else:
+            ss_zh, ss_en = "全日制本科在读·备战考研", "Full-Time Undergrad · Grad-Exam Prep"
+    elif is_retiree:
+        if education in ("Bachelor", "Master", "Doctorate"):
+            ss_zh, ss_en = "已退休·老年大学与社区讲座常客", "Retired · Senior-University Regular"
+        else:
+            ss_zh, ss_en = "早年完成学业·注重生活实用经验", "Finished Early · Practical Life Wisdom"
+    elif "应届" in occ_zh:
+        ss_zh, ss_en = "应届毕业生·春招/秋招求职中", "Recent Graduate · Job Hunting"
+    elif "家长群" in occ_zh or "带娃" in occ_zh or "带幼童" in occ_zh or "学区房" in occ_zh or (hh in ("NuclearFamily", "MultiGenFamily", "SingleParent") and 32 <= age <= 47):
+        ss_zh, ss_en = "中小学生家长·活跃于家校群", "K-12 Parent · Active in School Chats"
+    elif education in ("MiddleSchool", "HighSchool"):
+        ss_zh, ss_en = "职业技能培训背景", "Vocational Skills Training Background"
+    elif age <= 34 and s2_rate >= 0.56:
+        ss_zh, ss_en = "职场在职考证/进修中", "Working Professional · Upskilling"
+    else:
+        ss_zh, ss_en = "已毕业多年·保持校友联系", "Alumni · Keeps Peer Network"
+
+    if media_channel == "Financial Terminals & Caixin":
+        ih_zh, ih_en = "常看专业研报与财经播客", "Reads research briefs & finance podcasts"
+    elif media_channel == "Xiaohongshu":
+        ih_zh, ih_en = "习惯在小红书搜攻略避坑", "Searches Xiaohongshu guides to avoid traps"
+    elif media_channel == "Bilibili / Zhihu":
+        ih_zh, ih_en = "常看B站科普与知乎长文核查", "Cross-checks Bilibili explainers & Zhihu essays"
+    elif media_channel == "Academic & Industry Podcasts":
+        ih_zh, ih_en = "听行业深度播客并查原始论文", "Listens to industry podcasts & primary papers"
+    elif media_channel in ("CCTV / Official News Apps", "Local Community Board & TV"):
+        if is_retiree or age >= 55:
+            ih_zh, ih_en = "习惯看电视晚间新闻与社区公告", "Watches evening TV news & community boards"
+        else:
+            ih_zh, ih_en = "常在权威政务号与同事群核实政策", "Checks official gov accounts & peer chats"
+    elif media_channel == "Douyin / Kuaishou":
+        ih_zh, ih_en = "刷抖音短视频了解民生与行情", "Follows Douyin short videos for daily news"
+    else:
+        ih_zh, ih_en = "常在家长群与同事群打听政策", "Checks parent & colleague groups for updates"
+
+    return ss_zh, ss_en, maj_zh, maj_en, ih_zh, ih_en
+
+
+def assign_family_role_and_dependents(
+    gender: str,
+    age: int,
+    marital_zh: str,
+    hh: str,
+    occ_zh: str,
+    city_tier: str,
+    is_student: bool,
+    is_retiree: bool,
+) -> tuple[str, str, int, str, str, str]:
+    """Return (family_role_zh, family_role_en, household_size, dependents_zh, dependents_en, decision_role_zh)."""
+    if is_student:
+        if hh == "CampusDorm":
+            return ("寄宿高校学生", "Campus Dorm Student", 1, "无抚养赡养负担", "No dependents", "独立个人决策" if age >= 21 else "听从父母建议")
+        return ("校外租房研究生", "Off-Campus Grad Student", 1, "无抚养赡养负担", "No dependents", "独立个人决策")
+
+    if is_retiree:
+        if hh == "MultiGenFamily" or "帮带孙辈" in occ_zh:
+            return ("帮带孙辈退休老人", "Grandchild-Caring Retired Senior", 4, "与子女孙辈同住·帮带照料", "Lives with kids · helps raise grandchild", "听从父母建议" if False else "夫妻共同商议" if marital_zh == "已婚" else "独立个人决策")
+        if marital_zh == "已婚":
+            return ("空巢退休老人", "Empty-Nest Retired Couple", 2, "子女成年独立·偶有探望", "Adult kids independent · occasional visits", "夫妻共同商议")
+        return ("独居退休老人", "Solo Empty-Nest Retiree", 1, "独居·偶有子女探望", "Living solo · occasional child visits", "独立个人决策")
+
+    if hh == "SingleYouth":
+        if "求职" in occ_zh or "备考" in occ_zh or "转型" in occ_zh or "返乡寻求" in occ_zh:
+            return ("独居求职青年", "Solo Job-Seeking Youth", 1, "无抚养赡养负担", "No dependents", "独立个人决策" if age >= 25 else "听从父母建议")
+        if "创业" in occ_zh or ("返乡" in occ_zh and city_tier in ("TownRural", "Tier3")):
+            return ("返乡创业青年", "Homecoming Young Entrepreneur", 1, "无子女·父母健在偶有贴补", "No children · light parent support", "独立个人决策")
+        return ("独居职场青年", "Solo Urban Young Professional", 1, "无抚养赡养负担", "No dependents", "独立个人决策" if age >= 25 else "听从父母建议")
+
+    if hh == "YoungCouple":
+        role_zh = "准妈妈·备孕新婚伴侣" if "准妈妈" in occ_zh else "年轻已婚伴侣"
+        role_en = "Expectant Partner in Couple" if "准妈妈" in occ_zh else "Young Married Partner"
+        dep_zh = "即将迎来新生儿·双方父母健在" if "准妈妈" in occ_zh else "无子女·双方父母健在偶有往来"
+        dep_en = "Expecting first child · both parents well" if "准妈妈" in occ_zh else "No kids · light family obligations"
+        return (role_zh, role_en, 2, dep_zh, dep_en, "夫妻共同商议")
+
+    if hh == "SingleParent":
+        kid_zh, kid_en = ("1名学龄前幼儿", "1 preschool child") if age < 33 else (("1名小学子女", "1 primary-school child") if age < 43 else ("1名高中子女", "1 high-school child"))
+        return ("单亲育儿家长", "Single Parent", 2, f"{kid_zh}·独立抚养", f"{kid_en} · sole caregiver", "家庭财务主导者")
+
+    if hh == "EmptyNestSenior":
+        if marital_zh == "已婚":
+            return ("临退休伴侣家庭", "Pre-Retirement Empty-Nest Spouse", 2, "子女已成年独立", "Adult children independent", "夫妻共同商议")
+        return ("中年独居生活者", "Solo Midlife Resident", 1, "独居·无未成年抚养负担", "Living solo · no minor dependents", "独立个人决策")
+
+    if hh == "MultiGenFamily":
+        if age >= 38:
+            fr_zh, fr_en = "照护失能老人的中年顶梁柱", "Midlife Multi-Gen Caregiver Pillar"
+            dep_zh, dep_en = "1名在读子女 + 2位需赡养老人", "1 school-age child + 2 aging parents"
+            dec = "家庭财务主导者" if gender == "Male" else "夫妻共同商议"
+        else:
+            fr_zh, fr_en = ("双职工育儿母亲", "Dual-Income Working Mother") if gender == "Female" else ("三代同堂年轻父亲", "Multi-Gen Young Father")
+            dep_zh, dep_en = "1名幼儿 + 同住父母协助照料", "1 young child + co-residing grandparents"
+            dec = "夫妻共同商议"
+        return (fr_zh, fr_en, 4 if age < 45 else 5, dep_zh, dep_en, dec)
+
+    # NuclearFamily
+    if age < 32:
+        kid_zh, kid_en = "1名学龄前幼儿", "1 preschool child"
+    elif age < 44:
+        kid_zh, kid_en = "1名小学子女 + 2位需赡养父母", "1 primary-school child + 2 aging parents"
+    else:
+        kid_zh, kid_en = "1名中学子女 + 2位需赡养父母", "1 secondary-school child + 2 aging parents"
+    if "主理人" in occ_zh or "采购" in occ_zh or "带娃" in occ_zh or "家长群" in occ_zh:
+        fr_zh = "双职工育儿母亲" if gender == "Female" else "三口之家父亲"
+        fr_en = "Dual-Income Working Mother" if gender == "Female" else "Nuclear-Family Father"
+        dec = "家庭财务主导者" if "户主" in occ_zh else "夫妻共同商议"
+    elif gender == "Male":
+        fr_zh, fr_en = "三口之家父亲", "Nuclear-Family Father"
+        dec = "家庭财务主导者" if (age >= 36 and "户主" in occ_zh) else "夫妻共同商议"
+    else:
+        fr_zh, fr_en = "双职工育儿母亲", "Dual-Income Working Mother"
+        dec = "夫妻共同商议"
+    return (fr_zh, fr_en, 3, kid_zh, kid_en, dec)
+
+
+def compute_monthly_fixed_cost(
+    city_tier: str,
+    housing_zh: str,
+    household_size: int,
+    debt_cny: int,
+    monthly_income_cny: int,
+    emp_zh: str,
+) -> int:
+    """Compute realistic CHFS monthly fixed cost (mortgage/rent + rigid living costs)."""
+    tier_base = {"Tier1": 2400, "Tier2": 1750, "Tier3": 1250, "TownRural": 900}[city_tier]
+    # Per-person household rigid living adjustment (capped so individual's share is realistic)
+    effective_ppl = min(household_size, 3) if emp_zh != "全日制在读" else 1
+    living = tier_base * (0.72 + 0.28 * effective_ppl)
+    if emp_zh == "全日制在读":
+        if housing_zh == "高校宿舍":
+            return _round_clean_cny(clamp(850 + tier_base * 0.22, 900, 1800), 100)
+        return _round_clean_cny(clamp(1600 + tier_base * 0.55, 1600, 3400), 100)
+
+    if housing_zh == "按揭供房中":
+        mortgage = clamp(debt_cny * 0.0049, 1400, 18500)
+        # Ensure mortgage holders strictly pay more than owned-outright peers in same tier
+        raw = living + mortgage
+        if emp_zh == "求职过渡期":
+            raw = min(raw, max(living + 1800, monthly_income_cny * 1.4))
+        return _round_clean_cny(clamp(raw, 2800, 32000), 100)
+    if housing_zh == "整租公寓":
+        rent = {"Tier1": 4200, "Tier2": 2600, "Tier3": 1500, "TownRural": 900}[city_tier]
+        return _round_clean_cny(clamp(living * 0.78 + rent, 1800, 12000), 100)
+    if housing_zh == "合租单间":
+        rent = {"Tier1": 2100, "Tier2": 1350, "Tier3": 800, "TownRural": 500}[city_tier]
+        return _round_clean_cny(clamp(living * 0.68 + rent, 1300, 5800), 100)
+    if housing_zh == "乡镇自建房":
+        return _round_clean_cny(clamp(living * 0.85 + 250, 950, 3600), 100)
+    # 全款自有房 (property fees + utilities + rigid living)
+    prop_fee = {"Tier1": 650, "Tier2": 450, "Tier3": 280, "TownRural": 180}[city_tier]
+    return _round_clean_cny(clamp(living * 0.90 + prop_fee, 1500, 7800), 100)
+
+
+def assign_consumption_and_investment(
+    rng: random.Random,
+    role: str,
+    age: int,
+    emp_zh: str,
+    savings: int,
+    income: int,
+    debt: int,
+    price_sens: float,
+    risk_aversion: float,
+    econ_cap: int,
+    conscientiousness: float,
+) -> tuple[str, str]:
+    if price_sens >= 0.62 or emp_zh in ("全日制在读", "求职过渡期"):
+        cons = "精打细算比价囤券"
+    elif econ_cap >= 66 and risk_aversion <= 0.56 and age <= 48:
+        cons = "品质体验与社交打卡"
+    elif conscientiousness >= 0.68 and (savings >= income * 14 or emp_zh == "已退休"):
+        cons = "极简主义高储蓄"
+    else:
+        cons = "家庭刚需稳健消费"
+
+    if emp_zh == "已退休" or (age >= 60 and risk_aversion >= 0.62):
+        inv = rng.choices(["只存银行定期与大额存单", "稳健货币基金与国债"], weights=[0.74, 0.26])[0]
+    elif savings < 30000 or emp_zh in ("全日制在读", "求职过渡期") or (debt > savings * 2.5 and income < 12000):
+        inv = "现金流紧张暂无理财" if savings < 22000 else "稳健货币基金与国债"
+    elif role in ("investor", "executive", "banker") and econ_cap >= 62:
+        inv = "多元资产配置" if role != "investor" else rng.choices(["A股/偏股基金活跃交易", "多元资产配置"], weights=[0.55, 0.45])[0]
+    elif risk_aversion <= 0.42 and econ_cap >= 55:
+        inv = rng.choices(["A股/偏股基金活跃交易", "多元资产配置"], weights=[0.60, 0.40])[0]
+    elif risk_aversion >= 0.68:
+        inv = rng.choices(["只存银行定期与大额存单", "稳健货币基金与国债"], weights=[0.62, 0.38])[0]
+    else:
+        inv = "稳健货币基金与国债"
+    return cons, inv
+
+
+def assign_social_labels(
+    primary_circle: str,
+    media_channel: str,
+    network_tier: str,
+    bp: dict[str, Any],
+    hh: str,
+    emp_zh: str,
+    age: int,
+) -> tuple[str, str, str, str, str, str]:
+    """Return (offline_circles_zh/en, online_platforms_zh/en, community_role_zh/en)."""
+    c_zh_list: list[str] = []
+    c_en_list: list[str] = []
+    for c_key in [primary_circle] + [c for c in bp["circles"] if c != primary_circle]:
+        zh, en = CIRCLE_ZH_MAP.get(c_key, ("熟人社交群", c_key))
+        if zh not in c_zh_list:
+            c_zh_list.append(zh)
+            c_en_list.append(en)
+        if len(c_zh_list) >= 3:
+            break
+    if emp_zh == "已退休" and "家族群" not in " ".join(c_zh_list):
+        c_zh_list[-1], c_en_list[-1] = "家族亲友群", "Family WeChat"
+    elif emp_zh == "全日制在读" and "老乡群" not in " ".join(c_zh_list) and len(c_zh_list) < 3:
+        c_zh_list.append("老乡群")
+        c_en_list.append("Hometown Peers")
+    elif hh in ("NuclearFamily", "MultiGenFamily") and "小区业主群" not in " ".join(c_zh_list) and len(c_zh_list) == 3:
+        c_zh_list[2], c_en_list[2] = "小区业主群", "Homeowners Group"
+
+    p_zh_list: list[str] = []
+    p_en_list: list[str] = []
+    for m_key in [media_channel] + [m for m in bp["media"] if m != media_channel]:
+        zh, en = PLATFORM_ZH_MAP.get(m_key, ("微信", m_key))
+        if zh not in p_zh_list:
+            p_zh_list.append(zh)
+            p_en_list.append(en)
+        if len(p_zh_list) >= 3:
+            break
+    if len(p_zh_list) < 3:
+        if emp_zh == "已退休":
+            p_zh_list.append("微信家族群")
+            p_en_list.append("Family WeChat")
+        else:
+            p_zh_list.append("微信公众号")
+            p_en_list.append("WeChat Official")
+
+    comm_zh, comm_en = COMMUNITY_ROLE_MAP[network_tier]
+    return (" · ".join(c_zh_list), " · ".join(c_en_list), " + ".join(p_zh_list), " + ".join(p_en_list), comm_zh, comm_en)
+
+
+def assign_health_status(
+    rng: random.Random,
+    age: int,
+    occ_zh: str,
+    work_schedule_zh: str,
+    emp_zh: str,
+    neuroticism: float,
+) -> str:
+    """Strictly coherent health status with zero age/schedule contradictions."""
+    if age >= 68:
+        return rng.choices(["高龄需家属陪诊关注医保", "慢性病管理·定期医院复诊开药"], weights=[0.55, 0.45])[0]
+    if age >= 60 or emp_zh == "已退休":
+        if "慢病" in occ_zh or "高血压" in occ_zh or "配药" in occ_zh:
+            return "慢性病管理·定期医院复诊开药"
+        return rng.choices(["慢性病管理·定期医院复诊开药", "身体健康·定期体检"], weights=[0.62, 0.38])[0]
+    if "术后" in occ_zh or "慢性" in occ_zh:
+        return "慢性病管理·定期医院复诊开药"
+    if "亚健康" in occ_zh or "熬夜" in occ_zh:
+        return "熬夜亚健康·偶发焦虑"
+    if "准妈妈" in occ_zh:
+        return "身体健康·定期体检"
+    if work_schedule_zh in ("996高压加班", "高峰时段接单计件", "医护/厂区三班倒") or (emp_zh == "求职过渡期" and neuroticism >= 0.56):
+        return rng.choices(["熬夜亚健康·偶发焦虑", "身体健康·定期体检"], weights=[0.68, 0.32])[0]
+    if age >= 50:
+        return rng.choices(["身体健康·定期体检", "慢性病管理·定期医院复诊开药"], weights=[0.68, 0.32])[0]
+    return rng.choices(["身体健康·定期体检", "熬夜亚健康·偶发焦虑"], weights=[0.74, 0.26])[0]
+
+
+def build_daily_routine(p: dict[str, Any]) -> tuple[str, str]:
+    """Generate concrete 4-stop ATUS time-anchored trajectory matching life facets."""
+    emp = p["employment_status_zh"]
+    sched = p["work_schedule_zh"]
+    hh = p["household_type"]
+    role = p["role_archetype"]
+    plat_first = p["online_platforms_zh"].split(" + ")[0]
+    plat_en = p["online_platforms_en"].split(" + ")[0]
+    health = p["health_status_zh"]
+
+    if emp == "已退休":
+        med_zh, med_en = ("社区医院复诊开药", "clinic refill visit") if "慢性病" in health or "高龄" in health else ("社区活动室下棋锻炼", "community center walk")
+        if hh == "MultiGenFamily":
+            return (
+                f"06:30 公园晨练买菜 → 09:30 {med_zh} → 16:00 接孙辈做饭 → 19:30 看晚间新闻/家族群",
+                f"06:30 Park walk & groceries → 09:30 {med_en} → 16:00 School pickup & dinner → 19:30 Evening TV & family chat",
+            )
+        return (
+            f"06:30 公园晨练买菜 → 09:30 {med_zh} → 15:30 菜市场比价闲聊 → 19:30 看晚间新闻/家族群",
+            f"06:30 Park walk & groceries → 09:30 {med_en} → 15:30 Market chat → 19:30 Evening TV & family chat",
+        )
+
+    if emp == "全日制在读":
+        return (
+            f"08:00 宿舍出发赶早八 → 12:00 食堂拼单午餐 → 15:00 图书馆自习/实验室 → 22:30 刷{plat_first}/宿舍群",
+            f"08:00 Morning class commute → 12:00 Canteen lunch → 15:00 Library/lab study → 22:30 {plat_en} & dorm chat",
+        )
+
+    if emp == "求职过渡期":
+        return (
+            f"08:30 居家改简历投递 → 13:30 图书馆备考刷题 → 17:30 线上面试/买菜做饭 → 21:30 刷{plat_first}避坑帖",
+            f"08:30 Apply & tailor resume → 13:30 Library prep → 17:30 Interviews & dinner → 21:30 {plat_en} job tips",
+        )
+
+    if role == "farmer":
+        return (
+            f"06:00 田间大棚巡查 → 10:00 合作社农资对接 → 15:00 采收分拣包装 → 20:00 看天气预报刷{plat_first}",
+            f"06:00 Field/greenhouse check → 10:00 Co-op inputs sync → 15:00 Harvest & sorting → 20:00 Weather & {plat_en}",
+        )
+
+    if sched == "高峰时段接单计件":
+        return (
+            f"07:30 早餐后上线抢单 → 11:30 午高峰冲单配送 → 17:30 晚高峰换电接单 → 22:00 骑手群对账刷{plat_first}",
+            f"07:30 Morning log-on → 11:30 Lunch peak rush → 17:30 Dinner peak runs → 22:00 Ledger check & {plat_en}",
+        )
+
+    if sched == "医护/厂区三班倒":
+        place_zh, place_en = ("医院门诊/病房交班", "Hospital shift handoff") if p["work_sector_zh"] == "医疗教育机构" else ("车间产线巡检轮班", "Plant floor shift")
+        return (
+            f"07:00 通勤打卡交班 → 08:30 {place_zh} → 18:00 食堂简餐补觉 → 21:30 看{plat_first}/家校群",
+            f"07:00 Shift check-in → 08:30 {place_en} → 18:00 Quick meal & rest → 21:30 {plat_en} & family chat",
+        )
+
+    if sched == "996高压加班":
+        return (
+            f"08:30 地铁通勤咖啡 → 10:00 工位项目开会评审 → 20:30 园区外卖加班 → 23:00 刷{plat_first}/职场群",
+            f"08:30 Metro & coffee → 10:00 Office sprint & reviews → 20:30 Late desk dinner → 23:00 {plat_en} & peer chat",
+        )
+
+    if sched == "弹性远程办公":
+        return (
+            f"09:00 居家打开工作台 → 13:30 线上会议/写稿复盘 → 17:30 社区咖啡馆散步 → 21:30 刷{plat_first}互动",
+            f"09:00 Home desk start → 13:30 Remote syncs & craft → 17:30 Cafe walk break → 21:30 {plat_en} posting",
+        )
+
+    # 朝九晚五规律
+    if hh in ("NuclearFamily", "MultiGenFamily", "SingleParent"):
+        return (
+            f"07:30 居家送娃通勤 → 09:00 写字楼办公 → 18:30 商超采购做饭 → 21:30 刷{plat_first}/业主群",
+            f"07:30 School drop-off → 09:00 Office workday → 18:30 Grocery & dinner → 21:30 {plat_en} & HOA chat",
+        )
+    return (
+        f"08:00 地铁早餐通勤 → 09:00 单位例行办公 → 18:30 健身/商超采购 → 21:30 刷{plat_first}/朋友群",
+        f"08:00 Commute & breakfast → 09:00 Office routine → 18:30 Gym or groceries → 21:30 {plat_en} & chats",
+    )
+
+
+def build_personality_summary(
+    openness: float,
+    conscientiousness: float,
+    extraversion: float,
+    agreeableness: float,
+    neuroticism: float,
+    risk_aversion: float,
+    s2_rate: float,
+    price_sens: float,
+    network_tier: str,
+) -> tuple[str, str]:
+    """Plain-language human personality tag grounded in OCEAN + behavioral metrics."""
+    if network_tier == "peripheral" and extraversion <= 0.42:
+        return ("低调内敛·习惯冷眼旁观", "Reserved & observant lurker")
+    if s2_rate >= 0.72 and conscientiousness >= 0.68:
+        return ("理性克制·凡事查证数据", "Analytical · verifies data first")
+    if neuroticism >= 0.60 and price_sens >= 0.58:
+        return ("敏感细致·易受涨价与谣言影响", "Sensitive · reactive to prices & rumors")
+    if extraversion >= 0.70 and agreeableness >= 0.58:
+        return ("热心健谈·喜欢种草分享", "Warm & outgoing sharer")
+    if risk_aversion <= 0.34 and openness >= 0.68:
+        return ("敢拼爱闯·拥抱变化与机会", "Bold & change-seeking")
+    if risk_aversion >= 0.68:
+        return ("审慎务实·偏爱确定性", "Cautious & pragmatic · favors certainty")
+    if agreeableness >= 0.68:
+        return ("温和顾家·看重熟人信任", "Gentle & family-minded")
+    if openness >= 0.70:
+        return ("独立主见·反感盲从跟风", "Independent-minded skeptic")
+    return ("务实稳健·量入为出看口碑", "Balanced & practical decision-maker")
 
 
 def pick_unique_name(
@@ -1802,7 +3002,7 @@ def pick_unique_name(
 ) -> tuple[str, str]:
     cohort = "elder" if age >= 55 else ("mid" if age >= 35 else "youth")
     given_pool = GIVEN_NAMES[cohort][gender]
-    for _ in range(500):
+    for _ in range(800):
         s_zh, s_en = rng.choice(SURNAMES)
         g_zh, g_en = rng.choice(given_pool)
         n_zh = f"{s_zh}{g_zh}"
@@ -1833,6 +3033,462 @@ def _round_clean_cny(val: float, step: int) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Relational Household Linker (Exact F001–F165, 0 Contradictions)
+# ---------------------------------------------------------------------------
+def assign_households(personas: list[dict[str, Any]], rng: random.Random, target_households: int = TARGET_HOUSEHOLDS) -> None:
+    """Link compatible individuals into multi-person households so unique households == 165."""
+    merges_needed = len(personas) - target_households
+    assigned_group: dict[int, int] = {}
+    groups: list[list[int]] = []
+
+    def _is_eligible_for_link(idx: int) -> bool:
+        p = personas[idx]
+        if p["employment_status_zh"] == "全日制在读":
+            return False
+        if p["household_type"] in ("CampusDorm", "SingleYouth", "SingleParent"):
+            return False
+        return True
+
+    def _harmonize_housing(idxs: list[int]) -> None:
+        members = [personas[i] for i in idxs]
+        city_tier = members[0]["city_tier"]
+        has_retiree = any(m["employment_status_zh"] == "已退休" or m["age"] >= 60 for m in members)
+        if has_retiree:
+            chosen_zh = "乡镇自建房" if city_tier == "TownRural" else "全款自有房"
+        else:
+            # Prefer a housing status already present among members
+            counts = Counter(m["housing_status_zh"] for m in members)
+            chosen_zh = counts.most_common(1)[0][0]
+            if city_tier in ("Tier1", "Tier2") and chosen_zh == "乡镇自建房":
+                chosen_zh = "按揭供房中"
+            if chosen_zh == "高校宿舍":
+                chosen_zh = "整租公寓"
+        for m in members:
+            prev_housing = m["housing_status_zh"]
+            m["housing_status_zh"] = chosen_zh
+            m["housing_status_en"] = HOUSING_EN[chosen_zh]
+            if chosen_zh == "按揭供房中" and m["debt_cny"] < 60000:
+                # Realistic co-signed mortgage share
+                floor = {"Tier1": 220000, "Tier2": 160000, "Tier3": 110000, "TownRural": 75000}[city_tier]
+                m["debt_cny"] = _round_clean_cny(max(floor, m["monthly_income_cny"] * rng.uniform(10, 18)), 10000)
+            elif prev_housing == "按揭供房中" and chosen_zh in ("全款自有房", "乡镇自建房"):
+                # Clear old mortgage balance when harmonized into an owned-outright multi-gen family home
+                if m["employment_status_zh"] == "已退休":
+                    m["debt_cny"] = 0
+                else:
+                    m["debt_cny"] = _round_clean_cny(min(m["debt_cny"], 80000), 10000) if rng.random() < 0.25 else 0
+
+    def _harmonize_group(idxs: list[int]) -> None:
+        members = [personas[i] for i in idxs]
+        # Shared city & tier
+        anchor = members[0]
+        city_zh, city_en = anchor["city_zh"], anchor["city_en"]
+        for m in members:
+            m["city_zh"] = city_zh
+            m["city_en"] = city_en
+        # Shared household_type & household_size
+        hh = anchor["household_type"]
+        if any(m["household_type"] == "MultiGenFamily" for m in members):
+            hh = "MultiGenFamily"
+        min_size = max(len(members), max(m["household_size"] for m in members))
+        if hh == "EmptyNestSenior":
+            hh_size = max(2, len(members))
+        elif hh == "YoungCouple":
+            hh_size = max(2, len(members))
+        elif hh == "NuclearFamily":
+            hh_size = max(3, min_size)
+        else:
+            hh_size = min(6, max(4, min_size))
+        for m in members:
+            m["household_type"] = hh
+            m["household_size"] = hh_size
+        _harmonize_housing(idxs)
+        # Ensure married couples don't both claim sole financial dictatorship, and harmonize spouses' dependents & family roles
+        married_adults = [m for m in members if m["marital_status_zh"] == "已婚" and m["employment_status_zh"] != "已退休"]
+        if len(married_adults) >= 2:
+            if all(m["family_decision_role_zh"] == "家庭财务主导者" for m in married_adults):
+                married_adults[1]["family_decision_role_zh"] = "夫妻共同商议"
+                married_adults[1]["family_decision_role_en"] = DECISION_ROLE_EN["夫妻共同商议"]
+            for m in married_adults:
+                if m["family_decision_role_zh"] == "独立个人决策":
+                    m["family_decision_role_zh"] = "夫妻共同商议"
+                    m["family_decision_role_en"] = DECISION_ROLE_EN["夫妻共同商议"]
+            # Determine child age stage from the younger working spouse so BOTH spouses' ages are biologically coherent
+            min_sp_age = min(m["age"] for m in married_adults)
+            if hh == "MultiGenFamily":
+                if min_sp_age < 32:
+                    shared_dep_zh, shared_dep_en = ("1名幼儿 + 同住父母协助照料", "1 young child + co-residing parents")
+                else:
+                    shared_dep_zh, shared_dep_en = ("1名在读子女 + 2位需赡养老人", "1 school-age child + 2 aging parents")
+            elif hh == "NuclearFamily":
+                if min_sp_age < 31:
+                    shared_dep_zh, shared_dep_en = ("1名学龄前幼儿 + 2位需赡养父母", "1 preschool child + 2 aging parents")
+                elif min_sp_age < 43:
+                    shared_dep_zh, shared_dep_en = ("1名小学子女 + 2位需赡养父母", "1 primary-school child + 2 aging parents")
+                else:
+                    shared_dep_zh, shared_dep_en = ("1名中学子女 + 2位需赡养父母", "1 secondary-school child + 2 aging parents")
+            else:
+                lead = max(married_adults, key=lambda x: x["age"])
+                shared_dep_zh, shared_dep_en = lead["dependents_zh"], lead["dependents_en"]
+            for m in married_adults:
+                m["dependents_zh"] = shared_dep_zh
+                m["dependents_en"] = shared_dep_en
+                if hh == "MultiGenFamily" and "三口之家" in m["family_role_zh"]:
+                    m["family_role_zh"] = "照护失能老人的中年顶梁柱" if m["age"] >= 38 else ("三代同堂年轻父亲" if m["gender"] == "Male" else "双职工育儿母亲")
+                    m["family_role_en"] = "Midlife Multi-Gen Caregiver Pillar" if m["age"] >= 38 else ("Multi-Gen Young Father" if m["gender"] == "Male" else "Dual-Income Working Mother")
+                elif hh == "NuclearFamily" and ("三代同堂" in m["family_role_zh"] or "失能老人" in m["family_role_zh"]):
+                    m["family_role_zh"] = "三口之家父亲" if m["gender"] == "Male" else "双职工育儿母亲"
+                    m["family_role_en"] = "Nuclear-Family Father" if m["gender"] == "Male" else "Dual-Income Working Mother"
+        elif len(married_adults) == 1 and hh == "MultiGenFamily":
+            m = married_adults[0]
+            if "三口之家" in m["family_role_zh"]:
+                m["family_role_zh"] = "照护失能老人的中年顶梁柱" if m["age"] >= 38 else ("三代同堂年轻父亲" if m["gender"] == "Male" else "双职工育儿母亲")
+                m["family_role_en"] = "Midlife Multi-Gen Caregiver Pillar" if m["age"] >= 38 else ("Multi-Gen Young Father" if m["gender"] == "Male" else "Dual-Income Working Mother")
+            if "老人" not in m["dependents_zh"] and "父母" not in m["dependents_zh"]:
+                m["dependents_zh"] = "1名在读子女 + 同住父母协助照料"
+                m["dependents_en"] = "1 school-age child + co-residing parents"
+
+    def _merge(a: int, b: int) -> None:
+        ga = assigned_group.get(a)
+        gb = assigned_group.get(b)
+        if ga is None and gb is None:
+            gid = len(groups)
+            groups.append([a, b])
+            assigned_group[a] = gid
+            assigned_group[b] = gid
+        elif ga is not None and gb is None:
+            groups[ga].append(b)
+            assigned_group[b] = ga
+        elif ga is None and gb is not None:
+            groups[gb].append(a)
+            assigned_group[a] = gb
+        elif ga != gb:
+            groups[ga].extend(groups[gb])
+            for idx in groups[gb]:
+                assigned_group[idx] = ga
+            groups[gb] = []
+
+    merges_done = 0
+
+    def _can_pair_married_couple(i: int, j: int, max_age_gap: int, allow_same_hh_relax: bool = False) -> bool:
+        if i == j or i in assigned_group or j in assigned_group:
+            return False
+        pi, pj = personas[i], personas[j]
+        if not (_is_eligible_for_link(i) and _is_eligible_for_link(j)):
+            return False
+        if pi["city_tier"] != pj["city_tier"]:
+            return False
+        if pi["marital_status_zh"] != "已婚" or pj["marital_status_zh"] != "已婚":
+            return False
+        if pi["gender"] == pj["gender"]:
+            return False
+        if abs(pi["age"] - pj["age"]) > max_age_gap:
+            return False
+        ret_i = pi["employment_status_zh"] == "已退休"
+        ret_j = pj["employment_status_zh"] == "已退休"
+        if ret_i != ret_j:
+            return False
+        if not allow_same_hh_relax and pi["household_type"] != pj["household_type"]:
+            return False
+        if allow_same_hh_relax:
+            # Only relax between NuclearFamily and MultiGenFamily
+            if {pi["household_type"], pj["household_type"]} - {"NuclearFamily", "MultiGenFamily"}:
+                return False
+        return True
+
+    # Pass 1: Intergenerational MultiGenFamily links (retiree >= 60 + married adult 30-50)
+    retirees_mg = [i for i, p in enumerate(personas) if _is_eligible_for_link(i) and p["employment_status_zh"] == "已退休" and p["household_type"] == "MultiGenFamily"]
+    adults_mg = [i for i, p in enumerate(personas) if _is_eligible_for_link(i) and p["employment_status_zh"] != "已退休" and p["household_type"] == "MultiGenFamily" and 30 <= p["age"] <= 52]
+    for ri in retirees_mg:
+        if merges_done >= merges_needed:
+            break
+        candidates = [
+            ai for ai in adults_mg
+            if ai not in assigned_group and ri not in assigned_group
+            and personas[ai]["city_tier"] == personas[ri]["city_tier"]
+            and personas[ri]["age"] - personas[ai]["age"] >= 21
+        ]
+        if candidates:
+            candidates.sort(key=lambda ai: (0 if personas[ai]["name_zh"][0] == personas[ri]["name_zh"][0] else 1, abs((personas[ri]["age"] - personas[ai]["age"]) - 27)))
+            _merge(ri, candidates[0])
+            merges_done += 1
+
+    # Pass 2: Same-tier, same-household_type married couples (strict age gap <= 10)
+    eligible = [i for i in range(len(personas)) if _is_eligible_for_link(i) and i not in assigned_group]
+    rng.shuffle(eligible)
+    for gap, relax in ((6, False), (12, False), (10, True)):
+        for i in eligible:
+            if merges_done >= merges_needed:
+                break
+            if i in assigned_group:
+                continue
+            for j in eligible:
+                if _can_pair_married_couple(i, j, max_age_gap=gap, allow_same_hh_relax=relax):
+                    _merge(i, j)
+                    merges_done += 1
+                    break
+
+    # Pass 3: Add a 3rd compatible spouse to existing 2-person MultiGenFamily groups (if more merges needed)
+    if merges_done < merges_needed:
+        for gid, grp in enumerate(groups):
+            if merges_done >= merges_needed:
+                break
+            if len(grp) != 2:
+                continue
+            members = [personas[i] for i in grp]
+            if not any(m["household_type"] == "MultiGenFamily" for m in members):
+                continue
+            adult = next((m for m in members if m["employment_status_zh"] != "已退休" and m["marital_status_zh"] == "已婚"), None)
+            if adult is None:
+                continue
+            for j in eligible:
+                if j in assigned_group:
+                    continue
+                pj = personas[j]
+                if (
+                    pj["city_tier"] == adult["city_tier"]
+                    and pj["marital_status_zh"] == "已婚"
+                    and pj["employment_status_zh"] != "已退休"
+                    and pj["gender"] != adult["gender"]
+                    and pj["household_type"] in ("MultiGenFamily", "NuclearFamily")
+                    and abs(pj["age"] - adult["age"]) <= 10
+                ):
+                    _merge(grp[0], j)
+                    merges_done += 1
+                    break
+
+    # Pass 4: Same-tier YoungCouple/NuclearFamily/MultiGenFamily married adult pairing (broader gap up to 16)
+    if merges_done < merges_needed:
+        for i in eligible:
+            if merges_done >= merges_needed:
+                break
+            if i in assigned_group:
+                continue
+            for j in eligible:
+                if i == j or j in assigned_group:
+                    continue
+                pi, pj = personas[i], personas[j]
+                if (
+                    pi["city_tier"] == pj["city_tier"]
+                    and pi["marital_status_zh"] == "已婚"
+                    and pj["marital_status_zh"] == "已婚"
+                    and pi["employment_status_zh"] != "已退休"
+                    and pj["employment_status_zh"] != "已退休"
+                    and pi["gender"] != pj["gender"]
+                    and pi["household_type"] in ("YoungCouple", "NuclearFamily", "MultiGenFamily")
+                    and pj["household_type"] in ("YoungCouple", "NuclearFamily", "MultiGenFamily")
+                    and abs(pi["age"] - pj["age"]) <= 16
+                ):
+                    # Align to NuclearFamily if either has children
+                    if "NuclearFamily" in (pi["household_type"], pj["household_type"]):
+                        pi["household_type"] = "NuclearFamily"
+                        pj["household_type"] = "NuclearFamily"
+                    _merge(i, j)
+                    merges_done += 1
+                    break
+
+    # Pass 5: Absolute fallback — add spouse/kin into existing 2-person married households of same city_tier
+    if merges_done < merges_needed:
+        for gid, grp in enumerate(groups):
+            if merges_done >= merges_needed:
+                break
+            if len(grp) != 2:
+                continue
+            anchor = personas[grp[0]]
+            if anchor["household_type"] not in ("NuclearFamily", "MultiGenFamily"):
+                continue
+            for j in eligible:
+                if j in assigned_group:
+                    continue
+                pj = personas[j]
+                if (
+                    pj["city_tier"] == anchor["city_tier"]
+                    and pj["employment_status_zh"] == "已退休"
+                    and all(personas[m]["employment_status_zh"] != "已退休" for m in grp)
+                    and pj["age"] - min(personas[m]["age"] for m in grp) >= 20
+                ):
+                    _merge(grp[0], j)
+                    merges_done += 1
+                    break
+
+    # Pass 6: Same-tier unlinked married adults (relax only gender if truly imbalanced)
+    if merges_done < merges_needed:
+        unlinked_married = [
+            i for i in range(len(personas))
+            if i not in assigned_group and _is_eligible_for_link(i)
+            and personas[i]["marital_status_zh"] == "已婚"
+            and personas[i]["employment_status_zh"] != "已退休"
+        ]
+        # Pair by matching city_tier and closest age
+        for i in unlinked_married:
+            if merges_done >= merges_needed:
+                break
+            if i in assigned_group:
+                continue
+            for j in unlinked_married:
+                if i == j or j in assigned_group:
+                    continue
+                if personas[i]["city_tier"] == personas[j]["city_tier"] and abs(personas[i]["age"] - personas[j]["age"]) <= 12:
+                    _merge(i, j)
+                    merges_done += 1
+                    break
+
+    # Harmonize every multi-person household group
+    for grp in groups:
+        if len(grp) >= 2:
+            _harmonize_group(grp)
+
+    # Number households sequentially F001..F165 by first appearance (P001..P240)
+    gid_to_fid: dict[int, str] = {}
+    fid_counter = 1
+    for i, p in enumerate(personas):
+        gid = assigned_group.get(i)
+        if gid is None:
+            p["household_id"] = f"F{fid_counter:03d}"
+            fid_counter += 1
+        else:
+            if gid not in gid_to_fid:
+                gid_to_fid[gid] = f"F{fid_counter:03d}"
+                fid_counter += 1
+            p["household_id"] = gid_to_fid[gid]
+
+
+# ---------------------------------------------------------------------------
+# Strict Coherence Auditor (must return [] before saving)
+# ---------------------------------------------------------------------------
+def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
+    errors: list[str] = []
+    time_arrow_re = re.compile(r"^\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+$")
+
+    by_hh: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for p in personas:
+        pid = p["persona_id"]
+        age = p["age"]
+        emp = p["employment_status_zh"]
+        sched = p["work_schedule_zh"]
+        housing = p["housing_status_zh"]
+        hh = p["household_type"]
+        marital = p["marital_status_zh"]
+        health = p["health_status_zh"]
+        occ = p["occupation_zh"]
+        role = p["role_archetype"]
+        by_hh[p["household_id"]].append(p)
+
+        # Student rules
+        if emp == "全日制在读":
+            if age > 30:
+                errors.append(f"{pid}: student age {age} > 30")
+            if sched != "高校课表弹性":
+                errors.append(f"{pid}: student wrong schedule '{sched}'")
+            if hh == "CampusDorm" and housing != "高校宿舍":
+                errors.append(f"{pid}: CampusDorm must have 高校宿舍, got {housing}")
+            if housing == "按揭供房中":
+                errors.append(f"{pid}: student cannot have mortgage")
+            if p["debt_cny"] > 35000:
+                errors.append(f"{pid}: student debt {p['debt_cny']} too high")
+            if any(k in p["dependents_zh"] for k in ("小学", "高中", "幼儿", "孙辈")):
+                errors.append(f"{pid}: student has child dependents '{p['dependents_zh']}'")
+            if age <= 25 and marital != "未婚":
+                errors.append(f"{pid}: young student must be 未婚")
+
+        # Retiree rules
+        if role == "retiree" or age >= 60:
+            if emp != "已退休":
+                errors.append(f"{pid}: age {age}/role {role} must be 已退休, got {emp}")
+            if sched != "退休自由":
+                errors.append(f"{pid}: retiree must have 退休自由, got {sched}")
+            if housing == "按揭供房中":
+                errors.append(f"{pid}: retiree cannot have mortgage")
+            if health == "熬夜亚健康·偶发焦虑":
+                errors.append(f"{pid}: retiree cannot have 熬夜亚健康·偶发焦虑")
+            if p["debt_cny"] > 45000:
+                errors.append(f"{pid}: retiree debt {p['debt_cny']} > 45000")
+            if p["liquid_savings_cny"] < 150000:
+                errors.append(f"{pid}: retiree savings {p['liquid_savings_cny']} < 150000")
+
+        # Housing vs Debt vs City Tier rules
+        if housing == "按揭供房中" and p["debt_cny"] <= 0:
+            errors.append(f"{pid}: 按揭供房中 must have debt_cny > 0")
+        if housing == "按揭供房中" and p["debt_cny"] < 50000:
+            errors.append(f"{pid}: 按揭供房中 debt {p['debt_cny']} unrealistically low")
+        if housing == "高校宿舍" and emp != "全日制在读":
+            errors.append(f"{pid}: non-student in 高校宿舍")
+        if housing == "乡镇自建房" and p["city_tier"] in ("Tier1", "Tier2"):
+            errors.append(f"{pid}: {p['city_tier']} cannot have 乡镇自建房")
+
+        # Gender-specific occupations
+        if "准妈妈" in occ and (p["gender"] != "Female" or marital != "已婚"):
+            errors.append(f"{pid}: 准妈妈 must be Female & 已婚")
+        if "老大哥" in occ and p["gender"] != "Male":
+            errors.append(f"{pid}: 老大哥 must be Male")
+        if "父亲" in p["family_role_zh"] and p["gender"] != "Male":
+            errors.append(f"{pid}: family_role 父亲 mismatch gender {p['gender']}")
+        if "母亲" in p["family_role_zh"] and p["gender"] != "Female":
+            errors.append(f"{pid}: family_role 母亲 mismatch gender {p['gender']}")
+
+        # Family role vs age/marital/size coherence
+        if age <= 24 and any(k in p["dependents_zh"] for k in ("小学", "高中", "中学", "孙辈")):
+            errors.append(f"{pid}: age {age} impossible dependents '{p['dependents_zh']}'")
+        if age < 31 and any(k in p["dependents_zh"] for k in ("小学", "高中", "中学")):
+            errors.append(f"{pid}: age {age} too young for '{p['dependents_zh']}'")
+        if p["household_size"] < 1 or p["household_size"] > 6:
+            errors.append(f"{pid}: household_size {p['household_size']} out of 1-6")
+        if hh == "SingleYouth" and p["household_size"] != 1:
+            errors.append(f"{pid}: SingleYouth must have household_size=1")
+        if p["family_role_zh"] == "独居退休老人" and (marital == "已婚" or p["household_size"] != 1):
+            errors.append(f"{pid}: 独居退休老人 contradiction")
+
+        # Professional title vs education coherence
+        if any(k in occ for k in ("教师", "医师", "教授", "总监", "CFO", "CEO", "COO", "架构师", "科学家", "副行长", "会计")) and p["education"] in ("MiddleSchool", "HighSchool") and "退休供销社" not in occ:
+            errors.append(f"{pid}: {occ} impossible education {p['education']}")
+        if "退休供销社财务会计" in occ and p["education"] == "MiddleSchool":
+            errors.append(f"{pid}: {occ} education MiddleSchool too low")
+        if "高净值外企市场总监" in occ and p["age"] < 32:
+            errors.append(f"{pid}: {occ} age {age} too young")
+
+        # ATUS trajectory format
+        if not time_arrow_re.match(p["daily_routine_zh"]):
+            errors.append(f"{pid}: daily_routine_zh invalid format: {p['daily_routine_zh']}")
+        if not time_arrow_re.match(p["daily_routine_en"]):
+            errors.append(f"{pid}: daily_routine_en invalid format: {p['daily_routine_en']}")
+
+        # Bilingual non-empty checks
+        for f in FIELD_ORDER:
+            if f == "recommended_scenarios":
+                continue
+            val = p.get(f)
+            if val is None or (isinstance(val, str) and not val.strip()):
+                errors.append(f"{pid}: empty field {f}")
+
+    # Multi-person relational household checks
+    for hid, members in by_hh.items():
+        if len(members) == 1:
+            continue
+        tiers = {m["city_tier"] for m in members}
+        cities = {m["city_zh"] for m in members}
+        hhtypes = {m["household_type"] for m in members}
+        hhsizes = {m["household_size"] for m in members}
+        housings = {m["housing_status_zh"] for m in members}
+        if len(tiers) > 1 or len(cities) > 1:
+            errors.append(f"{hid}: mismatched cities {cities} / tiers {tiers}")
+        if len(hhtypes) > 1:
+            errors.append(f"{hid}: mismatched household_type {hhtypes}")
+        if len(hhsizes) > 1:
+            errors.append(f"{hid}: mismatched household_size {hhsizes}")
+        if len(housings) > 1:
+            errors.append(f"{hid}: mismatched housing_status {housings}")
+        # Married working spouses in same household must agree on dependents
+        working_married = [m for m in members if m["marital_status_zh"] == "已婚" and m["employment_status_zh"] != "已退休"]
+        if len(working_married) >= 2 and len({m["dependents_zh"] for m in working_married}) > 1:
+            errors.append(f"{hid}: married working spouses disagree on dependents")
+        # Multi-person household member checks on age / dependents
+        if len(members) > next(iter(hhsizes)):
+            errors.append(f"{hid}: {len(members)} members exceed household_size {next(iter(hhsizes))}")
+
+    return errors
+
+
+# ---------------------------------------------------------------------------
 # Main Persona Generator
 # ---------------------------------------------------------------------------
 def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
@@ -1856,23 +3512,19 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             persona_id = f"P{pid_counter:03d}"
             pid_counter += 1
 
-            # 1. Core Demographics
+            # 1. Core Demographics & Occupation-Aware Bounds
             occ_zh, occ_en = occs[idx % len(occs)]
-            age_lo, age_hi = bp["age_range"]
-            if "退休" in occ_zh or "银发" in occ_zh or "老年" in occ_zh:
-                age_lo = max(age_lo, 60)
-                age_hi = max(age_hi, 72)
-            elif "应届" in occ_zh or "大学生" in occ_zh or "实习生" in occ_zh:
-                age_lo = min(age_lo, 22)
-                age_hi = min(age_hi, 25)
-            # Spread ages systematically across range with jitter for rich lifecycle coverage
+            is_student, is_retiree_occ, fixed_gender = _classify_student_or_retiree(role, occ_zh)
+            age_lo, age_hi, edu_weights = _adjust_age_edu_bounds(bp, occ_zh, is_student, is_retiree_occ)
+
             if count > 1:
                 band_center = age_lo + (age_hi - age_lo) * ((idx + 0.5) / count)
-                age = int(round(clamp(rng.gauss(band_center, max(1.8, (age_hi - age_lo) * 0.14)), age_lo, age_hi)))
+                age = int(round(clamp(rng.gauss(band_center, max(1.6, (age_hi - age_lo) * 0.14)), age_lo, age_hi)))
             else:
                 age = rng.randint(age_lo, age_hi)
+            is_retiree = is_retiree_occ or (not is_student and age >= 60)
 
-            gender = "Female" if rng.random() < bp["female_prob"] else "Male"
+            gender = fixed_gender if fixed_gender else ("Female" if rng.random() < bp["female_prob"] else "Male")
             name_zh, name_en = pick_unique_name(rng, age, gender, used_zh, used_en)
 
             # Enforce realistic occupation × city_tier geographic coherence
@@ -1891,14 +3543,22 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 city_zh, city_en = ("深圳", "Shenzhen")
             else:
                 city_zh, city_en = rng.choice(CITY_EXAMPLES[city_tier])
-            education = weighted_choice(rng, bp["edu_weights"])
-            household_type = pick_household_type(rng, age, role)
+            education = weighted_choice(rng, edu_weights)
+
+            household_type, marital_zh = pick_household_and_marital(rng, age, role, occ_zh, is_student, is_retiree)
+            housing_zh = assign_housing_status(rng, city_tier, age, household_type, role, occ_zh, is_student, is_retiree, bp["debt_prob"])
+            emp_zh, sector_zh, isco_zh, isco_en, sched_zh, press_zh, press_en, major_key = assign_work_fields(
+                role, occ_zh, is_student, is_retiree, age
+            )
+            fam_role_zh, fam_role_en, hh_size, dep_zh, dep_en, dec_role_zh = assign_family_role_and_dependents(
+                gender, age, marital_zh, household_type, occ_zh, city_tier, is_student, is_retiree
+            )
 
             edu_s = EDU_SCORE[education]
             city_r = CITY_TIER_RANK[city_tier]
             age_norm = clamp((age - 18.0) / 60.0, 0.0, 1.0)
 
-            # 2. Big Five OCEAN with realistic DeYoung (2006) Stability & Plasticity covariance
+            # 2. Big Five OCEAN with DeYoung (2006) Stability & Plasticity covariance
             o_mu, c_mu, e_mu, a_mu, n_mu = bp["ocean"]
             stability_latent = rng.gauss(0.0, 0.055)
             plasticity_latent = rng.gauss(0.0, 0.055)
@@ -1911,7 +3571,6 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
 
             # 3. Network Tier & Social / Media Profile
             network_tier = weighted_choice(rng, bp["net_weights"])
-            # Harmonize extraversion slightly with hub/peripheral role
             if network_tier == "hub":
                 extraversion = round(clamp(extraversion + 0.08, 0.15, 0.97), 2)
             elif network_tier == "peripheral":
@@ -1919,9 +3578,11 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
 
             primary_circle = bp["circles"][idx % len(bp["circles"])]
             media_channel = bp["media"][idx % len(bp["media"])]
+            if is_retiree and media_channel in ("Xiaohongshu", "Bilibili / Zhihu", "Weibo / Hot Search"):
+                media_channel = "Local Community Board & TV"
             schwartz_value = bp["schwartz"][idx % len(bp["schwartz"])]
 
-            # 4. Skill Productivity (Mincer human capital: education + experience hump + C)
+            # 4. Skill Productivity (Mincer human capital)
             exp_factor = 1.0 - 0.35 * ((age - 42.0) / 30.0) ** 2
             raw_prod = (
                 bp["prod_base"]
@@ -1930,23 +3591,27 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 * (0.86 + 0.28 * conscientiousness)
                 + rng.gauss(0.0, 0.10)
             )
+            if is_student:
+                raw_prod = min(raw_prod, 1.35)
             skill_productivity = round(clamp(raw_prod, 0.40, 2.50), 2)
 
-            # 5. Income, Liquid Savings & Debt (Empirical CFPS + Lifecycle Balance Sheet)
-            # Normalize productivity relative to archetype baseline so we don't double-count high-skill roles
+            # 5. Income, Liquid Savings & Debt (Empirical CFPS/CHFS Balance Sheet)
             rel_prod = clamp(skill_productivity / max(0.5, bp["prod_base"]), 0.65, 1.55)
+            income_base = 2400 if is_student else (5800 if is_retiree else bp["income_base"])
             income_raw = (
-                bp["income_base"]
+                income_base
                 * CITY_INCOME_MULT[city_tier]
                 * (rel_prod ** 0.65)
                 * math.exp(rng.gauss(0.0, 0.22))
             )
-            if role == "student":
-                monthly_income_cny = _round_clean_cny(clamp(income_raw, 1400, 4800), 100)
+            if is_student:
+                max_inc = 5500 if education == "Doctorate" else 4200
+                monthly_income_cny = _round_clean_cny(clamp(income_raw, 1400, max_inc), 100)
+            elif is_retiree:
+                monthly_income_cny = _round_clean_cny(clamp(income_raw, 2800, 12000), 200)
             else:
-                monthly_income_cny = _round_clean_cny(clamp(income_raw, 2200, 120000), 200)
+                monthly_income_cny = _round_clean_cny(clamp(income_raw, 2400, 120000), 200)
 
-            # Discount factor β (intertemporal patience: C + education + maturity - N)
             discount_factor_beta = round(
                 clamp(
                     0.78
@@ -1961,194 +3626,77 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 3,
             )
 
-            # Lifecycle savings accumulation (older + patient + conscientious hold more liquid reserves)
             sav_lo, sav_hi = bp["savings_months"]
             sav_months = rng.uniform(sav_lo, sav_hi)
             age_sav_mult = 0.32 + 1.75 * (age_norm ** 1.15)
             patience_mult = 0.72 + 0.48 * conscientiousness + 0.30 * (discount_factor_beta - 0.70) / 0.29
             savings_raw = monthly_income_cny * sav_months * age_sav_mult * patience_mult * math.exp(rng.gauss(0.0, 0.24))
-            # Retirees accumulate lifelong reserves beyond monthly pension
-            if role == "retiree" or age >= 60:
-                savings_raw = max(savings_raw, rng.uniform(180000, 720000) * (0.65 + 0.55 * city_r))
-            if role == "student":
-                liquid_savings_cny = _round_clean_cny(clamp(savings_raw, 2000, 26000), 500)
+            if is_retiree:
+                savings_raw = max(savings_raw, rng.uniform(200000, 720000) * (0.68 + 0.52 * city_r))
+            if is_student:
+                liquid_savings_cny = _round_clean_cny(clamp(savings_raw, 2000, 28000), 500)
             elif age <= 25:
                 liquid_savings_cny = _round_clean_cny(clamp(savings_raw, 3000, 85000), 1000)
             else:
                 liquid_savings_cny = _round_clean_cny(clamp(savings_raw, 5000, 4800000), 1000)
 
-            # Lifecycle debt (mortgage/business hump in ages 27-49; very low for seniors & students)
-            age_debt_factor = 1.0
-            if age >= 60 or role == "retiree":
-                age_debt_factor = 0.08
-            elif age <= 24 or role == "student":
-                age_debt_factor = 0.28
-            elif 27 <= age <= 48:
-                age_debt_factor = 1.18
-
-            effective_debt_prob = clamp(bp["debt_prob"] * age_debt_factor, 0.02, 0.90)
-            if rng.random() < effective_debt_prob:
-                d_lo, d_hi = bp["debt_mult"]
-                debt_mult = rng.uniform(d_lo, d_hi) * (0.75 + 0.55 * city_r)
-                debt_raw = monthly_income_cny * debt_mult * (1.15 if household_type in ("NuclearFamily", "MultiGenFamily", "YoungCouple") else 0.75)
-                if role == "student":
-                    debt_cny = _round_clean_cny(clamp(debt_raw, 4000, 32000), 1000)
-                elif age >= 60:
-                    debt_cny = _round_clean_cny(clamp(debt_raw * 0.25, 0, 45000), 1000)
-                else:
-                    debt_cny = _round_clean_cny(clamp(debt_raw, 8000, 2600000), 1000)
+            # Debt strictly aligned with housing_status & lifecycle
+            if housing_zh == "按揭供房中":
+                d_lo, d_hi = max(12.0, bp["debt_mult"][0]), max(22.0, bp["debt_mult"][1])
+                debt_mult = rng.uniform(d_lo, d_hi) * (0.78 + 0.55 * city_r)
+                debt_raw = monthly_income_cny * debt_mult * (1.12 if household_type in ("NuclearFamily", "MultiGenFamily", "YoungCouple") else 0.80)
+                min_mort = {"Tier1": 280000, "Tier2": 180000, "Tier3": 120000, "TownRural": 80000}[city_tier]
+                debt_cny = _round_clean_cny(clamp(debt_raw, min_mort, 2600000), 5000)
+            elif is_student:
+                debt_cny = _round_clean_cny(rng.uniform(4000, 28000), 1000) if rng.random() < 0.25 else 0
+            elif is_retiree:
+                debt_cny = _round_clean_cny(rng.uniform(5000, 32000), 1000) if rng.random() < 0.04 else 0
             else:
-                debt_cny = 0
+                eff_prob = clamp(bp["debt_prob"] * 0.45, 0.05, 0.45)
+                if rng.random() < eff_prob:
+                    debt_raw = monthly_income_cny * rng.uniform(2.0, 9.0)
+                    debt_cny = _round_clean_cny(clamp(debt_raw, 8000, 350000), 1000)
+                else:
+                    debt_cny = 0
 
             # 6. Bourdieu (1986) Three Core Capitals (0-100)
             log_inc_norm = clamp((math.log10(max(1200, monthly_income_cny)) - 3.15) / 1.85, 0.0, 1.0)
             log_sav_norm = clamp((math.log10(max(1500, liquid_savings_cny)) - 3.25) / 3.30, 0.0, 1.0)
             debt_burden = clamp(debt_cny / max(1.0, liquid_savings_cny + monthly_income_cny * 12.0), 0.0, 1.5)
-            economic_capital = int(
-                round(
-                    clamp(
-                        10.0 + 44.0 * log_inc_norm + 30.0 * log_sav_norm + 10.0 * city_r - 7.0 * debt_burden + rng.gauss(0.0, 6.2),
-                        8.0,
-                        97.0,
-                    )
-                )
-            )
-
-            cultural_capital = int(
-                round(
-                    clamp(
-                        14.0
-                        + 52.0 * edu_s
-                        + 14.0 * openness
-                        + 7.0 * city_r
-                        + 0.75 * shifts["cultural"]
-                        + rng.gauss(0.0, 7.2),
-                        10.0,
-                        97.0,
-                    )
-                )
-            )
-
-            social_capital = int(
-                round(
-                    clamp(
-                        24.0
-                        + 28.0 * extraversion
-                        + 11.0 * agreeableness
-                        + 8.0 * (economic_capital / 100.0)
-                        + NETWORK_TIER_SOCIAL_BONUS[network_tier]
-                        + 0.65 * shifts["social"]
-                        + rng.gauss(0.0, 6.8),
-                        12.0,
-                        96.0,
-                    )
-                )
-            )
+            economic_capital = int(round(clamp(10.0 + 44.0 * log_inc_norm + 30.0 * log_sav_norm + 10.0 * city_r - 7.0 * debt_burden + rng.gauss(0.0, 6.2), 8.0, 97.0)))
+            cultural_capital = int(round(clamp(14.0 + 52.0 * edu_s + 14.0 * openness + 7.0 * city_r + 0.75 * shifts["cultural"] + rng.gauss(0.0, 7.2), 10.0, 97.0)))
+            social_capital = int(round(clamp(24.0 + 28.0 * extraversion + 11.0 * agreeableness + 8.0 * (economic_capital / 100.0) + NETWORK_TIER_SOCIAL_BONUS[network_tier] + 0.65 * shifts["social"] + rng.gauss(0.0, 6.8), 12.0, 96.0)))
 
             # 7. Behavioral Economics & Dual-Process Cognitive Facets
-            risk_aversion = round(
-                clamp(
-                    0.50
-                    + 0.28 * age_norm
-                    - 0.26 * (openness - 0.50)
-                    + 0.20 * (neuroticism - 0.45)
-                    - 0.08 * (economic_capital / 100.0 - 0.50)
-                    + shifts["risk"]
-                    + rng.gauss(0.0, 0.075),
-                    0.08,
-                    0.95,
-                ),
-                2,
-            )
-
-            loss_aversion_lambda = round(
-                clamp(
-                    2.05
-                    + 0.72 * (neuroticism - 0.45)
-                    + 0.52 * (risk_aversion - 0.50)
-                    + 0.22 * clamp(debt_burden - 0.35, -0.3, 0.8)
-                    - 0.22 * (openness - 0.55)
-                    + rng.gauss(0.0, 0.17),
-                    1.10,
-                    3.40,
-                ),
-                2,
-            )
-
-            price_sensitivity = round(
-                clamp(
-                    0.86
-                    - 0.58 * (economic_capital / 100.0)
-                    + 0.10 * ((loss_aversion_lambda - 2.0) / 1.4)
-                    + 0.08 * clamp(debt_burden - 0.3, 0.0, 0.8)
-                    + rng.gauss(0.0, 0.085),
-                    0.08,
-                    0.96,
-                ),
-                2,
-            )
-
+            risk_shift = 0.16 if (is_retiree and role != "retiree") else shifts["risk"]
+            risk_aversion = round(clamp(0.50 + 0.28 * age_norm - 0.26 * (openness - 0.50) + 0.20 * (neuroticism - 0.45) - 0.08 * (economic_capital / 100.0 - 0.50) + risk_shift + rng.gauss(0.0, 0.075), 0.08, 0.95), 2)
+            loss_aversion_lambda = round(clamp(2.05 + 0.72 * (neuroticism - 0.45) + 0.52 * (risk_aversion - 0.50) + 0.22 * clamp(debt_burden - 0.35, -0.3, 0.8) - 0.22 * (openness - 0.55) + rng.gauss(0.0, 0.17), 1.10, 3.40), 2)
+            price_sensitivity = round(clamp(0.86 - 0.58 * (economic_capital / 100.0) + 0.10 * ((loss_aversion_lambda - 2.0) / 1.4) + 0.08 * clamp(debt_burden - 0.3, 0.0, 0.8) + rng.gauss(0.0, 0.085), 0.08, 0.96), 2)
             val_conf_bonus = 0.10 if schwartz_value in ("Conformity", "Tradition", "Security") else (-0.09 if schwartz_value in ("Self-Direction", "Stimulation") else 0.0)
-            conformity_index = round(
-                clamp(
-                    0.48
-                    + 0.22 * (agreeableness - 0.55)
-                    - 0.26 * (openness - 0.55)
-                    + 0.10 * age_norm
-                    + val_conf_bonus
-                    + shifts["conformity"]
-                    + rng.gauss(0.0, 0.075),
-                    0.06,
-                    0.95,
-                ),
-                2,
-            )
-
-            institutional_trust = round(
-                clamp(
-                    0.52
-                    + 0.16 * age_norm
-                    + 0.14 * (agreeableness - 0.55)
-                    - 0.12 * (neuroticism - 0.45)
-                    + shifts["trust"]
-                    + rng.gauss(0.0, 0.075),
-                    0.08,
-                    0.96,
-                ),
-                2,
-            )
-
+            conformity_index = round(clamp(0.48 + 0.22 * (agreeableness - 0.55) - 0.26 * (openness - 0.55) + 0.10 * age_norm + val_conf_bonus + shifts["conformity"] + rng.gauss(0.0, 0.075), 0.06, 0.95), 2)
+            institutional_trust = round(clamp(0.52 + 0.16 * age_norm + 0.14 * (agreeableness - 0.55) - 0.12 * (neuroticism - 0.45) + shifts["trust"] + rng.gauss(0.0, 0.075), 0.08, 0.96), 2)
             val_fair_bonus = 0.08 if schwartz_value in ("Universalism", "Benevolence") else (-0.05 if schwartz_value == "Power" else 0.0)
-            fairness_sensitivity = round(
-                clamp(
-                    0.58
-                    + 0.24 * (agreeableness - 0.55)
-                    + 0.08 * ((loss_aversion_lambda - 2.0) / 1.4)
-                    + val_fair_bonus
-                    + shifts["fairness"]
-                    + rng.gauss(0.0, 0.07),
-                    0.12,
-                    0.96,
-                ),
-                2,
+            fairness_sensitivity = round(clamp(0.58 + 0.24 * (agreeableness - 0.55) + 0.08 * ((loss_aversion_lambda - 2.0) / 1.4) + val_fair_bonus + shifts["fairness"] + rng.gauss(0.0, 0.07), 0.12, 0.96), 2)
+            s2_deliberation_rate = round(clamp(0.24 + 0.38 * (cultural_capital / 100.0) + 0.20 * conscientiousness + 0.12 * openness - 0.14 * neuroticism + shifts["s2"] + rng.gauss(0.0, 0.07), 0.10, 0.95), 2)
+
+            # 8. School, Consumption/Investment, Social, Health & Personality Facets
+            ss_zh, ss_en, maj_zh, maj_en, ih_zh, ih_en = assign_school_fields(
+                education, age, occ_zh, is_student, is_retiree, household_type, major_key, media_channel, s2_deliberation_rate
+            )
+            cons_zh, inv_zh = assign_consumption_and_investment(
+                rng, role, age, emp_zh, liquid_savings_cny, monthly_income_cny, debt_cny,
+                price_sensitivity, risk_aversion, economic_capital, conscientiousness
+            )
+            off_zh, off_en, plat_zh, plat_en, comm_zh, comm_en = assign_social_labels(
+                primary_circle, media_channel, network_tier, bp, household_type, emp_zh, age
+            )
+            health_zh = assign_health_status(rng, age, occ_zh, sched_zh, emp_zh, neuroticism)
+            pers_zh, pers_en = build_personality_summary(
+                openness, conscientiousness, extraversion, agreeableness, neuroticism,
+                risk_aversion, s2_deliberation_rate, price_sensitivity, network_tier
             )
 
-            s2_deliberation_rate = round(
-                clamp(
-                    0.24
-                    + 0.38 * (cultural_capital / 100.0)
-                    + 0.20 * conscientiousness
-                    + 0.12 * openness
-                    - 0.14 * neuroticism
-                    + shifts["s2"]
-                    + rng.gauss(0.0, 0.07),
-                    0.10,
-                    0.95,
-                ),
-                2,
-            )
-
-            # 8. Contextual Recommended Scenarios (2-4 concrete SocietyIR / AGIL IDs)
+            # 9. Contextual Recommended Scenarios
             rec_scenarios = list(bp["scenarios"])
             if city_tier == "Tier1" and "L_S1_xhs_shenzhen_tag" not in rec_scenarios and agil in ("A", "L"):
                 rec_scenarios.append("L_S1_xhs_shenzhen_tag")
@@ -2158,60 +3706,77 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 rec_scenarios.append("labor_housing_matching")
             rec_scenarios = rec_scenarios[:4]
 
-            # 9. Individualized Bilingual Narrative & Decision Motto
-            hh_zh = HOUSEHOLD_ZH[household_type]
-            hh_en = HOUSEHOLD_EN[household_type]
-            edu_zh = EDU_LABEL_ZH[education]
-
-            # Individualized behavioral posture phrase
-            if risk_aversion >= 0.72:
-                posture_zh, posture_en = "决策极度谨慎稳健", "highly cautious and risk-averse"
-            elif risk_aversion <= 0.34:
-                posture_zh, posture_en = "敢于承担风险把握窗口", "risk-tolerant and opportunity-seeking"
-            elif s2_deliberation_rate >= 0.72:
-                posture_zh, posture_en = "习惯多方核实与理性推演", "analytical and deliberate in verification"
-            elif price_sensitivity >= 0.72:
-                posture_zh, posture_en = "对价格变动与预算红线极为敏感", "acutely sensitive to price changes and budgets"
-            elif conformity_index >= 0.68:
-                posture_zh, posture_en = "重视熟人圈口碑与群体风向", "attentive to peer norms and social proof"
-            else:
-                posture_zh, posture_en = "在理性权衡与日常经验间保持平衡", "pragmatic, balancing calculation with lived routine"
-
-            debt_note_zh = f"背负约 {debt_cny // 10000} 万元负债" if debt_cny >= 20000 else ("基本无大额负债" if debt_cny == 0 else f"有约 {debt_cny:,} 元小额周转负债")
-            debt_note_en = f"carrying ~¥{debt_cny:,} in debt" if debt_cny >= 10000 else "largely debt-free"
-
-            bio_zh = (
-                f"{age}岁，现居{city_zh}（{city_tier}），{edu_zh}学历，{hh_zh}，职业为{occ_zh}。"
-                f"月入约 {monthly_income_cny:,} 元、{debt_note_zh}，{bp['bio_angle_zh']}，行事风格{posture_zh}。"
-            )
-            bio_en = (
-                f"{age}-year-old {occ_en} living in {city_en} ({city_tier}, {education}, {hh_en}), "
-                f"earning ~¥{monthly_income_cny:,}/mo and {debt_note_en}; {bp['bio_angle_en']}, typically {posture_en}."
-            )
-            # Guarantee strict uniqueness of bio_zh even in edge cases
-            if bio_zh in used_bio_zh:
-                bio_zh = f"{bio_zh[:-1]}，主要活跃于{primary_circle}。"
-                bio_en = f"{bio_en[:-1]} within {primary_circle}."
-            used_bio_zh.add(bio_zh)
-
             motto_zh, motto_en = mottos[idx % len(mottos)]
 
-            persona: dict[str, Any] = {
+            personas.append({
                 "persona_id": persona_id,
+                "household_id": "",  # populated in Phase 2 assign_households
                 "name_zh": name_zh,
                 "name_en": name_en,
-                "age": age,
                 "gender": gender,
+                "age": age,
+                "marital_status_zh": marital_zh,
+                "marital_status_en": MARITAL_EN[marital_zh],
                 "city_tier": city_tier,
+                "city_tier_zh": CITY_TIER_ZH[city_tier],
+                "city_zh": city_zh,
+                "city_en": city_en,
                 "education": education,
-                "occupation_zh": occ_zh,
-                "occupation_en": occ_en,
-                "household_type": household_type,
+                "education_zh": EDU_LABEL_ZH[education],
                 "agil_domain": agil,
                 "role_archetype": role,
+                "family_role_zh": fam_role_zh,
+                "family_role_en": fam_role_en,
+                "household_type": household_type,
+                "household_size": hh_size,
+                "dependents_zh": dep_zh,
+                "dependents_en": dep_en,
+                "housing_status_zh": housing_zh,
+                "housing_status_en": HOUSING_EN[housing_zh],
+                "family_decision_role_zh": dec_role_zh,
+                "family_decision_role_en": DECISION_ROLE_EN[dec_role_zh],
+                "school_status_zh": ss_zh,
+                "school_status_en": ss_en,
+                "major_background_zh": maj_zh,
+                "major_background_en": maj_en,
+                "info_learning_habit_zh": ih_zh,
+                "info_learning_habit_en": ih_en,
+                "employment_status_zh": emp_zh,
+                "employment_status_en": EMPLOYMENT_EN[emp_zh],
+                "work_sector_zh": sector_zh,
+                "work_sector_en": SECTOR_EN[sector_zh],
+                "occupation_zh": occ_zh,
+                "occupation_en": occ_en,
+                "isco_group_zh": isco_zh,
+                "isco_group_en": isco_en,
+                "work_schedule_zh": sched_zh,
+                "work_schedule_en": SCHEDULE_EN[sched_zh],
+                "work_pressure_zh": press_zh,
+                "work_pressure_en": press_en,
                 "monthly_income_cny": monthly_income_cny,
                 "liquid_savings_cny": liquid_savings_cny,
                 "debt_cny": debt_cny,
+                "monthly_fixed_cost_cny": 0,  # computed in Phase 3 after household harmonization
+                "consumption_style_zh": cons_zh,
+                "consumption_style_en": CONSUMPTION_EN[cons_zh],
+                "investment_habit_zh": inv_zh,
+                "investment_habit_en": INVESTMENT_EN[inv_zh],
+                "primary_circle": primary_circle,
+                "offline_circles_zh": off_zh,
+                "offline_circles_en": off_en,
+                "media_channel": media_channel,
+                "online_platforms_zh": plat_zh,
+                "online_platforms_en": plat_en,
+                "network_tier": network_tier,
+                "community_role_zh": comm_zh,
+                "community_role_en": comm_en,
+                "health_status_zh": health_zh,
+                "health_status_en": HEALTH_EN[health_zh],
+                "daily_routine_zh": "",
+                "daily_routine_en": "",
+                "personality_summary_zh": pers_zh,
+                "personality_summary_en": pers_en,
+                "schwartz_value": schwartz_value,
                 "skill_productivity": skill_productivity,
                 "economic_capital": economic_capital,
                 "cultural_capital": cultural_capital,
@@ -2229,19 +3794,61 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 "institutional_trust": institutional_trust,
                 "fairness_sensitivity": fairness_sensitivity,
                 "s2_deliberation_rate": s2_deliberation_rate,
-                "primary_circle": primary_circle,
-                "media_channel": media_channel,
-                "network_tier": network_tier,
-                "schwartz_value": schwartz_value,
-                "bio_zh": bio_zh,
-                "bio_en": bio_en,
+                "bio_zh": "",
+                "bio_en": "",
                 "decision_motto_zh": motto_zh,
                 "decision_motto_en": motto_en,
                 "recommended_scenarios": rec_scenarios,
-            }
-            personas.append(persona)
+            })
 
-    return personas
+    # Phase 2: Relational multi-person household assignment (F001..F165)
+    assign_households(personas, rng, target_households=TARGET_HOUSEHOLDS)
+
+    # Phase 3: Harmonize fixed cost, ATUS trajectories, and rich grounded bilingual bios
+    for p in personas:
+        p["monthly_fixed_cost_cny"] = compute_monthly_fixed_cost(
+            p["city_tier"], p["housing_status_zh"], p["household_size"],
+            p["debt_cny"], p["monthly_income_cny"], p["employment_status_zh"],
+        )
+        rt_zh, rt_en = build_daily_routine(p)
+        p["daily_routine_zh"] = rt_zh
+        p["daily_routine_en"] = rt_en
+
+        debt_note_zh = (
+            f"负债约 {p['debt_cny'] // 10000} 万元"
+            if p["debt_cny"] >= 20000
+            else ("无大额负债" if p["debt_cny"] == 0 else f"有约 {p['debt_cny']:,} 元周转负债")
+        )
+        debt_note_en = f"~¥{p['debt_cny']:,} debt" if p["debt_cny"] >= 10000 else "largely debt-free"
+
+        bio_zh = (
+            f"{p['age']}岁，{p['marital_status_zh']}，现居{p['city_zh']}（{p['city_tier_zh']}），"
+            f"{p['education_zh']}，家庭户 {p['household_id']}（{p['family_role_zh']}·{p['housing_status_zh']}）。"
+            f"{p['employment_status_zh']}·{p['occupation_zh']}（{p['work_schedule_zh']}），"
+            f"月入约 {p['monthly_income_cny']:,} 元、月刚性支出约 {p['monthly_fixed_cost_cny']:,} 元、{debt_note_zh}。"
+            f"现实压力在于{p['work_pressure_zh']}；性格{p['personality_summary_zh']}。"
+        )
+        bio_en = (
+            f"{p['age']}yo {p['marital_status_en'].lower()} {p['occupation_en']} in {p['city_en']} ({p['city_tier']}, {p['education']}), "
+            f"household {p['household_id']} ({p['family_role_en']}, {p['housing_status_en']}). "
+            f"{p['employment_status_en']} ({p['work_schedule_en']}), earning ~¥{p['monthly_income_cny']:,}/mo "
+            f"with ~¥{p['monthly_fixed_cost_cny']:,}/mo fixed costs and {debt_note_en}; {p['personality_summary_en']}."
+        )
+        if bio_zh in used_bio_zh:
+            bio_zh = f"{bio_zh[:-1]}，常活跃于{p['offline_circles_zh']}。"
+            bio_en = f"{bio_en[:-1]} within {p['offline_circles_en']}."
+        used_bio_zh.add(bio_zh)
+        p["bio_zh"] = bio_zh
+        p["bio_en"] = bio_en
+
+    # Reorder dict keys strictly by FIELD_ORDER so JSON & CSV match the 8 Life-Domain Facets
+    ordered_personas = [{k: p[k] for k in FIELD_ORDER} for p in personas]
+
+    violations = validate_coherence(ordered_personas)
+    if violations:
+        raise ValueError(f"Coherence audit failed with {len(violations)} violations:\n  - " + "\n  - ".join(violations[:20]))
+
+    return ordered_personas
 
 
 # ---------------------------------------------------------------------------
@@ -2255,6 +3862,8 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
     by_gender = dict(sorted(Counter(p["gender"] for p in personas).items()))
     by_net = dict(sorted(Counter(p["network_tier"] for p in personas).items()))
     by_role = dict(sorted(Counter(p["role_archetype"] for p in personas).items(), key=lambda kv: (-kv[1], kv[0])))
+
+    hh_counts = Counter(p["household_id"] for p in personas)
 
     def _mean(key: str) -> float:
         return round(sum(float(p[key]) for p in personas) / n, 3)
@@ -2284,7 +3893,6 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
         "city_tier_vs_log_income": round(pearson_r(city_vec, log_inc_vec), 3),
     }
 
-    # Cohort contrasts for sanity checks
     hubs = [p["social_capital"] for p in personas if p["network_tier"] == "hub"]
     periphs = [p["social_capital"] for p in personas if p["network_tier"] == "peripheral"]
     seniors = [p for p in personas if p["age"] >= 60]
@@ -2295,17 +3903,30 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "total_personas": n,
         "field_count": len(FIELD_ORDER),
+        "facet_group_count": len(FACET_GROUPS),
+        "unique_households": len(hh_counts),
+        "multi_person_households": sum(1 for c in hh_counts.values() if c >= 2),
         "unique_role_archetypes": len(by_role),
+        "coherence_violations": len(validate_coherence(personas)),
         "by_agil_domain": by_domain,
         "by_city_tier": by_city,
         "by_education": by_edu,
         "by_gender": by_gender,
+        "by_marital_status": dict(sorted(Counter(p["marital_status_zh"] for p in personas).items())),
+        "by_housing_status": dict(sorted(Counter(p["housing_status_zh"] for p in personas).items())),
+        "by_employment_status": dict(sorted(Counter(p["employment_status_zh"] for p in personas).items())),
+        "by_work_sector": dict(sorted(Counter(p["work_sector_zh"] for p in personas).items())),
+        "by_consumption_style": dict(sorted(Counter(p["consumption_style_zh"] for p in personas).items())),
+        "by_investment_habit": dict(sorted(Counter(p["investment_habit_zh"] for p in personas).items())),
+        "by_health_status": dict(sorted(Counter(p["health_status_zh"] for p in personas).items())),
         "by_network_tier": by_net,
         "by_role_archetype": by_role,
         "numeric_means": {
             "age": _mean("age"),
+            "household_size": _mean("household_size"),
             "monthly_income_cny": round(_mean("monthly_income_cny"), 1),
             "median_monthly_income_cny": round(_median("monthly_income_cny"), 1),
+            "monthly_fixed_cost_cny": round(_mean("monthly_fixed_cost_cny"), 1),
             "liquid_savings_cny": round(_mean("liquid_savings_cny"), 1),
             "median_liquid_savings_cny": round(_median("liquid_savings_cny"), 1),
             "debt_cny": round(_mean("debt_cny"), 1),
@@ -2350,7 +3971,7 @@ def write_csv(personas: list[dict[str, Any]], path: Path) -> None:
         writer = csv.DictWriter(fh, fieldnames=FIELD_ORDER)
         writer.writeheader()
         for p in personas:
-            row = dict(p)
+            row = {k: p.get(k, "") for k in FIELD_ORDER}
             row["recommended_scenarios"] = "|".join(p.get("recommended_scenarios", []))
             writer.writerow(row)
 
@@ -2361,17 +3982,22 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
 
     bundle: dict[str, Any] = {
         "metadata": {
-            "pool_id": "ssinfra_societyir_persona_pool_v1",
+            "pool_id": "ssinfra_societyir_persona_pool_v2",
             "version": POOL_VERSION,
             "seed": seed,
-            "title_zh": "SocietyIR · 多维社会科学人物画像人口池（240 人）",
-            "title_en": "SocietyIR Multi-Faceted Social-Science Persona Population Pool (N=240)",
-            "description_zh": "基于帕森斯 AGIL 四域、布迪厄三种资本、大五人格 OCEAN、前景理论与社会偏好实证分布构建的 240 位零重复立体个体画像库，支持筛选抽样、CSV/JSON 导出及一键注入 SocietyIR 仿真。",
-            "description_en": "240 zero-duplicate multi-faceted individual personas grounded in Parsons AGIL, Bourdieu Capitals, Big Five OCEAN, Prospect Theory, and empirical CFPS/GSS/WVS stratifications—ready for cohort filtering, CSV/JSON export, and direct SocietyIR explicit_manifest compilation.",
+            "title_zh": "SocietyIR · 八维生活切面关系型个体数据库（240 人 / 165 户）",
+            "title_en": "SocietyIR Multi-Life-Domain Relational Person Database (N=240 / 165 Households)",
+            "description_zh": "对标北京大学 CFPS、CGSS、CHFS、US GSS/PSID、ATUS、Park et al. (2024)、AgentSociety 与 SocioVerse 构建的 240 位零矛盾关系型人物库：覆盖基础人口、家庭生活、学校学习、职场工作、消费财务、社交媒介、健康作息与心理行为参数 8 大生活切面共 90 个双语字段。",
+            "description_en": "240 zero-contradiction relational persons across 165 linked households and 8 concrete life-domain facets (90 bilingual fields), modeled on CFPS, CGSS, CHFS, GSS/PSID, ATUS, Park et al. (2024), AgentSociety, and SocioVerse—with full v1 quantitative key compatibility.",
             "total_personas": len(personas),
+            "unique_households": stats["unique_households"],
+            "multi_person_households": stats["multi_person_households"],
             "field_count": len(FIELD_ORDER),
+            "facet_group_count": len(FACET_GROUPS),
+            "coherence_violations": stats["coherence_violations"],
             "agil_balance": stats["by_agil_domain"],
         },
+        "facet_groups": FACET_GROUPS,
         "schema_columns": SCHEMA_COLUMNS,
         "summary_stats": stats,
         "citations": CITATIONS,
@@ -2402,17 +4028,15 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
 def main() -> None:
     res = build_and_save_all(seed=SEED)
     stats = res["bundle"]["summary_stats"]
-    print(f"[OK] Generated {stats['total_personas']} unique personas ({stats['field_count']} fields each, seed={SEED})")
+    print(f"[OK] Generated {stats['total_personas']} unique personas / {stats['unique_households']} households ({stats['multi_person_households']} multi-person), {stats['field_count']} fields across {stats['facet_group_count']} facets, coherence_violations={stats['coherence_violations']}, seed={SEED}")
     print(f"     AGIL domains : {stats['by_agil_domain']}")
+    print(f"     Employment   : {stats['by_employment_status']}")
+    print(f"     Housing      : {stats['by_housing_status']}")
     print(f"     City tiers   : {stats['by_city_tier']}")
     print(f"     Network tiers: {stats['by_network_tier']}")
-    print(f"     Roles ({stats['unique_role_archetypes']}): {stats['by_role_archetype']}")
     print("     Verified Empirical Correlations:")
     for k, v in stats["verified_correlations"].items():
         print(f"       - {k:42s}: r = {v:+.3f}")
-    print("     Stratified Contrasts:")
-    for k, v in stats["stratified_contrasts"].items():
-        print(f"       - {k:42s}: {v}")
     print(f"     Saved JSON (backend) : {res['backend_json']}")
     print(f"     Saved CSV  (backend) : {res['backend_csv']}")
     print(f"     Saved JSON (frontend): {res['frontend_json']}")
