@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Deterministic Census-Calibrated N=1,000 Relational Person Database Builder (`china_census_cfps_1000`).
+"""Deterministic Census-Calibrated N=10,000 Relational Person Database Builder (`china_census_cfps_10000`, v4.0.0).
 
-Generates 1,000 zero-duplicate, zero-contradiction adults (18+, seed=2026) strictly
-calibrated to China's 7th National Population Census (七普, 2020) + NBS 2024 Statistical
-Bulletin + CFPS 2022 + CHFS, linked into co-resident households (F0001–F0xxx) averaging
-~2.62 persons/household (exact 七普 benchmark).
-
-Matches Stanford's "Generative Agent Simulations of 1,000 People" (N=1,052) reference
-scale while exposing the pluggable PersonDB interchange format:
-  - Column 1: ``pid`` (P0001–P1000; ``persona_id == pid`` for backward compat)
-  - Column 2: ``context`` (alias of concise LLM-ready ``context_zh``), plus ``context_zh``/``context_en``
-  - All 8 Life-Domain Facets (94 bilingual fields)
+Synthetically generates 10,000 zero-duplicate, zero-contradiction adults (18+, seed=2026)
+calibrated via Iterative Stratified Marginals to official published statistics:
+  - China's 7th National Population Census (七普, 2020): Gender 51.24/48.76%, 4 Macro-Regions,
+    Adult Age 18+, Education, and Avg Household Size 2.62
+  - NBS 2024 Statistical Communiqué: Urbanization 67.00% & Five-Quintile Per-Capita Disposable Income
+    (¥9,542 / ¥21,608 / ¥33,925 / ¥53,359 / ¥98,809 per yr; headline mean ¥41,314/yr ± 6%)
+  - NHSA 2024 Statistical Bulletin: Basic Medical Insurance Coverage 95.0%
+    (Employee/Gov tier ~27.5%, Urban-Rural Resident tier ~67.5%, Uninsured ~5.0%)
+  - Published CFPS/CGSS/CHFS joint correlations (NO raw respondent records scraped/redistributed)
 
 Outputs:
-  - societyir/personas/persona_pool.json (compact JSON, < 3.5 MB)
+  - societyir/personas/persona_pool.json (ultra-compact columnar_v4 JSON)
   - societyir/personas/persona_pool.csv (UTF-8-SIG, Column 1=pid, Column 2=context)
   - ../ssinfra-ui/public/data/persona_pool.json (byte-identical frontend sync)
 
@@ -40,34 +39,61 @@ if str(ROOT_DIR) not in sys.path:
 from societyir.personas.persondb_protocol import BUILTIN_DATASET_ID, DATABASE_BENCHMARKS
 
 SEED = 2026
-POOL_VERSION = "3.0.0"
+POOL_VERSION = "4.0.0"
 POOL_ID = BUILTIN_DATASET_ID
-TARGET_POPULATION = 1000
+TARGET_POPULATION = 10000
 TARGET_AVG_HOUSEHOLD_SIZE = 2.62
 
 BACKEND_PERSONA_DIR = ROOT_DIR / "societyir" / "personas"
 FRONTEND_DATA_DIR = ROOT_DIR.parent / "ssinfra-ui" / "public" / "data"
 
 # ---------------------------------------------------------------------------
-# Authoritative China Census (七普 2020) + NBS 2024 Calibration Targets (N=1,000)
+# Authoritative China Census (七普 2020) + NBS 2024 + NHSA 2024 Targets (N=10,000)
 # ---------------------------------------------------------------------------
-GENDER_QUOTAS: dict[str, int] = {"Male": 512, "Female": 488}  # 七普 51.24% / 48.76%
+GENDER_QUOTAS: dict[str, int] = {"Male": 5124, "Female": 4876}  # 七普 51.24% / 48.76%
 
 CITY_TIER_QUOTAS: dict[str, int] = {
-    "Tier1": 85,      # 8.5%
-    "Tier2": 225,     # 22.5%
-    "Tier3": 350,     # 35.0%  (Urban total = 660 = 66.0%, NBS 2023-2024 = 66.16%)
-    "TownRural": 340, # 34.0%
+    "Tier1": 850,      # 8.5%
+    "Tier2": 2300,     # 23.0%
+    "Tier3": 3550,     # 35.5%  (Urban total = 6,700 = EXACT NBS 2024 67.00%)
+    "TownRural": 3300, # 33.0%
+}
+
+# Exact 4 Macro-Region quotas (七普 2020: Eastern 39.9%, Central 25.8%, Western 27.1%, Northeast 7.2%)
+REGION_QUOTAS: dict[str, int] = {
+    "Eastern": 3990,   # 39.9%
+    "Central": 2580,   # 25.8%
+    "Western": 2710,   # 27.1%
+    "Northeast": 720,  # 7.2%
+}
+
+# Exact Joint (city_tier × macro_region) contingency table (row & col sums exact!)
+REGION_TIER_QUOTAS: dict[str, dict[str, int]] = {
+    "Tier1":     {"Eastern": 850,  "Central": 0,    "Western": 0,    "Northeast": 0},
+    "Tier2":     {"Eastern": 1050, "Central": 550,  "Western": 520,  "Northeast": 180},
+    "Tier3":     {"Eastern": 1250, "Central": 990,  "Western": 960,  "Northeast": 350},
+    "TownRural": {"Eastern": 840,  "Central": 1040, "Western": 1230, "Northeast": 190},
+}
+
+# Hukou Urbanization Quota (realistic ~21pp migrant gap: 46.0% urban hukou vs 67.0% urban residence)
+HUKOU_URBAN_QUOTA = 4600
+
+# NHSA 2024 Basic Medical Insurance Quotas (95.0% insured: 27.5% employee/gov + 67.5% resident, 5.0% uninsured)
+NHSA_QUOTAS: dict[str, int] = {
+    "机关事业/商业补充": 300,    # 3.0%  (Employee/Gov tier total = 2,750 = 27.5%)
+    "职工医保+职工养老": 2450,   # 24.5%
+    "城乡居民医保+居保": 6750,   # 67.5%
+    "暂无基本医保": 500,         # 5.0%
 }
 
 # Exact Joint Adult (18+) Age × Education Contingency Table (sums match 七普/NBS 2024 exactly!)
-# Age totals: 18-29=182, 30-44=284, 45-59=296, 60+=238  (Total = 1,000)
-# Edu totals: MiddleSchool=460, HighSchool=195, Vocational=145, Bachelor=170, Master+PhD=30 (25+5)
+# Age totals: 18-29=1820, 30-44=2840, 45-59=2960, 60+=2380  (Total = 10,000)
+# Edu totals: MiddleSchool=4600, HighSchool=1950, Vocational=1450, Bachelor=1700, Master+PhD=300 (250+50)
 AGE_EDU_QUOTAS: dict[str, dict[str, int]] = {
-    "18-29": {"MiddleSchool": 18, "HighSchool": 32, "Vocational": 45, "Bachelor": 73, "Master": 12, "Doctorate": 2},
-    "30-44": {"MiddleSchool": 72, "HighSchool": 58, "Vocational": 62, "Bachelor": 78, "Master": 11, "Doctorate": 3},
-    "45-59": {"MiddleSchool": 185, "HighSchool": 65, "Vocational": 28, "Bachelor": 16, "Master": 2, "Doctorate": 0},
-    "60+":   {"MiddleSchool": 185, "HighSchool": 40, "Vocational": 10, "Bachelor": 3, "Master": 0, "Doctorate": 0},
+    "18-29": {"MiddleSchool": 180,  "HighSchool": 320, "Vocational": 450, "Bachelor": 730, "Master": 120, "Doctorate": 20},
+    "30-44": {"MiddleSchool": 720,  "HighSchool": 580, "Vocational": 620, "Bachelor": 780, "Master": 110, "Doctorate": 30},
+    "45-59": {"MiddleSchool": 1850, "HighSchool": 650, "Vocational": 280, "Bachelor": 160, "Master": 20,  "Doctorate": 0},
+    "60+":   {"MiddleSchool": 1850, "HighSchool": 400, "Vocational": 100, "Bachelor": 30,  "Master": 0,   "Doctorate": 0},
 }
 
 AGE_BAND_RANGES: dict[str, tuple[int, int]] = {
@@ -77,14 +103,39 @@ AGE_BAND_RANGES: dict[str, tuple[int, int]] = {
     "60+":   (60, 79),
 }
 
-# Exact NBS 2024 adult monthly disposable income quintile bounds (CNY/mo, right-skewed Pareto tail)
-INCOME_QUINTILE_BOUNDS: list[tuple[str, str, int, int]] = [
-    ("Q1_Bottom20", "低收入组 (Bottom 20%)", 1200, 2200),
-    ("Q2_LowerMid20", "中低收入组 (Lower-Mid 20%)", 2300, 4000),
-    ("Q3_Mid20", "中等收入组 (Mid 20%)", 4100, 6800),
-    ("Q4_UpperMid20", "中高收入组 (Upper-Mid 20%)", 6900, 12500),
-    ("Q5_Top20", "高收入组 (Top 20%, Pareto Tail)", 13000, 55000),
+# Official NBS 2024 Five-Quintile Per-Capita Disposable Income (CNY/yr -> CNY/mo)
+# (code, label_zh, lo_mo, hi_mo, target_mean_mo, official_annual_mean)
+# Unweighted mean of 5 quintile means = ¥43,449/yr (+5.17% vs NBS headline ¥41,314/yr, strictly within ±6%)
+NBS_HEADLINE_ANNUAL_MEAN = 41314
+INCOME_QUINTILE_SPECS: list[tuple[str, str, int, int, int, int]] = [
+    ("Q1_Bottom20",   "低收入组 (Bottom 20%)",             420,  1320,  795,  9542),
+    ("Q2_LowerMid20", "中低收入组 (Lower-Mid 20%)",        1320,  2280, 1801, 21608),
+    ("Q3_Mid20",      "中等收入组 (Mid 20%)",              2280,  3440, 2827, 33925),
+    ("Q4_UpperMid20", "中高收入组 (Upper-Mid 20%)",        3440,  5600, 4447, 53359),
+    ("Q5_Top20",      "高收入组 (Top 20%, Pareto Tail)",   5600, 42000, 8234, 98809),
 ]
+INCOME_QUINTILE_BOUNDS: list[tuple[str, str, int, int]] = [
+    (code, zh, lo, hi) for code, zh, lo, hi, _, _ in INCOME_QUINTILE_SPECS
+]
+
+PROVENANCE_STATEMENT_ZH = (
+    "学术合规与来源声明：CFPS、CGSS、CHFS 等原始受访者微观记录受隐私协议严格保护，"
+    "本库未爬取、未包含、亦未再分发任何真实个体原始问卷。内置 N=10,000 人口库为基于"
+    "迭代分层边际校准（Iterative Stratified Marginals）生成的合成微数据面板，严格对齐"
+    "《第七次全国人口普查公报（2020）》、《2024年国民经济和社会发展统计公报》（城镇化率 67.00%、"
+    "人均可支配收入五等份与全国均值）、《2024年全国医疗保障事业发展统计公报》（基本医保参保率 95.0%）"
+    "以及已公开发表的 CFPS/CGSS/CHFS 联合相关性结构。研究团队如需使用真实问卷个案，"
+    "可通过可插拔 pid + context CSV/JSON 协议直接接入自有授权 CFPS/CGSS/GSS 或企业数据。"
+)
+PROVENANCE_STATEMENT_EN = (
+    "Academic Provenance Statement: Raw respondent records from CFPS, CGSS, and CHFS are strictly "
+    "privacy-protected and are neither scraped nor redistributed here. This built-in N=10,000 microdata "
+    "panel is synthetically calibrated via Iterative Stratified Marginals to official published aggregates "
+    "from China's 7th National Population Census (2020), NBS 2024 Statistical Communiqué (67.00% urbanization, "
+    "official five-quintile per-capita disposable income), NHSA 2024 Statistical Bulletin (95.0% basic medical "
+    "insurance coverage), and published CFPS/CGSS/CHFS joint correlations. Researchers may seamlessly plug in "
+    "their own licensed raw CFPS/CGSS/GSS or enterprise CSV/JSON microdata via the pid + context contract."
+)
 
 # ---------------------------------------------------------------------------
 # Academic Grounding Citations
@@ -98,7 +149,12 @@ CITATIONS: list[dict[str, str]] = [
     {
         "id": "nbs_bulletin_2024",
         "short": "NBS 2024 Bulletin",
-        "full": "National Bureau of Statistics of China (2024-2025). Statistical Communiqué on National Economic and Social Development. [Urbanization 66.16%+, Education Attainment & Income Quintiles]",
+        "full": "National Bureau of Statistics of China (2025). Statistical Communiqué on National Economic and Social Development in 2024. [Urbanization 67.00%, Per-Capita Disposable Income ¥41,314/yr & Five Quintiles: ¥9,542/¥21,608/¥33,925/¥53,359/¥98,809]",
+    },
+    {
+        "id": "nhsa_bulletin_2024",
+        "short": "NHSA 2024 Report",
+        "full": "National Healthcare Security Administration (2025). 2024 Statistical Bulletin on National Medical Security Development. [Basic Medical Insurance Coverage ≈95.0%: Employee/Gov vs Urban-Rural Resident Tiers]",
     },
     {
         "id": "cfps_pku",
@@ -183,18 +239,19 @@ CITATIONS: list[dict[str, str]] = [
 ]
 
 # ---------------------------------------------------------------------------
-# 8 Authentic Life-Domain Facet Groups & Schema Columns (90 Fields)
+# 9 Authentic Life-Domain Facet Groups & Schema Columns (109 Fields)
 # ---------------------------------------------------------------------------
 FACET_GROUPS: list[dict[str, Any]] = [
     {
         "id": "identity",
         "label_zh": "基础人口",
         "label_en": "Identity & Household",
-        "source_standard": "CFPS (PKU) / GSS (NORC)",
+        "source_standard": "七普 (2020) / CFPS / GSS",
         "columns": [
             "pid", "context", "context_zh", "context_en",
             "persona_id", "household_id", "name_zh", "name_en", "gender", "age",
             "marital_status_zh", "marital_status_en", "city_tier", "city_tier_zh",
+            "province_region_zh", "province_region_en", "hukou_type_zh", "hukou_type_en",
             "city_zh", "city_en", "education", "education_zh", "agil_domain", "role_archetype",
         ],
     },
@@ -234,7 +291,7 @@ FACET_GROUPS: list[dict[str, Any]] = [
         "id": "finance",
         "label_zh": "消费与财务",
         "label_en": "Finance & Consumption",
-        "source_standard": "CHFS (SWUFE)",
+        "source_standard": "NBS 2024 / CHFS (SWUFE)",
         "columns": [
             "monthly_income_cny", "liquid_savings_cny", "debt_cny", "monthly_fixed_cost_cny",
             "consumption_style_zh", "consumption_style_en", "investment_habit_zh", "investment_habit_en",
@@ -249,6 +306,7 @@ FACET_GROUPS: list[dict[str, Any]] = [
             "primary_circle", "offline_circles_zh", "offline_circles_en",
             "media_channel", "online_platforms_zh", "online_platforms_en",
             "network_tier", "community_role_zh", "community_role_en",
+            "digital_literacy_zh", "digital_literacy_en",
         ],
     },
     {
@@ -257,7 +315,21 @@ FACET_GROUPS: list[dict[str, Any]] = [
         "label_en": "Health & Daily Routine",
         "source_standard": "ATUS (BLS) / AgentSociety",
         "columns": [
-            "health_status_zh", "health_status_en", "daily_routine_zh", "daily_routine_en",
+            "health_status_zh", "health_status_en",
+            "mobility_commute_zh", "mobility_commute_en",
+            "daily_routine_zh", "daily_routine_en",
+        ],
+    },
+    {
+        "id": "civic_wellbeing",
+        "label_zh": "社会保障与观念",
+        "label_en": "Civic, Insurance & Well-being",
+        "source_standard": "NHSA 2024 / CGSS / CFPS CES-D-8",
+        "columns": [
+            "social_insurance_zh", "social_insurance_en",
+            "subjective_class",
+            "civic_value_stance_zh", "civic_value_stance_en",
+            "life_satisfaction", "mental_distress_cesd",
         ],
     },
     {
@@ -277,13 +349,13 @@ FACET_GROUPS: list[dict[str, Any]] = [
 ]
 
 SCHEMA_COLUMNS: list[dict[str, Any]] = [
-    # 1. identity (20: starts with pluggable PersonDB protocol pid + context!)
-    {"key": "pid", "label_zh": "个体唯一键 pid", "label_en": "Person ID (pid)", "group": "identity", "type": "string", "unit": "", "range": "P0001-P1000"},
+    # 1. identity (24: starts with pluggable PersonDB protocol pid + context!)
+    {"key": "pid", "label_zh": "个体唯一键 pid", "label_en": "Person ID (pid)", "group": "identity", "type": "string", "unit": "", "range": "P00001-P10000"},
     {"key": "context", "label_zh": "LLM 注入上下文", "label_en": "LLM Context (alias)", "group": "identity", "type": "text", "unit": "", "range": "prompt-ready summary"},
     {"key": "context_zh", "label_zh": "上下文摘要(中)", "label_en": "Context Summary (ZH)", "group": "identity", "type": "text", "unit": "", "range": "prompt-ready summary"},
     {"key": "context_en", "label_zh": "上下文摘要(英)", "label_en": "Context Summary (EN)", "group": "identity", "type": "text", "unit": "", "range": "prompt-ready summary"},
-    {"key": "persona_id", "label_zh": "个体编号", "label_en": "Persona ID", "group": "identity", "type": "string", "unit": "", "range": "P0001-P1000"},
-    {"key": "household_id", "label_zh": "家庭编号", "label_en": "Household ID", "group": "identity", "type": "string", "unit": "", "range": "F0001-F0xxx"},
+    {"key": "persona_id", "label_zh": "个体编号", "label_en": "Persona ID", "group": "identity", "type": "string", "unit": "", "range": "P00001-P10000"},
+    {"key": "household_id", "label_zh": "家庭编号", "label_en": "Household ID", "group": "identity", "type": "string", "unit": "", "range": "F0001-Fxxxx"},
     {"key": "name_zh", "label_zh": "中文姓名", "label_en": "Name (ZH)", "group": "identity", "type": "string", "unit": "", "range": "unique"},
     {"key": "name_en", "label_zh": "英文姓名", "label_en": "Name (EN)", "group": "identity", "type": "string", "unit": "", "range": "unique"},
     {"key": "gender", "label_zh": "性别", "label_en": "Gender", "group": "identity", "type": "enum", "unit": "", "range": "Female|Male"},
@@ -292,6 +364,10 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "marital_status_en", "label_zh": "婚姻状况(英)", "label_en": "Marital Status (EN)", "group": "identity", "type": "enum", "unit": "", "range": "Single|Married|Divorced|Widowed"},
     {"key": "city_tier", "label_zh": "城市层级代码", "label_en": "City Tier Code", "group": "identity", "type": "enum", "unit": "", "range": "Tier1|Tier2|Tier3|TownRural"},
     {"key": "city_tier_zh", "label_zh": "城市层级", "label_en": "City Tier (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "一线城市|新一线·二线|三四线城市|县镇与农村"},
+    {"key": "province_region_zh", "label_zh": "四大区域·城市群(中)", "label_en": "Macro-Region (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "东部·*|中部·*|西部·*|东北·*"},
+    {"key": "province_region_en", "label_zh": "四大区域·城市群(英)", "label_en": "Macro-Region (EN)", "group": "identity", "type": "enum", "unit": "", "range": "East|Central|West|Northeast"},
+    {"key": "hukou_type_zh", "label_zh": "户籍类型(中)", "label_en": "Hukou Type (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "非农/城镇户口|农业户口"},
+    {"key": "hukou_type_en", "label_zh": "户籍类型(英)", "label_en": "Hukou Type (EN)", "group": "identity", "type": "enum", "unit": "", "range": "Urban Hukou|Rural Hukou"},
     {"key": "city_zh", "label_zh": "常住城市(中)", "label_en": "City (ZH)", "group": "identity", "type": "string", "unit": "", "range": ""},
     {"key": "city_en", "label_zh": "常住城市(英)", "label_en": "City (EN)", "group": "identity", "type": "string", "unit": "", "range": ""},
     {"key": "education", "label_zh": "学历代码", "label_en": "Education Code", "group": "identity", "type": "enum", "unit": "", "range": "MiddleSchool|HighSchool|Vocational|Bachelor|Master|Doctorate"},
@@ -330,15 +406,15 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "work_pressure_zh", "label_zh": "现实职场压力(中)", "label_en": "Work Pressure (ZH)", "group": "work", "type": "text", "unit": "", "range": ""},
     {"key": "work_pressure_en", "label_zh": "现实职场压力(英)", "label_en": "Work Pressure (EN)", "group": "work", "type": "text", "unit": "", "range": ""},
     # 5. finance (8)
-    {"key": "monthly_income_cny", "label_zh": "月收入(元)", "label_en": "Monthly Income", "group": "finance", "type": "int", "unit": "CNY", "range": "1200-120000"},
+    {"key": "monthly_income_cny", "label_zh": "月人均可支配收入(元)", "label_en": "Monthly Disposable Income", "group": "finance", "type": "int", "unit": "CNY", "range": "420-42000"},
     {"key": "liquid_savings_cny", "label_zh": "流动储蓄(元)", "label_en": "Liquid Savings", "group": "finance", "type": "int", "unit": "CNY", "range": "2000-4800000"},
     {"key": "debt_cny", "label_zh": "负债(元)", "label_en": "Total Debt", "group": "finance", "type": "int", "unit": "CNY", "range": "0-2600000"},
-    {"key": "monthly_fixed_cost_cny", "label_zh": "月固定刚性支出(元)", "label_en": "Monthly Fixed Cost", "group": "finance", "type": "int", "unit": "CNY", "range": "800-35000"},
+    {"key": "monthly_fixed_cost_cny", "label_zh": "月固定刚性支出(元)", "label_en": "Monthly Fixed Cost", "group": "finance", "type": "int", "unit": "CNY", "range": "450-24000"},
     {"key": "consumption_style_zh", "label_zh": "消费风格(中)", "label_en": "Consumption Style (ZH)", "group": "finance", "type": "enum", "unit": "", "range": "精打细算比价囤券|家庭刚需稳健消费|品质体验与社交打卡|极简主义高储蓄"},
     {"key": "consumption_style_en", "label_zh": "消费风格(英)", "label_en": "Consumption Style (EN)", "group": "finance", "type": "string", "unit": "", "range": ""},
     {"key": "investment_habit_zh", "label_zh": "投资理财习惯(中)", "label_en": "Investment Habit (ZH)", "group": "finance", "type": "enum", "unit": "", "range": "只存银行定期与大额存单|稳健货币基金与国债|A股/偏股基金活跃交易|现金流紧张暂无理财|多元资产配置"},
     {"key": "investment_habit_en", "label_zh": "投资理财习惯(英)", "label_en": "Investment Habit (EN)", "group": "finance", "type": "string", "unit": "", "range": ""},
-    # 6. social (9)
+    # 6. social (11)
     {"key": "primary_circle", "label_zh": "核心社交圈(键)", "label_en": "Primary Circle", "group": "social", "type": "string", "unit": "", "range": ""},
     {"key": "offline_circles_zh", "label_zh": "线下/群聊圈层(中)", "label_en": "Offline Circles (ZH)", "group": "social", "type": "string", "unit": "", "range": ""},
     {"key": "offline_circles_en", "label_zh": "线下/群聊圈层(英)", "label_en": "Offline Circles (EN)", "group": "social", "type": "string", "unit": "", "range": ""},
@@ -348,12 +424,24 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "network_tier", "label_zh": "网络层级", "label_en": "Network Tier", "group": "social", "type": "enum", "unit": "", "range": "hub|bridge|regular|peripheral"},
     {"key": "community_role_zh", "label_zh": "社群传播角色(中)", "label_en": "Community Role (ZH)", "group": "social", "type": "enum", "unit": "", "range": "意见领袖 KOL|跨群转发桥梁|常规互动市民|低频潜水旁观"},
     {"key": "community_role_en", "label_zh": "社群传播角色(英)", "label_en": "Community Role (EN)", "group": "social", "type": "string", "unit": "", "range": ""},
-    # 7. health_routine (4)
+    {"key": "digital_literacy_zh", "label_zh": "数字素养(中)", "label_en": "Digital Literacy (ZH)", "group": "social", "type": "enum", "unit": "", "range": "高·善交叉核查|中·常规检索辨别|低·易受推送与转发影响"},
+    {"key": "digital_literacy_en", "label_zh": "数字素养(英)", "label_en": "Digital Literacy (EN)", "group": "social", "type": "enum", "unit": "", "range": "High · Cross-Checks Sources|Medium · Standard Verify|Low · Feed-Susceptible"},
+    # 7. health_routine (6)
     {"key": "health_status_zh", "label_zh": "健康状态(中)", "label_en": "Health Status (ZH)", "group": "health_routine", "type": "enum", "unit": "", "range": "身体健康·定期体检|熬夜亚健康·偶发焦虑|慢性病管理·定期医院复诊开药|高龄需家属陪诊关注医保"},
     {"key": "health_status_en", "label_zh": "健康状态(英)", "label_en": "Health Status (EN)", "group": "health_routine", "type": "string", "unit": "", "range": ""},
+    {"key": "mobility_commute_zh", "label_zh": "日常通勤方式(中)", "label_en": "Commute Mode (ZH)", "group": "health_routine", "type": "enum", "unit": "", "range": "地铁/公交 45分钟|自驾 30分钟|电动车/步行 15分钟|居家/无固定通勤"},
+    {"key": "mobility_commute_en", "label_zh": "日常通勤方式(英)", "label_en": "Commute Mode (EN)", "group": "health_routine", "type": "enum", "unit": "", "range": "Metro/Bus 45m|Driving 30m|E-Bike/Walk 15m|Home / No Commute"},
     {"key": "daily_routine_zh", "label_zh": "一日作息轨迹(中)", "label_en": "Daily Routine (ZH)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
     {"key": "daily_routine_en", "label_zh": "一日作息轨迹(英)", "label_en": "Daily Routine (EN)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
-    # 8. psych (25)
+    # 8. civic_wellbeing (7 — NEW 9th facet calibrated to NHSA 2024 / CGSS / CFPS CES-D-8)
+    {"key": "social_insurance_zh", "label_zh": "社保医保类型(中)", "label_en": "Social Insurance (ZH)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "职工医保+职工养老|城乡居民医保+居保|机关事业/商业补充|暂无基本医保"},
+    {"key": "social_insurance_en", "label_zh": "社保医保类型(英)", "label_en": "Social Insurance (EN)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "Employee Medical+Pension|Resident Medical+Pension|Gov/Public+Commercial Supp.|No Basic Medical Insurance"},
+    {"key": "subjective_class", "label_zh": "主观社会阶层", "label_en": "Subjective Social Class", "group": "civic_wellbeing", "type": "int", "unit": "ladder", "range": "1-10"},
+    {"key": "civic_value_stance_zh", "label_zh": "公共价值取向(中)", "label_en": "Civic Value Stance (ZH)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "社会保障与公平优先|市场效率与竞争优先|稳健务实折中|创新开放与多元包容"},
+    {"key": "civic_value_stance_en", "label_zh": "公共价值取向(英)", "label_en": "Civic Value Stance (EN)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "Social Equity & Welfare First|Market Efficiency First|Pragmatic Balance|Innovation & Inclusion"},
+    {"key": "life_satisfaction", "label_zh": "生活满意度 (CFPS)", "label_en": "Life Satisfaction", "group": "civic_wellbeing", "type": "int", "unit": "pts", "range": "1-10"},
+    {"key": "mental_distress_cesd", "label_zh": "心理困扰 CES-D-8", "label_en": "Mental Distress (CES-D-8)", "group": "civic_wellbeing", "type": "int", "unit": "pts", "range": "0-24"},
+    # 9. psych (25)
     {"key": "personality_summary_zh", "label_zh": "性格一句话(中)", "label_en": "Personality Summary (ZH)", "group": "psych", "type": "string", "unit": "", "range": ""},
     {"key": "personality_summary_en", "label_zh": "性格一句话(英)", "label_en": "Personality Summary (EN)", "group": "psych", "type": "string", "unit": "", "range": ""},
     {"key": "schwartz_value", "label_zh": "施瓦茨价值观", "label_en": "Schwartz Value", "group": "psych", "type": "enum", "unit": "", "range": "Security|Achievement|Self-Direction|Benevolence|Universalism|Conformity|Tradition|Power|Stimulation|Hedonism"},
@@ -513,27 +601,166 @@ CITY_INCOME_MULT: dict[str, float] = {
     "TownRural": 0.60,
 }
 
+CITY_BY_REGION_TIER: dict[tuple[str, str], list[tuple[str, str, str, str]]] = {
+    # (macro_region, city_tier) -> [(city_zh, city_en, province_region_zh, province_region_en), ...]
+    ("Eastern", "Tier1"): [
+        ("上海", "Shanghai", "东部·长三角", "East · Yangtze Delta"),
+        ("北京", "Beijing", "东部·京津冀", "East · Jing-Jin-Ji"),
+        ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta"),
+        ("广州", "Guangzhou", "东部·珠三角", "East · Pearl River Delta"),
+    ],
+    ("Eastern", "Tier2"): [
+        ("杭州", "Hangzhou", "东部·长三角", "East · Yangtze Delta"),
+        ("南京", "Nanjing", "东部·长三角", "East · Yangtze Delta"),
+        ("苏州", "Suzhou", "东部·长三角", "East · Yangtze Delta"),
+        ("宁波", "Ningbo", "东部·长三角", "East · Yangtze Delta"),
+        ("天津", "Tianjin", "东部·京津冀", "East · Jing-Jin-Ji"),
+        ("青岛", "Qingdao", "东部·环渤海", "East · Bohai Rim"),
+        ("厦门", "Xiamen", "东部·东南沿海", "East · SE Coast"),
+    ],
+    ("Central", "Tier2"): [
+        ("武汉", "Wuhan", "中部·华中", "Central · Heartland"),
+        ("长沙", "Changsha", "中部·华中", "Central · Heartland"),
+        ("郑州", "Zhengzhou", "中部·中原", "Central · Plains"),
+        ("合肥", "Hefei", "中部·江淮", "Central · Jianghuai"),
+    ],
+    ("Western", "Tier2"): [
+        ("成都", "Chengdu", "西部·成渝", "West · Chengdu-Chongqing"),
+        ("重庆", "Chongqing", "西部·成渝", "West · Chengdu-Chongqing"),
+        ("西安", "Xi'an", "西部·西北", "West · Northwest"),
+        ("昆明", "Kunming", "西部·西南", "West · Southwest"),
+    ],
+    ("Northeast", "Tier2"): [
+        ("沈阳", "Shenyang", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("大连", "Dalian", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("哈尔滨", "Harbin", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("长春", "Changchun", "东北·辽吉黑", "Northeast · Dongbei"),
+    ],
+    ("Eastern", "Tier3"): [
+        ("佛山", "Foshan", "东部·珠三角", "East · Pearl River Delta"),
+        ("汕头", "Shantou", "东部·东南沿海", "East · SE Coast"),
+        ("泉州", "Quanzhou", "东部·东南沿海", "East · SE Coast"),
+        ("南通", "Nantong", "东部·长三角", "East · Yangtze Delta"),
+        ("扬州", "Yangzhou", "东部·长三角", "East · Yangtze Delta"),
+        ("徐州", "Xuzhou", "东部·长三角", "East · Yangtze Delta"),
+        ("烟台", "Yantai", "东部·环渤海", "East · Bohai Rim"),
+        ("保定", "Baoding", "东部·京津冀", "East · Jing-Jin-Ji"),
+    ],
+    ("Central", "Tier3"): [
+        ("芜湖", "Wuhu", "中部·江淮", "Central · Jianghuai"),
+        ("洛阳", "Luoyang", "中部·中原", "Central · Plains"),
+        ("襄阳", "Xiangyang", "中部·华中", "Central · Heartland"),
+        ("宜昌", "Yichang", "中部·华中", "Central · Heartland"),
+        ("赣州", "Ganzhou", "中部·江淮", "Central · Jianghuai"),
+        ("九江", "Jiujiang", "中部·华中", "Central · Heartland"),
+        ("株洲", "Zhuzhou", "中部·华中", "Central · Heartland"),
+    ],
+    ("Western", "Tier3"): [
+        ("绵阳", "Mianyang", "西部·成渝", "West · Chengdu-Chongqing"),
+        ("桂林", "Guilin", "西部·西南", "West · Southwest"),
+        ("遵义", "Zunyi", "西部·西南", "West · Southwest"),
+        ("兰州", "Lanzhou", "西部·西北", "West · Northwest"),
+        ("银川", "Yinchuan", "西部·西北", "West · Northwest"),
+        ("南宁", "Nanning", "西部·西南", "West · Southwest"),
+    ],
+    ("Northeast", "Tier3"): [
+        ("吉林", "Jilin", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("鞍山", "Anshan", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("齐齐哈尔", "Qiqihar", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("大庆", "Daqing", "东北·辽吉黑", "Northeast · Dongbei"),
+    ],
+    ("Eastern", "TownRural"): [
+        ("粤西镇区", "western Guangdong town", "东部·珠三角", "East · Pearl River Delta"),
+        ("苏北县镇", "northern Jiangsu town", "东部·长三角", "East · Yangtze Delta"),
+        ("鲁西南乡镇", "SW Shandong township", "东部·环渤海", "East · Bohai Rim"),
+        ("浙南县城", "southern Zhejiang county", "东部·东南沿海", "East · SE Coast"),
+        ("冀南县城", "southern Hebei county", "东部·京津冀", "East · Jing-Jin-Ji"),
+    ],
+    ("Central", "TownRural"): [
+        ("皖南县城", "southern Anhui county", "中部·江淮", "Central · Jianghuai"),
+        ("湘中农村", "central Hunan village", "中部·华中", "Central · Heartland"),
+        ("豫东乡镇", "eastern Henan township", "中部·中原", "Central · Plains"),
+        ("赣南山乡", "southern Jiangxi village", "中部·江淮", "Central · Jianghuai"),
+        ("鄂北农村", "northern Hubei village", "中部·华中", "Central · Heartland"),
+        ("晋南乡镇", "southern Shanxi township", "中部·中原", "Central · Plains"),
+    ],
+    ("Western", "TownRural"): [
+        ("川东县城", "eastern Sichuan county", "西部·成渝", "West · Chengdu-Chongqing"),
+        ("陕北镇区", "northern Shaanxi town", "西部·西北", "West · Northwest"),
+        ("滇西山村", "western Yunnan village", "西部·西南", "West · Southwest"),
+        ("黔东南乡镇", "SE Guizhou township", "西部·西南", "West · Southwest"),
+        ("陇南农村", "southern Gansu village", "西部·西北", "West · Northwest"),
+        ("桂北县城", "northern Guangxi county", "西部·西南", "West · Southwest"),
+    ],
+    ("Northeast", "TownRural"): [
+        ("辽西县镇", "western Liaoning town", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("黑河农垦乡镇", "Heihe farm township", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("吉东县城", "eastern Jilin county", "东北·辽吉黑", "Northeast · Dongbei"),
+    ],
+}
+
 CITY_EXAMPLES: dict[str, list[tuple[str, str]]] = {
-    "Tier1": [("上海", "Shanghai"), ("深圳", "Shenzhen"), ("北京", "Beijing"), ("广州", "Guangzhou")],
-    "Tier2": [
-        ("杭州", "Hangzhou"), ("成都", "Chengdu"), ("武汉", "Wuhan"), ("南京", "Nanjing"),
-        ("苏州", "Suzhou"), ("西安", "Xi'an"), ("重庆", "Chongqing"), ("天津", "Tianjin"),
-        ("长沙", "Changsha"), ("郑州", "Zhengzhou"), ("青岛", "Qingdao"), ("厦门", "Xiamen"),
-    ],
-    "Tier3": [
-        ("佛山", "Foshan"), ("芜湖", "Wuhu"), ("洛阳", "Luoyang"), ("泉州", "Quanzhou"),
-        ("绵阳", "Mianyang"), ("襄阳", "Xiangyang"), ("扬州", "Yangzhou"), ("徐州", "Xuzhou"),
-        ("保定", "Baoding"), ("赣州", "Ganzhou"), ("桂林", "Guilin"), ("南通", "Nantong"),
-        ("烟台", "Yantai"), ("宜昌", "Yichang"), ("汕头", "Shantou"), ("吉林", "Jilin"),
-    ],
-    "TownRural": [
-        ("皖南县城", "southern Anhui county"), ("鲁西南乡镇", "SW Shandong township"),
-        ("湘中农村", "central Hunan village"), ("川东县城", "eastern Sichuan county"),
-        ("粤西镇区", "western Guangdong town"), ("豫东乡镇", "eastern Henan township"),
-        ("苏北县镇", "northern Jiangsu town"), ("赣南山乡", "southern Jiangxi village"),
-        ("鄂北农村", "northern Hubei village"), ("冀南县城", "southern Hebei county"),
-        ("陕北镇区", "northern Shaanxi town"), ("滇西山村", "western Yunnan village"),
-    ],
+    tier: [(c[0], c[1]) for (reg, t), items in CITY_BY_REGION_TIER.items() if t == tier for c in items]
+    for tier in ("Tier1", "Tier2", "Tier3", "TownRural")
+}
+
+REGION_PREFIX_ZH: dict[str, str] = {
+    "Eastern": "东部",
+    "Central": "中部",
+    "Western": "西部",
+    "Northeast": "东北",
+}
+
+HUKOU_EN: dict[str, str] = {
+    "非农/城镇户口": "Urban Hukou",
+    "农业户口": "Rural Hukou",
+}
+
+SOCIAL_INSURANCE_EN: dict[str, str] = {
+    "职工医保+职工养老": "Employee Medical+Pension",
+    "城乡居民医保+居保": "Resident Medical+Pension",
+    "机关事业/商业补充": "Gov/Public+Commercial Supp.",
+    "暂无基本医保": "No Basic Medical Insurance",
+}
+
+SOCIAL_INSURANCE_SHORT_ZH: dict[str, str] = {
+    "职工医保+职工养老": "职工医保",
+    "城乡居民医保+居保": "居民医保",
+    "机关事业/商业补充": "公费/商补",
+    "暂无基本医保": "未参保",
+}
+
+CIVIC_VALUE_EN: dict[str, str] = {
+    "社会保障与公平优先": "Social Equity & Welfare First",
+    "市场效率与竞争优先": "Market Efficiency First",
+    "稳健务实折中": "Pragmatic Balance",
+    "创新开放与多元包容": "Innovation & Inclusion",
+}
+
+CIVIC_VALUE_SHORT_ZH: dict[str, str] = {
+    "社会保障与公平优先": "公平保障",
+    "市场效率与竞争优先": "市场效率",
+    "稳健务实折中": "稳健折中",
+    "创新开放与多元包容": "开放包容",
+}
+
+DIGITAL_LITERACY_EN: dict[str, str] = {
+    "高·善交叉核查": "High · Cross-Checks Sources",
+    "中·常规检索辨别": "Medium · Standard Verify",
+    "低·易受推送与转发影响": "Low · Feed-Susceptible",
+}
+
+DIGITAL_LITERACY_SHORT_ZH: dict[str, str] = {
+    "高·善交叉核查": "数字素养高",
+    "中·常规检索辨别": "数字素养中",
+    "低·易受推送与转发影响": "数字素养低",
+}
+
+MOBILITY_COMMUTE_EN: dict[str, str] = {
+    "地铁/公交 45分钟": "Metro/Bus 45m",
+    "自驾 30分钟": "Driving 30m",
+    "电动车/步行 15分钟": "E-Bike/Walk 15m",
+    "居家/无固定通勤": "Home / No Commute",
 }
 
 HOUSEHOLD_ZH: dict[str, str] = {
@@ -2827,34 +3054,32 @@ def compute_monthly_fixed_cost(
     monthly_income_cny: int,
     emp_zh: str,
 ) -> int:
-    """Compute realistic CHFS monthly fixed cost (mortgage/rent + rigid living costs)."""
-    tier_base = {"Tier1": 2400, "Tier2": 1750, "Tier3": 1250, "TownRural": 900}[city_tier]
-    # Per-person household rigid living adjustment (capped so individual's share is realistic)
+    """Compute realistic CHFS monthly rigid fixed cost relative to housing tenure & tier."""
+    tier_base = {"Tier1": 1950, "Tier2": 1350, "Tier3": 900, "TownRural": 520}[city_tier]
     effective_ppl = min(household_size, 3) if emp_zh != "全日制在读" else 1
-    living = tier_base * (0.72 + 0.28 * effective_ppl)
+    living = tier_base * (0.72 + 0.22 * effective_ppl)
     if emp_zh == "全日制在读":
         if housing_zh == "高校宿舍":
-            return _round_clean_cny(clamp(850 + tier_base * 0.22, 900, 1800), 100)
-        return _round_clean_cny(clamp(1600 + tier_base * 0.55, 1600, 3400), 100)
+            return _round_clean_cny(clamp(550 + tier_base * 0.20, 600, 1200), 50)
+        return _round_clean_cny(clamp(1050 + tier_base * 0.45, 1100, 2600), 50)
 
     if housing_zh == "按揭供房中":
-        mortgage = clamp(debt_cny * 0.0049, 1400, 18500)
-        # Ensure mortgage holders strictly pay more than owned-outright peers in same tier
+        mortgage = clamp(debt_cny * 0.0049, 1400, 14500)
         raw = living + mortgage
         if emp_zh == "求职过渡期":
-            raw = min(raw, max(living + 1800, monthly_income_cny * 1.4))
-        return _round_clean_cny(clamp(raw, 2800, 32000), 100)
+            raw = min(raw, max(living + 1600, monthly_income_cny * 1.6))
+        return _round_clean_cny(clamp(raw, 2200, 24000), 100)
     if housing_zh == "整租公寓":
-        rent = {"Tier1": 4200, "Tier2": 2600, "Tier3": 1500, "TownRural": 900}[city_tier]
-        return _round_clean_cny(clamp(living * 0.78 + rent, 1800, 12000), 100)
+        rent = {"Tier1": 3100, "Tier2": 1950, "Tier3": 1050, "TownRural": 550}[city_tier]
+        return _round_clean_cny(clamp(living * 0.72 + rent, 900, 9500), 50)
     if housing_zh == "合租单间":
-        rent = {"Tier1": 2100, "Tier2": 1350, "Tier3": 800, "TownRural": 500}[city_tier]
-        return _round_clean_cny(clamp(living * 0.68 + rent, 1300, 5800), 100)
+        rent = {"Tier1": 1650, "Tier2": 1050, "Tier3": 600, "TownRural": 350}[city_tier]
+        return _round_clean_cny(clamp(living * 0.62 + rent, 700, 4200), 50)
     if housing_zh == "乡镇自建房":
-        return _round_clean_cny(clamp(living * 0.85 + 250, 950, 3600), 100)
+        return _round_clean_cny(clamp(living * 0.78 + 140, 450, 2200), 50)
     # 全款自有房 (property fees + utilities + rigid living)
-    prop_fee = {"Tier1": 650, "Tier2": 450, "Tier3": 280, "TownRural": 180}[city_tier]
-    return _round_clean_cny(clamp(living * 0.90 + prop_fee, 1500, 7800), 100)
+    prop_fee = {"Tier1": 520, "Tier2": 360, "Tier3": 220, "TownRural": 130}[city_tier]
+    return _round_clean_cny(clamp(living * 0.80 + prop_fee, 650, 5200), 50)
 
 
 def assign_consumption_and_investment(
@@ -3078,6 +3303,145 @@ def build_personality_summary(
     return ("务实稳健·量入为出看口碑", "Balanced & practical decision-maker")
 
 
+# Expanded combinatorial given-name bank guaranteeing >25,000 unique bilingual names per cohort/gender
+_GIVEN_CHARS: dict[str, dict[str, tuple[list[tuple[str, str]], list[tuple[str, str]]]]] = {
+    "elder": {
+        "Male": (
+            [
+                ("建", "jian"), ("国", "guo"), ("德", "de"), ("永", "yong"), ("志", "zhi"),
+                ("卫", "wei"), ("长", "chang"), ("文", "wen"), ("振", "zhen"), ("庆", "qing"),
+                ("保", "bao"), ("福", "fu"), ("和", "he"), ("荣", "rong"), ("明", "ming"),
+                ("树", "shu"), ("守", "shou"), ("金", "jin"), ("玉", "yu"), ("世", "shi"),
+                ("广", "guang"), ("成", "cheng"), ("茂", "mao"), ("连", "lian"), ("忠", "zhong"),
+            ],
+            [
+                ("国", "guo"), ("强", "qiang"), ("华", "hua"), ("福", "fu"), ("明", "ming"),
+                ("东", "dong"), ("青", "qing"), ("忠", "zhong"), ("丰", "feng"), ("民", "min"),
+                ("海", "hai"), ("平", "ping"), ("生", "sheng"), ("德", "de"), ("林", "lin"),
+                ("义", "yi"), ("山", "shan"), ("昌", "chang"), ("田", "tian"), ("军", "jun"),
+                ("发", "fa"), ("利", "li"), ("才", "cai"), ("贵", "gui"), ("安", "an"),
+            ],
+        ),
+        "Female": (
+            [
+                ("秀", "xiu"), ("桂", "gui"), ("淑", "shu"), ("玉", "yu"), ("素", "su"),
+                ("爱", "ai"), ("翠", "cui"), ("春", "chun"), ("丽", "li"), ("美", "mei"),
+                ("惠", "hui"), ("凤", "feng"), ("文", "wen"), ("红", "hong"), ("秋", "qiu"),
+                ("雪", "xue"), ("金", "jin"), ("瑞", "rui"), ("兰", "lan"), ("银", "yin"),
+                ("巧", "qiao"), ("月", "yue"), ("彩", "cai"), ("冬", "dong"), ("碧", "bi"),
+            ],
+            [
+                ("兰", "lan"), ("英", "ying"), ("芬", "fen"), ("梅", "mei"), ("珍", "zhen"),
+                ("华", "hua"), ("花", "hua"), ("芳", "fang"), ("霞", "xia"), ("菊", "ju"),
+                ("凤", "feng"), ("云", "yun"), ("萍", "ping"), ("琴", "qin"), ("娥", "e"),
+                ("莲", "lian"), ("容", "rong"), ("娟", "juan"), ("玲", "ling"), ("芝", "zhi"),
+                ("芹", "qin"), ("香", "xiang"), ("荣", "rong"), ("竹", "zhu"), ("仙", "xian"),
+            ],
+        ),
+    },
+    "mid": {
+        "Male": (
+            [
+                ("伟", "wei"), ("海", "hai"), ("志", "zhi"), ("俊", "jun"), ("晓", "xiao"),
+                ("文", "wen"), ("明", "ming"), ("建", "jian"), ("鹏", "peng"), ("立", "li"),
+                ("宏", "hong"), ("振", "zhen"), ("启", "qi"), ("绍", "shao"), ("景", "jing"),
+                ("超", "chao"), ("德", "de"), ("国", "guo"), ("旭", "xu"), ("宗", "zong"),
+                ("松", "song"), ("正", "zheng"), ("健", "jian"), ("家", "jia"), ("永", "yong"),
+            ],
+            [
+                ("诚", "cheng"), ("涛", "tao"), ("强", "qiang"), ("杰", "jie"), ("东", "dong"),
+                ("博", "bo"), ("远", "yuan"), ("军", "jun"), ("飞", "fei"), ("峰", "feng"),
+                ("伟", "wei"), ("宇", "yu"), ("明", "ming"), ("辉", "hui"), ("群", "qun"),
+                ("栋", "dong"), ("翰", "han"), ("林", "lin"), ("阳", "yang"), ("新", "xin"),
+                ("民", "min"), ("兴", "xing"), ("康", "kang"), ("胜", "sheng"), ("成", "cheng"),
+            ],
+        ),
+        "Female": (
+            [
+                ("晓", "xiao"), ("静", "jing"), ("敏", "min"), ("丽", "li"), ("海", "hai"),
+                ("雅", "ya"), ("芳", "fang"), ("慧", "hui"), ("艳", "yan"), ("雪", "xue"),
+                ("丹", "dan"), ("佩", "pei"), ("玉", "yu"), ("舒", "shu"), ("咏", "yong"),
+                ("佳", "jia"), ("洁", "jie"), ("婉", "wan"), ("文", "wen"), ("美", "mei"),
+                ("翠", "cui"), ("春", "chun"), ("颖", "ying"), ("茜", "qian"), ("碧", "bi"),
+            ],
+            [
+                ("红", "hong"), ("雯", "wen"), ("仪", "yi"), ("娜", "na"), ("燕", "yan"),
+                ("琴", "qin"), ("华", "hua"), ("敏", "min"), ("芹", "qin"), ("妮", "ni"),
+                ("珊", "shan"), ("婷", "ting"), ("雅", "ya"), ("梅", "mei"), ("慧", "hui"),
+                ("琳", "lin"), ("清", "qing"), ("静", "jing"), ("萍", "ping"), ("霞", "xia"),
+                ("欣", "xin"), ("丽", "li"), ("芳", "fang"), ("蕾", "lei"), ("洁", "jie"),
+            ],
+        ),
+    },
+    "youth": {
+        "Male": (
+            [
+                ("宇", "yu"), ("子", "zi"), ("嘉", "jia"), ("铭", "ming"), ("浩", "hao"),
+                ("晨", "chen"), ("致", "zhi"), ("思", "si"), ("亦", "yi"), ("星", "xing"),
+                ("景", "jing"), ("博", "bo"), ("彦", "yan"), ("峻", "jun"), ("瑞", "rui"),
+                ("泽", "ze"), ("天", "tian"), ("清", "qing"), ("承", "cheng"), ("皓", "hao"),
+                ("梓", "zi"), ("逸", "yi"), ("明", "ming"), ("旭", "xu"), ("奕", "yi"),
+            ],
+            [
+                ("轩", "xuan"), ("豪", "hao"), ("泽", "ze"), ("然", "ran"), ("曦", "xi"),
+                ("远", "yuan"), ("源", "yuan"), ("凡", "fan"), ("宇", "yu"), ("行", "xing"),
+                ("文", "wen"), ("廷", "ting"), ("熙", "xi"), ("霖", "lin"), ("佑", "you"),
+                ("鸣", "ming"), ("扬", "yang"), ("辰", "chen"), ("驰", "chi"), ("航", "hang"),
+                ("墨", "mo"), ("尘", "chen"), ("诚", "cheng"), ("阳", "yang"), ("齐", "qi"),
+            ],
+        ),
+        "Female": (
+            [
+                ("梓", "zi"), ("思", "si"), ("诗", "shi"), ("一", "yi"), ("雨", "yu"),
+                ("欣", "xin"), ("语", "yu"), ("可", "ke"), ("梦", "meng"), ("若", "ruo"),
+                ("佳", "jia"), ("清", "qing"), ("安", "an"), ("知", "zhi"), ("星", "xing"),
+                ("沐", "mu"), ("舒", "shu"), ("瑾", "jin"), ("乐", "le"), ("婉", "wan"),
+                ("晨", "chen"), ("心", "xin"), ("子", "zi"), ("晓", "xiao"), ("曼", "man"),
+            ],
+            [
+                ("涵", "han"), ("琪", "qi"), ("诺", "nuo"), ("桐", "tong"), ("怡", "yi"),
+                ("嫣", "yan"), ("馨", "xin"), ("曦", "xi"), ("宁", "ning"), ("婉", "wan"),
+                ("夏", "xia"), ("瑶", "yao"), ("晴", "qing"), ("瑜", "yu"), ("露", "lu"),
+                ("彤", "tong"), ("萱", "xuan"), ("琳", "lin"), ("妮", "ni"), ("颖", "ying"),
+                ("悦", "yue"), ("妍", "yan"), ("岚", "lan"), ("菲", "fei"), ("澜", "lan"),
+            ],
+        ),
+    },
+}
+
+
+def _expand_given_names(
+    curated: list[tuple[str, str]],
+    first_chars: list[tuple[str, str]],
+    second_chars: list[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    seen_zh: set[str] = set()
+    seen_en: set[str] = set()
+    for gz, ge in curated:
+        if gz not in seen_zh and ge not in seen_en:
+            seen_zh.add(gz)
+            seen_en.add(ge)
+            out.append((gz, ge))
+    for cz1, cp1 in first_chars:
+        for cz2, cp2 in second_chars:
+            if cz1 == cz2:
+                continue
+            gz = f"{cz1}{cz2}"
+            ge = f"{cp1.capitalize()}{cp2}"
+            if gz not in seen_zh and ge not in seen_en:
+                seen_zh.add(gz)
+                seen_en.add(ge)
+                out.append((gz, ge))
+    return out
+
+
+for _cohort in ("elder", "mid", "youth"):
+    for _gender in ("Male", "Female"):
+        _fc, _sc = _GIVEN_CHARS[_cohort][_gender]
+        GIVEN_NAMES[_cohort][_gender] = _expand_given_names(GIVEN_NAMES[_cohort][_gender], _fc, _sc)
+
+
 def pick_unique_name(
     rng: random.Random,
     age: int,
@@ -3087,7 +3451,7 @@ def pick_unique_name(
 ) -> tuple[str, str]:
     cohort = "elder" if age >= 55 else ("mid" if age >= 35 else "youth")
     given_pool = GIVEN_NAMES[cohort][gender]
-    for _ in range(800):
+    for _ in range(1200):
         s_zh, s_en = rng.choice(SURNAMES)
         g_zh, g_en = rng.choice(given_pool)
         n_zh = f"{s_zh}{g_zh}"
@@ -3096,6 +3460,16 @@ def pick_unique_name(
             used_zh.add(n_zh)
             used_en.add(n_en)
             return n_zh, n_en
+    # Deterministic fallback scan across ALL cohorts ensuring zero collisions and natural names
+    for fb_cohort in (cohort, "mid", "youth", "elder"):
+        for s_zh, s_en in SURNAMES:
+            for g_zh, g_en in GIVEN_NAMES[fb_cohort][gender]:
+                n_zh = f"{s_zh}{g_zh}"
+                n_en = f"{s_en} {g_en}"
+                if n_zh not in used_zh and n_en not in used_en:
+                    used_zh.add(n_zh)
+                    used_en.add(n_en)
+                    return n_zh, n_en
     raise RuntimeError("Exhausted unique name combinations")
 
 
@@ -3293,19 +3667,16 @@ def _occ_age_compatible(occ_zh: str, age: int) -> bool:
 
 
 def _allocate_joint_demographic_slots(rng: random.Random) -> list[dict[str, Any]]:
-    """Allocate N=1,000 exact slots matching 七普/NBS 2024 Gender, Age, Edu & City Tier marginals."""
+    """Allocate N=10,000 exact slots matching 七普/NBS 2024 Gender, Age, Edu, City Tier & 4 Macro-Regions."""
     slots: list[dict[str, Any]] = []
     for age_band, edu_map in AGE_EDU_QUOTAS.items():
         lo, hi = AGE_BAND_RANGES[age_band]
         for edu, cnt in edu_map.items():
             for i in range(cnt):
-                # Spread ages realistically across the band (avoid pile-ups at boundaries)
+                u = (i + rng.random()) / max(1, cnt)
                 if age_band == "60+":
-                    # Skew realistically toward 60-72 with tail to 79
-                    u = (i + rng.random()) / max(1, cnt)
                     age = int(round(clamp(lo + (hi - lo) * (u ** 1.25), lo, hi)))
                 else:
-                    u = (i + rng.random()) / max(1, cnt)
                     age = int(round(clamp(lo + (hi - lo) * u, lo, hi)))
                 slots.append({"age_band": age_band, "age": age, "education": edu})
 
@@ -3332,15 +3703,29 @@ def _allocate_joint_demographic_slots(rng: random.Random) -> list[dict[str, Any]
         rem_tiers[chosen_t] -= 1
     assert all(v == 0 for v in rem_tiers.values())
 
-    # Assign exact GENDER_QUOTAS (512 Male / 488 Female) balanced across slots
+    # Assign exact REGION_TIER_QUOTAS within each city_tier (hits exact 七普 39.9/25.8/27.1/7.2%)
+    by_tier: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for s in slots:
+        by_tier[s["city_tier"]].append(s)
+    for tier, t_slots in by_tier.items():
+        rng.shuffle(t_slots)
+        reg_list: list[str] = []
+        for reg, cnt in REGION_TIER_QUOTAS[tier].items():
+            reg_list.extend([reg] * cnt)
+        assert len(reg_list) == len(t_slots)
+        rng.shuffle(reg_list)
+        for s, reg in zip(t_slots, reg_list):
+            s["macro_region"] = reg
+
+    # Assign exact GENDER_QUOTAS (5,124 Male / 4,876 Female) balanced across slots
     genders = ["Male"] * GENDER_QUOTAS["Male"] + ["Female"] * GENDER_QUOTAS["Female"]
     rng.shuffle(slots)
     rng.shuffle(genders)
     for s, g in zip(slots, genders):
         s["gender"] = g
 
-    # Mark realistic student slots (18-26 higher ed)
-    target_students = 44
+    # Mark realistic student slots (18-26 higher ed, scaled proportionally to N=10,000)
+    target_students = 440
     student_candidates = [
         i for i, s in enumerate(slots)
         if (s["education"] == "Doctorate" and 24 <= s["age"] <= 29)
@@ -3349,7 +3734,6 @@ def _allocate_joint_demographic_slots(rng: random.Random) -> list[dict[str, Any]
         or (s["education"] == "Vocational" and 18 <= s["age"] <= 21)
     ]
     rng.shuffle(student_candidates)
-    # Prioritize youngest ages and urban cities so campuses feel realistic
     student_candidates.sort(key=lambda i: (0 if slots[i]["city_tier"] in ("Tier1", "Tier2", "Tier3") else 1, slots[i]["age"]))
     chosen_students = set(student_candidates[:target_students])
     for i, s in enumerate(slots):
@@ -3461,26 +3845,306 @@ def _select_blueprint_and_occupation(
 
 
 # ---------------------------------------------------------------------------
-# NBS 2024 Rank-Preserving Income Quintile Calibrator
+# NBS 2024 Rank-Preserving Five-Quintile Income Calibrator (Exact Official Means)
 # ---------------------------------------------------------------------------
+def _solve_power_mean(lo: float, hi: float, target_mean: float, m: int, *, pareto: bool) -> float:
+    """Binary-search curve exponent p so the mean across m uniform quantiles matches target_mean."""
+    u_grid = [i / max(1, m - 1) for i in range(m)]
+    if pareto:
+        ratio = hi / lo
+        # Mean strictly DECREASES as p increases
+        p_lo, p_hi = 0.25, 16.0
+        for _ in range(40):
+            p_mid = 0.5 * (p_lo + p_hi)
+            cur = sum(lo * (ratio ** (u ** p_mid)) for u in u_grid) / m
+            if cur > target_mean:
+                p_lo = p_mid
+            else:
+                p_hi = p_mid
+        return 0.5 * (p_lo + p_hi)
+    # Linear-power curve: lo + (hi - lo) * u**p; mean strictly DECREASES as p increases
+    span = hi - lo
+    p_lo, p_hi = 0.25, 6.0
+    for _ in range(40):
+        p_mid = 0.5 * (p_lo + p_hi)
+        cur = sum(lo + span * (u ** p_mid) for u in u_grid) / m
+        if cur > target_mean:
+            p_lo = p_mid
+        else:
+            p_hi = p_mid
+    return 0.5 * (p_lo + p_hi)
+
+
 def _calibrate_nbs_income_quintiles(personas: list[dict[str, Any]], latent_scores: list[float]) -> None:
-    """Map latent Mincer earnings scores monotonically onto exact NBS 2024 income quintiles."""
+    """Map latent Mincer earnings scores monotonically onto exact NBS 2024 official five quintiles."""
     n = len(personas)
     order = sorted(range(n), key=lambda i: (latent_scores[i], personas[i]["skill_productivity"], i))
     q_size = n // 5
-    for rank, idx in enumerate(order):
-        q_idx = min(4, rank // q_size)
-        local_pos = rank - q_idx * q_size
-        denom = max(1, (q_size - 1) if q_idx < 4 else (n - 4 * q_size - 1))
-        u = local_pos / denom
-        lo, hi = INCOME_QUINTILE_BOUNDS[q_idx][2], INCOME_QUINTILE_BOUNDS[q_idx][3]
-        if q_idx == 4:
-            # Right-skewed Pareto-like tail inside Top 20% (13,000 -> 55,000)
-            val = lo * ((hi / lo) ** (u ** 1.45))
-            personas[idx]["monthly_income_cny"] = int(round(clamp(val, lo, hi) / 100.0) * 100)
+    for q_idx in range(5):
+        start = q_idx * q_size
+        end = (q_idx + 1) * q_size if q_idx < 4 else n
+        seg_indices = order[start:end]
+        m = len(seg_indices)
+        _, _, lo, hi, target_mo, _ = INCOME_QUINTILE_SPECS[q_idx]
+        is_pareto = q_idx == 4
+        exp_p = _solve_power_mean(float(lo), float(hi), float(target_mo), m, pareto=is_pareto)
+        step = 50.0 if is_pareto else 10.0
+        for local_pos, idx in enumerate(seg_indices):
+            u = local_pos / max(1, m - 1)
+            if is_pareto:
+                raw_val = lo * ((hi / lo) ** (u ** exp_p))
+            else:
+                raw_val = lo + (hi - lo) * (u ** exp_p)
+            personas[idx]["monthly_income_cny"] = int(round(clamp(raw_val, lo, hi) / step) * step)
+
+
+# ---------------------------------------------------------------------------
+# Newly Audited Sociological Variable Batch Calibrators (Hukou, NHSA 2024, Civic/Well-Being)
+# ---------------------------------------------------------------------------
+def assign_hukou_batch(personas: list[dict[str, Any]], rng: random.Random) -> None:
+    """Calibrate exact 46.0% urban hukou vs 54.0% rural hukou (realistic migrant gap vs 67.0% urban residence)."""
+    tier_score = {"Tier1": 2.9, "Tier2": 2.1, "Tier3": 0.9, "TownRural": -2.6}
+    edu_score_h = {"Doctorate": 2.6, "Master": 2.1, "Bachelor": 1.3, "Vocational": 0.25, "HighSchool": -0.4, "MiddleSchool": -1.5}
+    scored: list[tuple[float, int]] = []
+    for i, p in enumerate(personas):
+        occ = p["occupation_zh"]
+        role = p["role_archetype"]
+        sec = p["work_sector_zh"]
+        sc = tier_score[p["city_tier"]] + edu_score_h[p["education"]] + rng.gauss(0.0, 0.72)
+        if role == "farmer" or any(k in occ for k in ("农村", "山村", "乡镇务农", "外来务工")):
+            sc -= 12.0
+        if p["housing_status_zh"] == "乡镇自建房":
+            sc -= 3.2
+        if role in ("policymaker", "regulator", "civil_servant", "doctor", "educator", "banker", "executive"):
+            sc += 5.5
+        if sec in ("机关事业单位", "国有企业", "医疗教育机构"):
+            sc += 2.2
+        if role == "gig_worker":
+            sc -= 1.6
+        if p["employment_status_zh"] == "已退休" and p["city_tier"] in ("Tier1", "Tier2", "Tier3"):
+            sc += 1.4
+        scored.append((sc, i))
+    scored.sort(key=lambda kv: (-kv[0], kv[1]))
+    urban_set = {idx for _, idx in scored[:HUKOU_URBAN_QUOTA]}
+    for i, p in enumerate(personas):
+        hz = "非农/城镇户口" if i in urban_set else "农业户口"
+        p["hukou_type_zh"] = hz
+        p["hukou_type_en"] = HUKOU_EN[hz]
+
+
+def assign_social_insurance_batch(personas: list[dict[str, Any]], rng: random.Random) -> None:
+    """Calibrate exact NHSA 2024 basic medical insurance coverage (95.0% insured, 27.5% employee/gov, 67.5% resident, 5.0% uninsured)."""
+    gov_quota = NHSA_QUOTAS["机关事业/商业补充"]
+    emp_quota = NHSA_QUOTAS["职工医保+职工养老"]
+    unins_quota = NHSA_QUOTAS["暂无基本医保"]
+
+    assigned: dict[int, str] = {}
+
+    # 1. Gov/Public + Commercial Supp. (strictly formal high-tier urban/public roles)
+    gov_cands: list[tuple[float, int]] = []
+    for i, p in enumerate(personas):
+        if p["employment_status_zh"] == "全日制在读":
+            continue
+        sec = p["work_sector_zh"]
+        role = p["role_archetype"]
+        if sec in ("机关事业单位", "医疗教育机构", "国有企业") or role in ("executive", "banker", "investor"):
+            sc = (
+                (3.5 if sec == "机关事业单位" else 0.0)
+                + (2.5 if role in ("policymaker", "regulator", "executive", "doctor") else 0.0)
+                + (1.5 if p["hukou_type_zh"] == "非农/城镇户口" else 0.0)
+                + 0.00012 * p["monthly_income_cny"]
+                + rng.gauss(0.0, 0.5)
+            )
+            gov_cands.append((sc, i))
+    gov_cands.sort(key=lambda kv: (-kv[0], kv[1]))
+    for _, idx in gov_cands[:gov_quota]:
+        assigned[idx] = "机关事业/商业补充"
+
+    # 2. Uninsured (NHSA 2024 ~5.0%): informal, job-seeking, migrant, rural-hukou; NEVER public/SOE/med/retiree
+    unins_cands: list[tuple[float, int]] = []
+    for i, p in enumerate(personas):
+        if i in assigned:
+            continue
+        emp = p["employment_status_zh"]
+        sec = p["work_sector_zh"]
+        role = p["role_archetype"]
+        if emp in ("已退休", "全日制在读"):
+            continue
+        if sec in ("机关事业单位", "国有企业", "医疗教育机构"):
+            continue
+        if role in ("policymaker", "regulator", "civil_servant", "doctor", "educator", "banker", "executive"):
+            continue
+        sc = (
+            (2.8 if emp == "求职过渡期" else 0.0)
+            + (2.4 if emp == "自由职业·平台零工" else 0.0)
+            + (1.6 if role == "gig_worker" else 0.0)
+            + (1.2 if p["hukou_type_zh"] == "农业户口" else 0.0)
+            + (1.0 if p["city_tier"] == "TownRural" else 0.0)
+            + (0.9 if p["age"] <= 35 else 0.0)
+            - 0.00025 * p["monthly_income_cny"]
+            + rng.gauss(0.0, 0.9)
+        )
+        unins_cands.append((sc, i))
+    unins_cands.sort(key=lambda kv: (-kv[0], kv[1]))
+    for _, idx in unins_cands[:unins_quota]:
+        assigned[idx] = "暂无基本医保"
+
+    # 3. Urban Employee Medical + Pension (prioritize formal urban workers & urban retirees)
+    emp_cands: list[tuple[float, int]] = []
+    for i, p in enumerate(personas):
+        if i in assigned or p["employment_status_zh"] == "全日制在读":
+            continue
+        emp = p["employment_status_zh"]
+        sec = p["work_sector_zh"]
+        sc = (
+            (3.2 if emp == "全职在职" else 0.0)
+            + (2.8 if sec in ("机关事业单位", "国有企业", "医疗教育机构") else 0.0)
+            + (2.1 if sec == "民营互联网与科技" else 0.0)
+            + (1.8 if p["hukou_type_zh"] == "非农/城镇户口" else -0.8)
+            + (1.4 if p["city_tier"] == "Tier1" else (1.0 if p["city_tier"] == "Tier2" else (0.3 if p["city_tier"] == "Tier3" else -1.5)))
+            + (0.6 if p["education"] in ("Bachelor", "Master", "Doctorate") else 0.0)
+            + 0.00018 * p["monthly_income_cny"]
+            + rng.gauss(0.0, 0.75)
+        )
+        emp_cands.append((sc, i))
+    emp_cands.sort(key=lambda kv: (-kv[0], kv[1]))
+    for _, idx in emp_cands[:emp_quota]:
+        assigned[idx] = "职工医保+职工养老"
+
+    # 4. Urban-Rural Resident Medical + Pension (remaining 6,750 = 67.5%)
+    for i, p in enumerate(personas):
+        ins_zh = assigned.get(i, "城乡居民医保+居保")
+        p["social_insurance_zh"] = ins_zh
+        p["social_insurance_en"] = SOCIAL_INSURANCE_EN[ins_zh]
+
+
+def assign_civic_digital_mobility_wellbeing(
+    p: dict[str, Any],
+    rng: random.Random,
+    age_norm: float,
+    edu_s: float,
+    city_r: float,
+    debt_burden: float,
+    log_inc_norm: float,
+) -> None:
+    """Populate subjective_class, civic_value_stance, life_satisfaction, mental_distress_cesd, digital_literacy, mobility_commute."""
+    # 1. Subjective Social Class (CGSS / MacArthur Ladder 1-10, positively correlated with income & edu)
+    sc_raw = (
+        1.55
+        + 4.10 * log_inc_norm
+        + 2.05 * edu_s
+        + 1.15 * (p["economic_capital"] / 100.0)
+        + 0.45 * city_r
+        + 0.25 * age_norm
+        - 0.45 * clamp(debt_burden - 0.35, 0.0, 1.0)
+        + rng.gauss(0.0, 0.85)
+    )
+    p["subjective_class"] = int(round(clamp(sc_raw, 1, 10)))
+
+    # 2. Civic Value Stance (grounded in Schwartz values, fairness, openness, economic capital, role)
+    role = p["role_archetype"]
+    fair = p["fairness_sensitivity"]
+    opn = p["openness"]
+    ec = p["economic_capital"] / 100.0
+    schwartz = p["schwartz_value"]
+    w_equity = 1.0 + 1.8 * fair + (0.8 if schwartz in ("Universalism", "Benevolence") else 0.0) + (0.7 if role in ("retiree", "patient", "public_service_worker", "farmer", "gig_worker") else 0.0)
+    w_market = 0.7 + 1.9 * ec + (0.9 if role in ("entrepreneur", "investor", "executive", "banker") else 0.0) + (0.7 if schwartz in ("Achievement", "Power") else 0.0)
+    w_prag = 1.15 + 1.2 * p["conformity_index"] + 0.6 * p["institutional_trust"] + (0.6 if schwartz in ("Security", "Tradition", "Conformity") else 0.0)
+    w_innov = 0.65 + 2.0 * opn + (0.9 if role in ("open_source_maintainer", "kol_creator", "student", "freelancer") else 0.0) + (0.7 if schwartz in ("Self-Direction", "Stimulation") else 0.0)
+    civ_zh = rng.choices(
+        ["社会保障与公平优先", "市场效率与竞争优先", "稳健务实折中", "创新开放与多元包容"],
+        weights=[w_equity, w_market, w_prag, w_innov],
+        k=1,
+    )[0]
+    p["civic_value_stance_zh"] = civ_zh
+    p["civic_value_stance_en"] = CIVIC_VALUE_EN[civ_zh]
+
+    # 3. Life Satisfaction (CFPS 1-10) & CES-D-8 Mental Distress (0-24, strongly negatively correlated!)
+    health_zh = p["health_status_zh"]
+    emp_zh = p["employment_status_zh"]
+    sched_zh = p["work_schedule_zh"]
+    neuro = p["neuroticism"]
+    agree = p["agreeableness"]
+    health_bonus = 0.65 if "身体健康" in health_zh else (-0.85 if "熬夜亚健康" in health_zh else (-0.55 if "慢性病" in health_zh else -0.70))
+    ins_bonus = 0.30 if p["social_insurance_zh"] in ("机关事业/商业补充", "职工医保+职工养老") else (-0.65 if p["social_insurance_zh"] == "暂无基本医保" else 0.0)
+    marital_bonus = 0.35 if p["marital_status_zh"] == "已婚" else (-0.25 if p["marital_status_zh"] in ("离异", "丧偶") else 0.0)
+    ls_raw = (
+        6.20
+        + 1.65 * ec
+        + 0.70 * health_bonus
+        + 0.65 * ins_bonus
+        + 0.45 * marital_bonus
+        - 2.40 * (neuro - 0.45)
+        + 0.85 * (agree - 0.55)
+        - 0.70 * clamp(debt_burden - 0.30, 0.0, 1.0)
+        + (-0.60 if emp_zh == "求职过渡期" else 0.0)
+        + (-0.35 if sched_zh == "996高压加班" else 0.0)
+        + 0.50 * ((age_norm - 0.48) ** 2)
+        + rng.gauss(0.0, 0.95)
+    )
+    life_sat = int(round(clamp(ls_raw, 1, 10)))
+    cesd_raw = (
+        13.2
+        - 1.25 * life_sat
+        + 5.20 * (neuro - 0.45)
+        + (2.4 if "熬夜亚健康" in health_zh else (1.4 if "慢性病" in health_zh else (1.8 if "高龄" in health_zh else 0.0)))
+        + (1.8 if emp_zh == "求职过渡期" else 0.0)
+        + (1.1 if sched_zh == "996高压加班" else 0.0)
+        + (0.9 if p["social_insurance_zh"] == "暂无基本医保" else 0.0)
+        + 1.0 * clamp(debt_burden - 0.30, 0.0, 1.0)
+        + rng.gauss(0.0, 1.85)
+    )
+    p["life_satisfaction"] = life_sat
+    p["mental_distress_cesd"] = int(round(clamp(cesd_raw, 0, 24)))
+
+    # 4. Digital Literacy (coherent with age, edu, S2 deliberation, role)
+    dig_score = (
+        0.48 * edu_s
+        + 0.42 * p["s2_deliberation_rate"]
+        - 0.36 * age_norm
+        + (0.14 if role in ("fact_checker", "open_source_maintainer", "senior_specialist", "student", "journalist") else 0.0)
+        + (-0.12 if p["media_channel"] in ("Local Community Board & TV", "Douyin / Kuaishou") else 0.05)
+        + rng.gauss(0.0, 0.08)
+    )
+    if role == "fact_checker" or p["education"] == "Doctorate":
+        dig_zh = "高·善交叉核查"
+    elif dig_score >= 0.48:
+        dig_zh = "高·善交叉核查"
+    elif dig_score >= 0.22:
+        dig_zh = "中·常规检索辨别"
+    else:
+        dig_zh = "低·易受推送与转发影响"
+    p["digital_literacy_zh"] = dig_zh
+    p["digital_literacy_en"] = DIGITAL_LITERACY_EN[dig_zh]
+
+    # 5. Mobility & Commute Mode (strictly coherent with city_tier, schedule, employment)
+    if (
+        emp_zh in ("已退休", "求职过渡期")
+        or sched_zh == "弹性远程办公"
+        or role == "farmer"
+        or "全职家庭主理人" in p["occupation_zh"]
+        or p["housing_status_zh"] == "高校宿舍"
+    ):
+        mob_zh = "居家/无固定通勤"
+    elif p["city_tier"] == "TownRural":
+        mob_zh = rng.choices(["电动车/步行 15分钟", "自驾 30分钟"], weights=[0.74, 0.26])[0]
+    elif p["city_tier"] == "Tier3":
+        if p["economic_capital"] >= 58 and role in ("executive", "firm_manager", "banker", "doctor", "entrepreneur", "policymaker"):
+            mob_zh = "自驾 30分钟"
         else:
-            val = lo + (hi - lo) * u
-            personas[idx]["monthly_income_cny"] = int(round(clamp(val, lo, hi) / 100.0) * 100)
+            mob_zh = rng.choices(["电动车/步行 15分钟", "自驾 30分钟", "地铁/公交 45分钟"], weights=[0.54, 0.28, 0.18])[0]
+    else:
+        # Tier1 / Tier2 urban workers
+        if role == "gig_worker":
+            mob_zh = "电动车/步行 15分钟"
+        elif p["economic_capital"] >= 62 or role in ("executive", "doctor", "investor"):
+            mob_zh = rng.choices(["自驾 30分钟", "地铁/公交 45分钟"], weights=[0.66, 0.34])[0]
+        elif "地铁" in p["occupation_zh"]:
+            mob_zh = "地铁/公交 45分钟"
+        else:
+            mob_zh = rng.choices(["地铁/公交 45分钟", "自驾 30分钟", "电动车/步行 15分钟"], weights=[0.58, 0.24, 0.18])[0]
+    p["mobility_commute_zh"] = mob_zh
+    p["mobility_commute_en"] = MOBILITY_COMMUTE_EN[mob_zh]
 
 
 # ---------------------------------------------------------------------------
@@ -3519,75 +4183,92 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
                 assigned_group[idx] = ga
             groups[gb] = []
 
-    # Pass 1: Intergenerational MultiGenFamily links (retiree >= 60 + married working adult 30-52)
+    # Pass 1: Intergenerational MultiGenFamily links (bucketed by city_tier + macro_region for O(N) speed!)
     retirees_mg = [
         i for i, p in enumerate(personas)
         if _is_eligible(i) and p["employment_status_zh"] == "已退休" and p["household_type"] == "MultiGenFamily"
     ]
-    adults_mg = [
-        i for i, p in enumerate(personas)
-        if _is_eligible(i) and p["employment_status_zh"] != "已退休"
-        and p["household_type"] in ("MultiGenFamily", "NuclearFamily") and 30 <= p["age"] <= 52
-    ]
+    adults_mg_by_bucket: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for i, p in enumerate(personas):
+        if (
+            _is_eligible(i)
+            and p["employment_status_zh"] != "已退休"
+            and p["household_type"] in ("MultiGenFamily", "NuclearFamily")
+            and 30 <= p["age"] <= 52
+        ):
+            adults_mg_by_bucket[(p["city_tier"], p["province_region_zh"])].append(i)
     rng.shuffle(retirees_mg)
     for ri in retirees_mg:
         if ri in assigned_group:
             continue
-        cands = [
-            ai for ai in adults_mg
-            if ai not in assigned_group
-            and personas[ai]["city_tier"] == personas[ri]["city_tier"]
-            and personas[ri]["age"] - personas[ai]["age"] >= 20
-        ]
-        if cands:
-            cands.sort(key=lambda ai: (0 if personas[ai]["name_zh"][0] == personas[ri]["name_zh"][0] else 1, abs((personas[ri]["age"] - personas[ai]["age"]) - 27)))
-            _merge(ri, cands[0])
-            personas[ri]["household_type"] = "MultiGenFamily"
-            personas[cands[0]]["household_type"] = "MultiGenFamily"
+        pr = personas[ri]
+        pool_r = adults_mg_by_bucket.get((pr["city_tier"], pr["province_region_zh"]), [])
+        best_ai: int | None = None
+        best_key: tuple[int, int] = (9, 999)
+        for ai in pool_r:
+            if ai in assigned_group:
+                continue
+            diff = pr["age"] - personas[ai]["age"]
+            if diff < 20:
+                continue
+            k = (0 if personas[ai]["name_zh"][0] == pr["name_zh"][0] else 1, abs(diff - 27))
+            if k < best_key:
+                best_key = k
+                best_ai = ai
+                if k[0] == 0 and k[1] <= 3:
+                    break
+        if best_ai is not None:
+            _merge(ri, best_ai)
+            pr["household_type"] = "MultiGenFamily"
+            personas[best_ai]["household_type"] = "MultiGenFamily"
 
-    # Pass 2: Pair compatible married retirees into EmptyNestSenior couples
-    ret_married = [
-        i for i, p in enumerate(personas)
-        if i not in assigned_group and _is_eligible(i)
-        and p["employment_status_zh"] == "已退休" and p["marital_status_zh"] == "已婚"
-    ]
-    rng.shuffle(ret_married)
-    for i in ret_married:
+    # Pass 2: Pair compatible married retirees into EmptyNestSenior couples (O(N) bucketed)
+    ret_buckets: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    ret_order: list[int] = []
+    for i, p in enumerate(personas):
+        if i not in assigned_group and _is_eligible(i) and p["employment_status_zh"] == "已退休" and p["marital_status_zh"] == "已婚" and p["household_type"] == "EmptyNestSenior":
+            ret_buckets[(p["city_tier"], p["province_region_zh"], p["gender"])].append(i)
+            ret_order.append(i)
+    rng.shuffle(ret_order)
+    for b_list in ret_buckets.values():
+        b_list.sort(key=lambda idx: personas[idx]["age"])
+    for i in ret_order:
         if i in assigned_group:
             continue
         pi = personas[i]
-        for j in ret_married:
+        opp_g = "Female" if pi["gender"] == "Male" else "Male"
+        cands_j = ret_buckets.get((pi["city_tier"], pi["province_region_zh"], opp_g), [])
+        for j in cands_j:
             if j == i or j in assigned_group:
                 continue
-            pj = personas[j]
-            if (
-                pi["city_tier"] == pj["city_tier"]
-                and pi["gender"] != pj["gender"]
-                and abs(pi["age"] - pj["age"]) <= 12
-                and pi["household_type"] == "EmptyNestSenior"
-                and pj["household_type"] == "EmptyNestSenior"
-            ):
+            if abs(pi["age"] - personas[j]["age"]) <= 12:
                 _merge(i, j)
                 break
 
-    # Pass 3: Pair married working adults into couples / NuclearFamily / MultiGenFamily
+    # Pass 3: Pair married working adults into couples / NuclearFamily / MultiGenFamily (O(N) bucketed)
     work_married = [
         i for i, p in enumerate(personas)
         if i not in assigned_group and _is_eligible(i)
         and p["employment_status_zh"] != "已退休" and p["marital_status_zh"] == "已婚"
     ]
+    wm_buckets: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    for i in work_married:
+        p = personas[i]
+        wm_buckets[(p["city_tier"], p["province_region_zh"], p["gender"])].append(i)
+    for b_list in wm_buckets.values():
+        rng.shuffle(b_list)
     rng.shuffle(work_married)
     for max_gap, strict_hh in ((8, True), (12, False)):
         for i in work_married:
             if i in assigned_group:
                 continue
             pi = personas[i]
-            for j in work_married:
+            opp_g = "Female" if pi["gender"] == "Male" else "Male"
+            cands_j = wm_buckets.get((pi["city_tier"], pi["province_region_zh"], opp_g), [])
+            for j in cands_j:
                 if j == i or j in assigned_group:
                     continue
                 pj = personas[j]
-                if pi["city_tier"] != pj["city_tier"] or pi["gender"] == pj["gender"]:
-                    continue
                 if abs(pi["age"] - pj["age"]) > max_gap:
                     continue
                 if strict_hh and pi["household_type"] != pj["household_type"]:
@@ -3597,7 +4278,8 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
                 _merge(i, j)
                 break
 
-    # Pass 4: Attach a spouse to 2-person intergenerational MultiGenFamily groups (3 adults)
+    # Pass 4: Attach a spouse to 2-person intergenerational MultiGenFamily groups (3 adults, O(N) bucketed)
+    wm_by_tier_reg_g = wm_buckets
     for gid in range(len(groups)):
         grp = groups[gid]
         if len(grp) != 2:
@@ -3608,16 +4290,12 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
         adult = next((m for m in members if m["employment_status_zh"] != "已退休" and m["marital_status_zh"] == "已婚"), None)
         if adult is None:
             continue
-        for j in work_married:
+        opp_g = "Female" if adult["gender"] == "Male" else "Male"
+        for j in wm_by_tier_reg_g.get((adult["city_tier"], adult["province_region_zh"], opp_g), []):
             if j in assigned_group:
                 continue
             pj = personas[j]
-            if (
-                pj["city_tier"] == adult["city_tier"]
-                and pj["gender"] != adult["gender"]
-                and abs(pj["age"] - adult["age"]) <= 10
-                and pj["household_type"] in ("MultiGenFamily", "NuclearFamily")
-            ):
+            if abs(pj["age"] - adult["age"]) <= 10 and pj["household_type"] in ("MultiGenFamily", "NuclearFamily"):
                 _merge(grp[0], j)
                 break
 
@@ -3653,9 +4331,12 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
         members = [personas[i] for i in idxs]
         anchor = members[0]
         city_zh, city_en = anchor["city_zh"], anchor["city_en"]
+        reg_zh, reg_en = anchor["province_region_zh"], anchor["province_region_en"]
         for m in members:
             m["city_zh"] = city_zh
             m["city_en"] = city_en
+            m["province_region_zh"] = reg_zh
+            m["province_region_en"] = reg_en
         hh = anchor["household_type"]
         if any(m["household_type"] == "MultiGenFamily" for m in members):
             hh = "MultiGenFamily"
@@ -3755,14 +4436,15 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
     cur_sum = sum(personas[g[0]]["household_size"] for g in all_groups)
 
     if cur_sum < target_total_hh_sum:
-        # Spread upgrades across Nuclear (3->4) and MultiGen (4->5, then 5->6), avoiding a spike at 5
+        # Spread upgrades across Nuclear (3->4) and MultiGen (4->5, then 5->6) scaled cleanly to N=10,000
+        nuc_cap = max(15, round(len(all_groups) * 0.03))
+        mg4_cap = max(85, round(len(all_groups) * 0.16))
         for pass_fn in (
             lambda hh_t, s: hh_t == "NuclearFamily" and s == 3,
             lambda hh_t, s: hh_t == "MultiGenFamily" and s == 4,
             lambda hh_t, s: hh_t == "MultiGenFamily" and s == 5,
         ):
             upgraded_this_pass = 0
-            cap_this_pass = 55 if cur_sum + 55 <= target_total_hh_sum + 10 else max(0, target_total_hh_sum - cur_sum)
             for k in upgrade_order:
                 if cur_sum >= target_total_hh_sum:
                     break
@@ -3770,10 +4452,9 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
                 hh_type = personas[g[0]]["household_type"]
                 cur_s = personas[g[0]]["household_size"]
                 if pass_fn(hh_type, cur_s):
-                    # Cap 3->4 nuclear upgrades at 15 so 3-person nuclear stays clearly represented
-                    if hh_type == "NuclearFamily" and upgraded_this_pass >= 15:
+                    if hh_type == "NuclearFamily" and upgraded_this_pass >= nuc_cap:
                         continue
-                    if hh_type == "MultiGenFamily" and cur_s == 4 and upgraded_this_pass >= 85:
+                    if hh_type == "MultiGenFamily" and cur_s == 4 and upgraded_this_pass >= mg4_cap:
                         continue
                     for idx in g:
                         personas[idx]["household_size"] = cur_s + 1
@@ -3917,6 +4598,34 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
         if "高净值外企市场总监" in occ and p["age"] < 32:
             errors.append(f"{pid}: {occ} age {age} too young")
 
+        # Newly audited v4 sociological field rules
+        if p["hukou_type_zh"] not in HUKOU_EN:
+            errors.append(f"{pid}: invalid hukou_type_zh '{p['hukou_type_zh']}'")
+        if p["role_archetype"] == "farmer" and p["hukou_type_zh"] != "农业户口":
+            errors.append(f"{pid}: farmer must hold 农业户口")
+        if p["social_insurance_zh"] not in SOCIAL_INSURANCE_EN:
+            errors.append(f"{pid}: invalid social_insurance_zh '{p['social_insurance_zh']}'")
+        if p["social_insurance_zh"] == "暂无基本医保" and (
+            emp in ("已退休", "全日制在读") or p["work_sector_zh"] in ("机关事业单位", "国有企业", "医疗教育机构")
+        ):
+            errors.append(f"{pid}: formal/retired/student cannot be 暂无基本医保")
+        if not (1 <= p["subjective_class"] <= 10):
+            errors.append(f"{pid}: subjective_class {p['subjective_class']} out of 1-10")
+        if p["civic_value_stance_zh"] not in CIVIC_VALUE_EN:
+            errors.append(f"{pid}: invalid civic_value_stance_zh '{p['civic_value_stance_zh']}'")
+        if not (1 <= p["life_satisfaction"] <= 10):
+            errors.append(f"{pid}: life_satisfaction {p['life_satisfaction']} out of 1-10")
+        if not (0 <= p["mental_distress_cesd"] <= 24):
+            errors.append(f"{pid}: mental_distress_cesd {p['mental_distress_cesd']} out of 0-24")
+        if p["digital_literacy_zh"] not in DIGITAL_LITERACY_EN:
+            errors.append(f"{pid}: invalid digital_literacy_zh '{p['digital_literacy_zh']}'")
+        if p["mobility_commute_zh"] not in MOBILITY_COMMUTE_EN:
+            errors.append(f"{pid}: invalid mobility_commute_zh '{p['mobility_commute_zh']}'")
+        if p["city_tier"] == "TownRural" and "地铁" in p["mobility_commute_zh"]:
+            errors.append(f"{pid}: TownRural cannot commute via 地铁")
+        if emp in ("已退休", "求职过渡期") and p["mobility_commute_zh"] != "居家/无固定通勤":
+            errors.append(f"{pid}: {emp} must have 居家/无固定通勤")
+
         # ATUS trajectory format
         if not time_arrow_re.match(p["daily_routine_zh"]):
             errors.append(f"{pid}: daily_routine_zh invalid format: {p['daily_routine_zh']}")
@@ -3937,11 +4646,12 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
             continue
         tiers = {m["city_tier"] for m in members}
         cities = {m["city_zh"] for m in members}
+        regs = {m["province_region_zh"] for m in members}
         hhtypes = {m["household_type"] for m in members}
         hhsizes = {m["household_size"] for m in members}
         housings = {m["housing_status_zh"] for m in members}
-        if len(tiers) > 1 or len(cities) > 1:
-            errors.append(f"{hid}: mismatched cities {cities} / tiers {tiers}")
+        if len(tiers) > 1 or len(cities) > 1 or len(regs) > 1:
+            errors.append(f"{hid}: mismatched cities {cities} / tiers {tiers} / regions {regs}")
         if len(hhtypes) > 1:
             errors.append(f"{hid}: mismatched household_type {hhtypes}")
         if len(hhsizes) > 1:
@@ -3975,25 +4685,32 @@ def _fmt_k(amount: int) -> str:
 def _build_context_pair(p: dict[str, Any]) -> tuple[str, str]:
     g_zh = "男" if p["gender"] == "Male" else "女"
     g_en = "M" if p["gender"] == "Male" else "F"
-    plat_zh = p["online_platforms_zh"].split(" + ")[0]
-    plat_en = p["online_platforms_en"].split(" + ")[0]
+    hukou_short_zh = "城镇户" if p["hukou_type_zh"] == "非农/城镇户口" else "农业户"
+    hukou_short_en = "UrbanHK" if p["hukou_type_zh"] == "非农/城镇户口" else "RuralHK"
+    ins_short_zh = SOCIAL_INSURANCE_SHORT_ZH[p["social_insurance_zh"]]
+    civ_short_zh = CIVIC_VALUE_SHORT_ZH[p["civic_value_stance_zh"]]
+    dig_short_zh = DIGITAL_LITERACY_SHORT_ZH[p["digital_literacy_zh"]]
     debt_zh = f"债{_fmt_wan(p['debt_cny'])}" if p["debt_cny"] > 0 else "无债"
     debt_en = f"debt¥{_fmt_k(p['debt_cny'])}" if p["debt_cny"] > 0 else "debt0"
+    health_short_zh = p["health_status_zh"].split("·")[0]
     ctx_zh = (
-        f"{p['pid']}|{p['age']}{g_zh}/{p['marital_status_zh']}/{p['city_zh']}/{p['education_zh']}/"
-        f"{p['household_id']}({p['housing_status_zh']})/{p['occupation_zh']}/"
-        f"入¥{p['monthly_income_cny']:,} 储{_fmt_wan(p['liquid_savings_cny'])} {debt_zh}/{plat_zh}/{p['personality_summary_zh']}"
+        f"{p['pid']}|{p['age']}{g_zh}/{p['marital_status_zh']}/{p['province_region_zh']}·{p['city_zh']}({hukou_short_zh})/"
+        f"{p['education_zh']}/{ins_short_zh}/{p['household_id']}({p['housing_status_zh']})/{p['occupation_zh']}/"
+        f"入¥{p['monthly_income_cny']:,} 储{_fmt_wan(p['liquid_savings_cny'])} {debt_zh}/"
+        f"阶层{p['subjective_class']}/10 {civ_short_zh} 满意{p['life_satisfaction']} CESD{p['mental_distress_cesd']}/"
+        f"{health_short_zh} {dig_short_zh}"
     )
     ctx_en = (
-        f"{p['pid']}|{p['age']}{g_en}/{p['marital_status_en']}/{p['city_en']}/{p['education']}/"
-        f"{p['household_id']}({p['household_type']})/{p['occupation_en']}/"
-        f"inc¥{p['monthly_income_cny']:,} sav¥{_fmt_k(p['liquid_savings_cny'])} {debt_en}/{plat_en}"
+        f"{p['pid']}|{p['age']}{g_en}/{p['marital_status_en']}/{p['province_region_en']}·{p['city_en']}({hukou_short_en})/"
+        f"{p['education']}/{p['social_insurance_en']}/{p['household_id']}({p['household_type']})/{p['occupation_en']}/"
+        f"inc¥{p['monthly_income_cny']:,} sav¥{_fmt_k(p['liquid_savings_cny'])} {debt_en}/"
+        f"cls{p['subjective_class']}/10 {p['civic_value_stance_en']} LS{p['life_satisfaction']} CESD{p['mental_distress_cesd']}"
     )
     return ctx_zh, ctx_en
 
 
 # ---------------------------------------------------------------------------
-# Main Census-Calibrated N=1,000 Persona Generator
+# Main Census-Calibrated N=10,000 Persona Generator
 # ---------------------------------------------------------------------------
 def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
     rng = random.Random(seed)
@@ -4017,12 +4734,13 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
     latent_incomes: list[float] = []
     bps_used: list[dict[str, Any]] = []
 
-    # Phase 1: Generate 1,000 demographically calibrated persons
+    # Phase 1: Generate 10,000 demographically calibrated persons
     for idx, slot in enumerate(slots):
-        pid = f"P{idx + 1:04d}"
+        pid = f"P{idx + 1:05d}"
         age = slot["age"]
         gender = slot["gender"]
         city_tier = slot["city_tier"]
+        macro_region = slot["macro_region"]
         education = slot["education"]
         is_student = slot["is_student"]
         is_retiree = slot["is_retiree"]
@@ -4036,10 +4754,10 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         bps_used.append(bp)
 
         name_zh, name_en = pick_unique_name(rng, age, gender, used_zh, used_en)
-        if "深圳" in occ_zh:
-            city_zh, city_en = ("深圳", "Shenzhen")
+        if "深圳" in occ_zh and city_tier == "Tier1":
+            city_zh, city_en, prov_reg_zh, prov_reg_en = ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta")
         else:
-            city_zh, city_en = rng.choice(CITY_EXAMPLES[city_tier])
+            city_zh, city_en, prov_reg_zh, prov_reg_en = rng.choice(CITY_BY_REGION_TIER[(macro_region, city_tier)])
 
         household_type, marital_zh = pick_household_and_marital(rng, age, role, occ_zh, is_student, is_retiree)
         housing_zh = assign_housing_status(rng, city_tier, age, household_type, role, occ_zh, is_student, is_retiree, bp["debt_prob"])
@@ -4160,6 +4878,10 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "marital_status_en": MARITAL_EN[marital_zh],
             "city_tier": city_tier,
             "city_tier_zh": CITY_TIER_ZH[city_tier],
+            "province_region_zh": prov_reg_zh,
+            "province_region_en": prov_reg_en,
+            "hukou_type_zh": "",
+            "hukou_type_en": "",
             "city_zh": city_zh,
             "city_en": city_en,
             "education": education,
@@ -4211,10 +4933,21 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "network_tier": network_tier,
             "community_role_zh": "",
             "community_role_en": "",
+            "digital_literacy_zh": "",
+            "digital_literacy_en": "",
             "health_status_zh": "",
             "health_status_en": "",
+            "mobility_commute_zh": "",
+            "mobility_commute_en": "",
             "daily_routine_zh": "",
             "daily_routine_en": "",
+            "social_insurance_zh": "",
+            "social_insurance_en": "",
+            "subjective_class": 5,
+            "civic_value_stance_zh": "",
+            "civic_value_stance_en": "",
+            "life_satisfaction": 7,
+            "mental_distress_cesd": 6,
             "personality_summary_zh": "",
             "personality_summary_en": "",
             "schwartz_value": schwartz_value,
@@ -4244,10 +4977,12 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "_shifts": shifts,
         })
 
-    # Phase 2: Exact NBS 2024 income quintile calibration
+    # Phase 2: Exact NBS 2024 income quintile calibration + Hukou (46.0% urban) + NHSA 2024 insurance (95.0%)
     _calibrate_nbs_income_quintiles(personas, latent_incomes)
+    assign_hukou_batch(personas, rng)
+    assign_social_insurance_batch(personas, rng)
 
-    # Phase 3: Savings, Debt, Bourdieu Capitals, Behavioral Traits & Life-Domain Labels
+    # Phase 3: Savings, Debt, Bourdieu Capitals, Behavioral Traits, Civic/Well-Being & Life-Domain Labels
     for p, bp in zip(personas, bps_used):
         age = p["age"]
         city_tier = p["city_tier"]
@@ -4275,7 +5010,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         schwartz_value = p["schwartz_value"]
 
         sav_lo, sav_hi = bp["savings_months"]
-        sav_months = rng.uniform(sav_lo, sav_hi)
+        sav_months = rng.uniform(sav_lo, sav_hi) * 1.65  # CHFS wealth ratio relative to per-capita disposable income
         age_sav_mult = 0.30 + 1.85 * (age_norm ** 1.15)
         patience_mult = 0.72 + 0.48 * conscientiousness + 0.30 * (discount_factor_beta - 0.70) / 0.29
         savings_raw = monthly_income_cny * sav_months * age_sav_mult * patience_mult * math.exp(rng.gauss(0.0, 0.22))
@@ -4291,7 +5026,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             liquid_savings_cny = _round_clean_cny(clamp(savings_raw, 5000, 4800000), 1000)
 
         if housing_zh == "按揭供房中":
-            d_lo, d_hi = max(12.0, bp["debt_mult"][0]), max(22.0, bp["debt_mult"][1])
+            d_lo, d_hi = max(24.0, bp["debt_mult"][0] * 1.8), max(40.0, bp["debt_mult"][1] * 1.8)
             debt_mult = rng.uniform(d_lo, d_hi) * (0.78 + 0.55 * city_r)
             debt_raw = monthly_income_cny * debt_mult * (1.10 if household_type in ("NuclearFamily", "MultiGenFamily", "YoungCouple") else 0.80)
             min_mort = {"Tier1": 280000, "Tier2": 180000, "Tier3": 120000, "TownRural": 80000}[city_tier]
@@ -4302,12 +5037,12 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             debt_cny = _round_clean_cny(rng.uniform(5000, 32000), 1000) if rng.random() < 0.04 else 0
         else:
             eff_prob = clamp(bp["debt_prob"] * 0.45, 0.05, 0.45)
-            debt_cny = _round_clean_cny(clamp(monthly_income_cny * rng.uniform(2.0, 9.0), 8000, 350000), 1000) if rng.random() < eff_prob else 0
+            debt_cny = _round_clean_cny(clamp(monthly_income_cny * rng.uniform(3.0, 12.0), 8000, 350000), 1000) if rng.random() < eff_prob else 0
 
         p["liquid_savings_cny"] = liquid_savings_cny
         p["debt_cny"] = debt_cny
 
-        log_inc_norm = clamp((math.log10(max(1200, monthly_income_cny)) - 3.05) / 1.72, 0.0, 1.0)
+        log_inc_norm = clamp((math.log10(max(420, monthly_income_cny)) - 2.62) / 2.00, 0.0, 1.0)
         log_sav_norm = clamp((math.log10(max(1500, liquid_savings_cny)) - 3.25) / 3.30, 0.0, 1.0)
         debt_burden = clamp(debt_cny / max(1.0, liquid_savings_cny + monthly_income_cny * 12.0), 0.0, 1.5)
         economic_capital = int(round(clamp(10.0 + 44.0 * log_inc_norm + 30.0 * log_sav_norm + 10.0 * city_r - 7.0 * debt_burden + rng.gauss(0.0, 6.0), 8.0, 97.0)))
@@ -4363,6 +5098,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "health_status_zh": health_zh, "health_status_en": HEALTH_EN[health_zh],
             "personality_summary_zh": pers_zh, "personality_summary_en": pers_en,
         })
+        assign_civic_digital_mobility_wellbeing(p, rng, age_norm, edu_s, city_r, debt_burden, log_inc_norm)
         if debt_cny >= 500000 and "labor_housing_matching" not in p["recommended_scenarios"]:
             p["recommended_scenarios"] = (p["recommended_scenarios"] + ["labor_housing_matching"])[:4]
 
@@ -4387,13 +5123,15 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         debt_note_zh = f"债{_fmt_wan(p['debt_cny'])}" if p["debt_cny"] > 0 else "无负债"
         debt_note_en = f"¥{_fmt_k(p['debt_cny'])} debt" if p["debt_cny"] > 0 else "debt-free"
         bio_zh = (
-            f"{p['age']}岁{p['marital_status_zh']}，{p['city_zh']}({p['city_tier_zh']})，{p['education_zh']}，"
-            f"{p['household_id']}({p['family_role_zh']}·{p['housing_status_zh']})，{p['occupation_zh']}，"
-            f"月入¥{p['monthly_income_cny']:,}/刚性¥{p['monthly_fixed_cost_cny']:,}/{debt_note_zh}；{p['personality_summary_zh']}。"
+            f"{p['age']}岁{p['marital_status_zh']}，{p['province_region_zh']}·{p['city_zh']}({p['hukou_type_zh']})，{p['education_zh']}，"
+            f"{p['social_insurance_zh']}，{p['household_id']}({p['family_role_zh']}·{p['housing_status_zh']})，{p['occupation_zh']}，"
+            f"月入¥{p['monthly_income_cny']:,}/刚性¥{p['monthly_fixed_cost_cny']:,}/{debt_note_zh}；阶层{p['subjective_class']}/10，"
+            f"{p['civic_value_stance_zh']}，{p['personality_summary_zh']}。"
         )
         bio_en = (
-            f"{p['age']}yo {p['marital_status_en'].lower()} {p['occupation_en']}, {p['city_en']}({p['city_tier']}, {p['education']}), "
-            f"{p['household_id']}({p['housing_status_en']}), ¥{p['monthly_income_cny']:,}/mo, {debt_note_en}; {p['personality_summary_en']}."
+            f"{p['age']}yo {p['marital_status_en'].lower()} {p['occupation_en']}, {p['province_region_en']}·{p['city_en']}({p['hukou_type_en']}, {p['education']}), "
+            f"{p['social_insurance_en']}, {p['household_id']}({p['housing_status_en']}), ¥{p['monthly_income_cny']:,}/mo, {debt_note_en}; "
+            f"class {p['subjective_class']}/10, {p['personality_summary_en']}."
         )
         if bio_zh in used_bio_zh:
             bio_zh = f"{bio_zh[:-1]}，常活跃于{p['offline_circles_zh'].split(' · ')[0]}。"
@@ -4420,6 +5158,9 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
     by_gender = Counter(p["gender"] for p in personas)
     by_city = Counter(p["city_tier"] for p in personas)
     by_edu = Counter(p["education"] for p in personas)
+    by_reg = Counter(p["province_region_zh"].split("·")[0] for p in personas)
+    by_hukou = Counter(p["hukou_type_zh"] for p in personas)
+    by_ins = Counter(p["social_insurance_zh"] for p in personas)
     ages = [p["age"] for p in personas]
     age_18_29 = sum(1 for a in ages if 18 <= a <= 29)
     age_30_44 = sum(1 for a in ages if 30 <= a <= 44)
@@ -4427,6 +5168,8 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
     age_60_plus = sum(1 for a in ages if a >= 60)
     urban = by_city["Tier1"] + by_city["Tier2"] + by_city["Tier3"]
     postgrad = by_edu["Master"] + by_edu["Doctorate"]
+    emp_ins_total = by_ins["职工医保+职工养老"] + by_ins["机关事业/商业补充"]
+    basic_insured = n - by_ins["暂无基本医保"]
 
     hh_map: dict[str, int] = {}
     for p in personas:
@@ -4435,8 +5178,10 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
 
     incomes = sorted(p["monthly_income_cny"] for p in personas)
     q_size = n // 5
+    overall_mean_yr = (sum(incomes) / n) * 12.0
+    mean_err_pct = (overall_mean_yr - NBS_HEADLINE_ANNUAL_MEAN) / NBS_HEADLINE_ANNUAL_MEAN * 100.0
 
-    def _row(dim: str, dim_zh: str, cat: str, cat_zh: str, target_pct: float, actual_cnt: int, source: str) -> dict[str, Any]:
+    def _row(dim: str, dim_zh: str, cat: str, cat_zh: str, target_pct: float, actual_cnt: int, source: str, tol: float = 1.0) -> dict[str, Any]:
         actual_pct = round(100.0 * actual_cnt / n, 2)
         delta = round(actual_pct - target_pct, 2)
         return {
@@ -4444,61 +5189,88 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
             "dimension_zh": dim_zh,
             "category": cat,
             "category_zh": cat_zh,
-            "target": f"{target_pct:.1f}%",
-            "actual": f"{actual_cnt} ({actual_pct:.1f}%)",
+            "target": f"{target_pct:.2f}%",
+            "actual": f"{actual_cnt:,} ({actual_pct:.2f}%)",
             "target_pct": target_pct,
             "actual_count": actual_cnt,
             "actual_pct": actual_pct,
             "delta_pp": delta,
-            "within_tolerance": abs(delta) <= 1.5,
+            "within_tolerance": abs(delta) <= tol,
             "source": source,
         }
 
     report: list[dict[str, Any]] = [
-        _row("Gender", "性别", "Male", "男性", 51.2, by_gender["Male"], "七普 2020 (51.24%)"),
-        _row("Gender", "性别", "Female", "女性", 48.8, by_gender["Female"], "七普 2020 (48.76%)"),
-        _row("Urban–Rural", "城乡结构", "Urban (Tier1–3)", "城镇人口合计", 66.0, urban, "七普 63.89% → NBS 2023–2024 66.16%"),
-        _row("Urban–Rural", "城乡结构", "Town & Rural", "县镇与乡村", 34.0, by_city["TownRural"], "NBS 2023–2024 (33.84%)"),
-        _row("City Tier", "城市层级", "Tier1", "一线城市", 8.5, by_city["Tier1"], "NBS 2024 Urban Tier Weights"),
-        _row("City Tier", "城市层级", "Tier2", "新一线·二线", 22.5, by_city["Tier2"], "NBS 2024 Urban Tier Weights"),
-        _row("City Tier", "城市层级", "Tier3", "三四线城市", 35.0, by_city["Tier3"], "NBS 2024 Urban Tier Weights"),
-        _row("Adult Age (18+)", "成年年龄段", "18-29", "18–29 岁", 18.2, age_18_29, "七普 2020 (18+ rescaled)"),
-        _row("Adult Age (18+)", "成年年龄段", "30-44", "30–44 岁", 28.4, age_30_44, "七普 2020 (18+ rescaled)"),
-        _row("Adult Age (18+)", "成年年龄段", "45-59", "45–59 岁", 29.6, age_45_59, "七普 2020 (18+ rescaled)"),
-        _row("Adult Age (18+)", "成年年龄段", "60+", "60 岁及以上", 23.8, age_60_plus, "七普 2020 (18.70% total → 23.8% of 18+)"),
-        _row("Education (18+)", "受教育程度", "MiddleSchool", "初中及以下", 46.0, by_edu["MiddleSchool"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "HighSchool", "高中/中专", 19.5, by_edu["HighSchool"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Vocational", "大专", 14.5, by_edu["Vocational"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Bachelor", "本科", 17.0, by_edu["Bachelor"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Master/PhD", "硕士/博士", 3.0, postgrad, "七普 2020 + NBS 2024"),
+        _row("Gender", "性别", "Male", "男性", 51.24, by_gender["Male"], "七普 2020 (51.24%)"),
+        _row("Gender", "性别", "Female", "女性", 48.76, by_gender["Female"], "七普 2020 (48.76%)"),
+        _row("Urban–Rural", "城乡结构", "Urban (Tier1–3)", "城镇人口合计", 67.00, urban, "NBS 2024 统计公报 (67.00%)"),
+        _row("Urban–Rural", "城乡结构", "Town & Rural", "县镇与乡村", 33.00, by_city["TownRural"], "NBS 2024 统计公报 (33.00%)"),
+        _row("City Tier", "城市层级", "Tier1", "一线城市", 8.50, by_city["Tier1"], "NBS 2024 Urban Tier Weights"),
+        _row("City Tier", "城市层级", "Tier2", "新一线·二线", 23.00, by_city["Tier2"], "NBS 2024 Urban Tier Weights"),
+        _row("City Tier", "城市层级", "Tier3", "三四线城市", 35.50, by_city["Tier3"], "NBS 2024 Urban Tier Weights"),
+        _row("Macro-Region", "四大区域", "Eastern", "东部地区", 39.90, by_reg["东部"], "七普 2020 (39.9%)"),
+        _row("Macro-Region", "四大区域", "Central", "中部地区", 25.80, by_reg["中部"], "七普 2020 (25.8%)"),
+        _row("Macro-Region", "四大区域", "Western", "西部地区", 27.10, by_reg["西部"], "七普 2020 (27.1%)"),
+        _row("Macro-Region", "四大区域", "Northeast", "东北地区", 7.20, by_reg["东北"], "七普 2020 (7.2%)"),
+        _row("Hukou Type", "户籍类型", "Urban Hukou", "非农/城镇户口", 46.00, by_hukou["非农/城镇户口"], "NBS 户籍城镇化差距参考 (~46–48% vs 67%)"),
+        _row("Hukou Type", "户籍类型", "Rural Hukou", "农业户口", 54.00, by_hukou["农业户口"], "NBS 户籍城镇化差距参考 (~52–54%)"),
+        _row("Adult Age (18+)", "成年年龄段", "18-29", "18–29 岁", 18.20, age_18_29, "七普 2020 (18+ rescaled)"),
+        _row("Adult Age (18+)", "成年年龄段", "30-44", "30–44 岁", 28.40, age_30_44, "七普 2020 (18+ rescaled)"),
+        _row("Adult Age (18+)", "成年年龄段", "45-59", "45–59 岁", 29.60, age_45_59, "七普 2020 (18+ rescaled)"),
+        _row("Adult Age (18+)", "成年年龄段", "60+", "60 岁及以上", 23.80, age_60_plus, "七普 2020 (18.70% total → 23.8% of 18+)"),
+        _row("Education (18+)", "受教育程度", "MiddleSchool", "初中及以下", 46.00, by_edu["MiddleSchool"], "七普 2020 + NBS 2024"),
+        _row("Education (18+)", "受教育程度", "HighSchool", "高中/中专", 19.50, by_edu["HighSchool"], "七普 2020 + NBS 2024"),
+        _row("Education (18+)", "受教育程度", "Vocational", "大专", 14.50, by_edu["Vocational"], "七普 2020 + NBS 2024"),
+        _row("Education (18+)", "受教育程度", "Bachelor", "本科", 17.00, by_edu["Bachelor"], "七普 2020 + NBS 2024"),
+        _row("Education (18+)", "受教育程度", "Master/PhD", "硕士/博士", 3.00, postgrad, "七普 2020 + NBS 2024"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Basic Insured Total", "基本医保参保合计", 95.00, basic_insured, "NHSA 2024 公报 (≈95.0%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Employee/Gov Tier", "职工医保(含机关/商补)", 27.50, emp_ins_total, "NHSA 2024 公报 (~27.5%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Resident Tier", "城乡居民医保", 67.50, by_ins["城乡居民医保+居保"], "NHSA 2024 公报 (~67.5%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Uninsured", "暂无基本医保", 5.00, by_ins["暂无基本医保"], "NHSA 2024 公报 (~5.0%)"),
         {
             "dimension": "Household Size",
             "dimension_zh": "户均人口",
             "category": "Mean across unique households",
-            "category_zh": "户均规模 (F0001–F0xxx)",
+            "category_zh": "户均规模 (F0001–Fxxxx)",
             "target": "2.62",
-            "actual": f"{avg_hh:.2f} ({len(hh_map)} households)",
+            "actual": f"{avg_hh:.3f} ({len(hh_map):,} households)",
             "target_value": 2.62,
             "actual_value": round(avg_hh, 3),
-            "within_tolerance": 2.55 <= avg_hh <= 2.70,
-            "source": "七普 2020 公报 (2.62 人/户)",
+            "within_tolerance": 2.59 <= avg_hh <= 2.65,
+            "source": "七普 2020 公报 (2.62 人/户 ±0.03)",
+        },
+        {
+            "dimension": "Disposable Income Mean",
+            "dimension_zh": "全国人均可支配收入",
+            "category": "Annualized Mean (CNY/yr)",
+            "category_zh": "年化均值 (元/年)",
+            "target": f"¥{NBS_HEADLINE_ANNUAL_MEAN:,}/yr (±6%)",
+            "actual": f"¥{overall_mean_yr:,.0f}/yr (¥{overall_mean_yr/12:,.0f}/mo, {mean_err_pct:+.2f}%)",
+            "target_value": NBS_HEADLINE_ANNUAL_MEAN,
+            "actual_value": round(overall_mean_yr, 1),
+            "within_tolerance": abs(mean_err_pct) <= 6.0,
+            "source": "NBS 2024 统计公报 (¥41,314/年)",
         },
     ]
-    for qi, (q_code, q_zh, lo, hi) in enumerate(INCOME_QUINTILE_BOUNDS):
+    for qi, (q_code, q_zh, lo, hi, target_mo, target_yr) in enumerate(INCOME_QUINTILE_SPECS):
         seg = incomes[qi * q_size : (qi + 1) * q_size if qi < 4 else n]
+        seg_mean_mo = sum(seg) / len(seg)
+        seg_mean_yr = seg_mean_mo * 12.0
+        err_pct = (seg_mean_yr - target_yr) / target_yr * 100.0
         report.append({
-            "dimension": "Income Quintile (CNY/mo)",
-            "dimension_zh": "月可支配收入五等份",
+            "dimension": "Income Quintile (CNY/yr)",
+            "dimension_zh": "人均可支配收入五等份",
             "category": q_code,
             "category_zh": q_zh,
-            "target": f"¥{lo:,}–¥{hi:,}",
-            "actual": f"¥{seg[0]:,}–¥{seg[-1]:,} (med ¥{seg[len(seg)//2]:,})",
+            "target": f"mean ¥{target_yr:,}/yr (¥{target_mo:,}/mo)",
+            "actual": f"mean ¥{seg_mean_yr:,.0f}/yr (¥{seg[0]:,}–¥{seg[-1]:,}/mo, {err_pct:+.2f}%)",
             "target_min": lo,
             "target_max": hi,
+            "target_mean_yr": target_yr,
             "actual_min": seg[0],
             "actual_max": seg[-1],
-            "within_tolerance": seg[0] >= lo and seg[-1] <= hi,
-            "source": "NBS 2024 / CFPS 2022–CHFS (adult earner distribution)",
+            "actual_mean_yr": round(seg_mean_yr, 1),
+            "within_tolerance": seg[0] >= lo and seg[-1] <= hi and abs(err_pct) <= 2.5,
+            "source": "NBS 2024 统计公报 (五等份人均可支配收入)",
         })
     return report
 
@@ -4507,6 +5279,7 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(personas)
     by_domain = dict(sorted(Counter(p["agil_domain"] for p in personas).items()))
     by_city = dict(sorted(Counter(p["city_tier"] for p in personas).items()))
+    by_reg = dict(sorted(Counter(p["province_region_zh"].split("·")[0] for p in personas).items()))
     by_edu = dict(sorted(Counter(p["education"] for p in personas).items()))
     by_gender = dict(sorted(Counter(p["gender"] for p in personas).items()))
     by_net = dict(sorted(Counter(p["network_tier"] for p in personas).items()))
@@ -4531,6 +5304,9 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
     city_vec = [CITY_TIER_RANK[p["city_tier"]] for p in personas]
     log_inc_vec = [math.log10(max(1, p["monthly_income_cny"])) for p in personas]
     log_sav_vec = [math.log10(max(1, p["liquid_savings_cny"])) for p in personas]
+    sub_cls_vec = [float(p["subjective_class"]) for p in personas]
+    life_sat_vec = [float(p["life_satisfaction"]) for p in personas]
+    cesd_vec = [float(p["mental_distress_cesd"]) for p in personas]
 
     verified_correlations = {
         "age_vs_risk_aversion": round(pearson_r([p["age"] for p in personas], [p["risk_aversion"] for p in personas]), 3),
@@ -4545,6 +5321,9 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
         "conscientiousness_vs_discount_factor_beta": round(pearson_r([p["conscientiousness"] for p in personas], [p["discount_factor_beta"] for p in personas]), 3),
         "extraversion_vs_social_capital": round(pearson_r([p["extraversion"] for p in personas], [p["social_capital"] for p in personas]), 3),
         "city_tier_vs_log_income": round(pearson_r(city_vec, log_inc_vec), 3),
+        "log_income_vs_subjective_class": round(pearson_r(log_inc_vec, sub_cls_vec), 3),
+        "education_vs_subjective_class": round(pearson_r(edu_vec, sub_cls_vec), 3),
+        "life_satisfaction_vs_cesd": round(pearson_r(life_sat_vec, cesd_vec), 3),
     }
 
     hubs = [p["social_capital"] for p in personas if p["network_tier"] == "hub"]
@@ -4567,6 +5346,8 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
         "coherence_violations": len(validate_coherence(personas)),
         "by_agil_domain": by_domain,
         "by_city_tier": by_city,
+        "by_macro_region": by_reg,
+        "by_hukou_type": dict(sorted(Counter(p["hukou_type_zh"] for p in personas).items())),
         "by_education": by_edu,
         "by_gender": by_gender,
         "by_age_band": {
@@ -4575,6 +5356,10 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
             "45-59": sum(1 for p in personas if 45 <= p["age"] <= 59),
             "60+": sum(1 for p in personas if p["age"] >= 60),
         },
+        "by_social_insurance": dict(sorted(Counter(p["social_insurance_zh"] for p in personas).items())),
+        "by_civic_value_stance": dict(sorted(Counter(p["civic_value_stance_zh"] for p in personas).items())),
+        "by_digital_literacy": dict(sorted(Counter(p["digital_literacy_zh"] for p in personas).items())),
+        "by_mobility_commute": dict(sorted(Counter(p["mobility_commute_zh"] for p in personas).items())),
         "by_marital_status": dict(sorted(Counter(p["marital_status_zh"] for p in personas).items())),
         "by_housing_status": dict(sorted(Counter(p["housing_status_zh"] for p in personas).items())),
         "by_employment_status": dict(sorted(Counter(p["employment_status_zh"] for p in personas).items())),
@@ -4589,11 +5374,15 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
             "household_size": mean_hh_per_household,
             "person_weighted_household_size": _mean("household_size"),
             "monthly_income_cny": round(_mean("monthly_income_cny"), 1),
+            "annual_income_cny": round(_mean("monthly_income_cny") * 12.0, 1),
             "median_monthly_income_cny": round(_median("monthly_income_cny"), 1),
             "monthly_fixed_cost_cny": round(_mean("monthly_fixed_cost_cny"), 1),
             "liquid_savings_cny": round(_mean("liquid_savings_cny"), 1),
             "median_liquid_savings_cny": round(_median("liquid_savings_cny"), 1),
             "debt_cny": round(_mean("debt_cny"), 1),
+            "subjective_class": _mean("subjective_class"),
+            "life_satisfaction": _mean("life_satisfaction"),
+            "mental_distress_cesd": _mean("mental_distress_cesd"),
             "skill_productivity": _mean("skill_productivity"),
             "economic_capital": _mean("economic_capital"),
             "cultural_capital": _mean("cultural_capital"),
@@ -4641,19 +5430,26 @@ def write_csv(personas: list[dict[str, Any]], path: Path) -> None:
 
 
 def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
+    import gzip
+
     personas = build_personas(seed=seed)
     stats = compute_summary_stats(personas)
     calibration_report = build_calibration_report(personas)
 
+    rows = [[p[k] for k in FIELD_ORDER] for p in personas]
     bundle: dict[str, Any] = {
+        "format": "columnar_v4",
         "metadata": {
             "pool_id": POOL_ID,
             "version": POOL_VERSION,
             "seed": seed,
-            "title_zh": "中国七普 + NBS 2024 + CFPS 2022 + CHFS 校准人口库（N=1,000）",
-            "title_en": "China Census (2020) + NBS 2024 + CFPS 2022 + CHFS Calibrated PersonDB (N=1,000)",
-            "description_zh": "对标斯坦福千人基准（N=1,052），严格按七普（2020）+ 国家统计局 2024 公报 + CFPS 2022 + CHFS 校准性别、城乡与城市层级、成年年龄、学历、户均规模（≈2.62）及收入五等份，采用可插拔 pid + context + 多维切面标准协议。",
-            "description_en": "Scientifically calibrated N=1,000 adult panel matching Stanford's 1,000-people scale (N=1,052) and China's 7th Census (2020) + NBS 2024 + CFPS 2022 + CHFS marginals, exposing the pluggable pid + context + multi-facet PersonDB interchange protocol.",
+            "format": "columnar_v4",
+            "title_zh": "中国七普 + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS 校准合成人口库（N=10,000）",
+            "title_en": "China 7th Census + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS Synthetic PersonDB (N=10,000)",
+            "description_zh": "对标 AgentSociety (10,000+) 与 CGSS 单波样本 (~10,000)，通过迭代分层边际严格校准七普（2020）、NBS 2024 统计公报（城镇化 67.00% 与五等份人均可支配收入）与 NHSA 2024 医保公报（95.0%），覆盖 9 大社会学切面（109 字段）并采用超紧凑 columnar_v4 存储。",
+            "description_en": "Matching AgentSociety (10,000+) and CGSS single-wave (~10,000) scale, synthetically calibrated via Iterative Stratified Marginals to China's 7th Census (2020), NBS 2024 (67.00% urbanization & income quintiles), and NHSA 2024 (95.0% basic medical insurance) across 9 sociological facets (109 fields) in ultra-compact columnar_v4 format.",
+            "provenance_statement_zh": PROVENANCE_STATEMENT_ZH,
+            "provenance_statement_en": PROVENANCE_STATEMENT_EN,
             "total_personas": len(personas),
             "unique_households": stats["unique_households"],
             "multi_person_households": stats["multi_person_households"],
@@ -4669,49 +5465,73 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
         "schema_columns": SCHEMA_COLUMNS,
         "summary_stats": stats,
         "citations": CITATIONS,
-        "personas": personas,
+        "columns": FIELD_ORDER,
+        "rows": rows,
     }
 
     BACKEND_PERSONA_DIR.mkdir(parents=True, exist_ok=True)
     FRONTEND_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Compact JSON separators keep N=1,000 fast & strictly < 3.5 MB
     json_payload = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"))
+    json_bytes = json_payload.encode("utf-8")
+    gz_bytes = gzip.compress(json_bytes, compresslevel=6)
 
     backend_json = BACKEND_PERSONA_DIR / "persona_pool.json"
     backend_csv = BACKEND_PERSONA_DIR / "persona_pool.csv"
     frontend_json = FRONTEND_DATA_DIR / "persona_pool.json"
 
-    backend_json.write_text(json_payload, encoding="utf-8")
+    backend_json.write_bytes(json_bytes)
     write_csv(personas, backend_csv)
-    frontend_json.write_text(json_payload, encoding="utf-8")
+
+    # Cloudflare Pages enforces a 25 MiB per-asset hard cap. Write a stratified
+    # 2,000-row columnar_v4 static fallback (~7 MB raw / ~1.5 MB gzip) to the
+    # frontend public/data directory while preserving the full N=10,000 metadata,
+    # calibration_report, database_benchmarks, and summary_stats. Local/server
+    # `serve_ui.py` ALWAYS serves the full 10,000-row backend JSON via /api/personas.
+    static_rows = rows[::5]  # Deterministic 1-in-5 stratified slice across all 10,000 rows (2,000 rows)
+    frontend_meta = dict(bundle["metadata"])
+    frontend_meta["static_preview_rows"] = len(static_rows)
+    frontend_meta["full_panel_rows"] = len(rows)
+    frontend_bundle = {
+        **bundle,
+        "metadata": frontend_meta,
+        "rows": static_rows,
+    }
+    frontend_bytes = json.dumps(frontend_bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    frontend_json.write_bytes(frontend_bytes)
 
     return {
         "bundle": bundle,
         "backend_json": str(backend_json),
         "backend_csv": str(backend_csv),
         "frontend_json": str(frontend_json),
-        "json_bytes": backend_json.stat().st_size,
+        "json_bytes": len(json_bytes),
+        "json_gzip_bytes": len(gz_bytes),
+        "frontend_json_bytes": len(frontend_bytes),
         "csv_bytes": backend_csv.stat().st_size,
     }
 
 
 def main() -> None:
+    import time
+    t0 = time.perf_counter()
     res = build_and_save_all(seed=SEED)
+    elapsed = time.perf_counter() - t0
     stats = res["bundle"]["summary_stats"]
     cal = res["bundle"]["metadata"]["calibration_report"]
-    print(f"[OK] Built {POOL_ID} v{POOL_VERSION}: N={stats['total_personas']}, HH={stats['unique_households']} ({stats['multi_person_households']} multi-person, avg={stats['mean_household_size_per_household']:.3f} ppl/HH), fields={stats['field_count']}, violations={stats['coherence_violations']}, seed={SEED}")
-    print(f"     JSON size: {res['json_bytes']:,} bytes ({res['json_bytes']/1024/1024:.2f} MB) | CSV size: {res['csv_bytes']:,} bytes ({res['csv_bytes']/1024/1024:.2f} MB)")
+    print(f"[OK] Built {POOL_ID} v{POOL_VERSION} (columnar_v4) in {elapsed:.2f}s: N={stats['total_personas']:,}, HH={stats['unique_households']:,} ({stats['multi_person_households']:,} multi-person, avg={stats['mean_household_size_per_household']:.3f} ppl/HH), facets={stats['facet_group_count']}, fields={stats['field_count']}, violations={stats['coherence_violations']}, seed={SEED}")
+    print(f"     JSON raw : {res['json_bytes']:,} bytes ({res['json_bytes']/1024/1024:.2f} MB)")
+    print(f"     JSON gzip: {res['json_gzip_bytes']:,} bytes ({res['json_gzip_bytes']/1024/1024:.2f} MB)")
+    print(f"     CSV size : {res['csv_bytes']:,} bytes ({res['csv_bytes']/1024/1024:.2f} MB)")
     print(f"     AGIL domains : {stats['by_agil_domain']}")
-    print(f"     Gender       : {stats['by_gender']}")
-    print(f"     City tiers   : {stats['by_city_tier']}")
-    print(f"     Age bands    : {stats['by_age_band']}")
-    print(f"     Education    : {stats['by_education']}")
+    print(f"     Macro-Regions: {stats['by_macro_region']}")
+    print(f"     Hukou types  : {stats['by_hukou_type']}")
+    print(f"     NHSA Ins.    : {stats['by_social_insurance']}")
     print(f"     HH size dist : {stats['household_size_distribution_by_hh']}")
     print("     Calibration Report:")
     for row in cal:
         flag = "OK" if row["within_tolerance"] else "WARN"
-        print(f"       [{flag}] {row['dimension']:24s} | {row['category']:28s} | target={row['target']:>16s} | actual={row['actual']}")
+        print(f"       [{flag}] {row['dimension']:24s} | {row['category']:28s} | target={row['target']:>26s} | actual={row['actual']}")
     print("     Verified Empirical Correlations:")
     for k, v in stats["verified_correlations"].items():
         print(f"       - {k:42s}: r = {v:+.3f}")

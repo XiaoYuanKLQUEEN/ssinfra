@@ -1,17 +1,18 @@
-"""Social-Science-Grounded & Census-Calibrated Person Database API for SocietyIR (`china_census_cfps_1000`).
+"""Social-Science-Grounded & Census-Calibrated Person Database API for SocietyIR (`china_census_cfps_10000`).
 
-Provides deterministic loading, multi-facet filtering, stratified/weighted
-cohort sampling (using exact Hamilton integer apportionment), CSV export,
+Provides deterministic loading with module-level caching (supporting both ``columnar_v4``
+and legacy ``personas`` JSON formats), multi-facet filtering across 9 sociological facets,
+stratified/weighted cohort sampling (using exact Hamilton integer apportionment), CSV export,
 pluggable external CSV/JSON PersonDB protocol (`pid` + `context` + custom facets),
 and one-step conversion into SocietyIR ``explicit_manifest`` PopulationSpecs.
 """
 
 from __future__ import annotations
 
-import copy
 import csv
 import json
 import random
+import threading
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -21,27 +22,77 @@ from societyir.personas.persondb_protocol import (
     BUILTIN_DATASET_ID,
     CONTEXT_ALIASES,
     DATABASE_BENCHMARKS,
+    DATASET_ID_ALIASES,
     ID_ALIASES,
+    LEGACY_BUILTIN_DATASET_IDS,
     PersonDBRegistry,
+    decode_columnar_bundle,
     generate_template_csv,
     get_default_registry,
     parse_persondb_file,
+    resolve_dataset_id,
     sample_persondb,
 )
 
 DEFAULT_PERSONA_POOL_PATH: Path = Path(__file__).resolve().parent / "persona_pool.json"
 DEFAULT_PERSONA_CSV_PATH: Path = Path(__file__).resolve().parent / "persona_pool.csv"
 
+_POOL_CACHE_LOCK = threading.Lock()
+_POOL_BUNDLE_CACHE: dict[tuple[str, int, int], tuple[dict[str, Any], dict[str, dict[str, Any]]]] = {}
 
-def load_persona_pool_bundle(path: str | Path | None = None) -> dict[str, Any]:
-    """Load the complete persona pool JSON bundle (metadata, schema_columns, summary_stats, citations, personas)."""
-    target = Path(path) if path is not None else DEFAULT_PERSONA_POOL_PATH
+
+def _clone_record(rec: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(rec)
+    scens = out.get("recommended_scenarios")
+    if isinstance(scens, list):
+        out["recommended_scenarios"] = list(scens)
+    return out
+
+
+def clear_persona_pool_cache() -> None:
+    """Clear the module-level persona pool cache (useful after rebuilding JSON files)."""
+    with _POOL_CACHE_LOCK:
+        _POOL_BUNDLE_CACHE.clear()
+
+
+def _load_cached_entry(path: str | Path | None = None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    target = (Path(path) if path is not None else DEFAULT_PERSONA_POOL_PATH).resolve()
     if not target.is_file():
         raise FileNotFoundError(
             f"Persona pool JSON not found at '{target}'. Run `python scripts/build_persona_pool.py` to generate it."
         )
-    with target.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+    st = target.stat()
+    cache_key = (str(target), st.st_mtime_ns, st.st_size)
+    with _POOL_CACHE_LOCK:
+        cached = _POOL_BUNDLE_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        with target.open("r", encoding="utf-8") as fh:
+            raw_bundle = json.load(fh)
+        personas = decode_columnar_bundle(raw_bundle)
+        by_pid: dict[str, dict[str, Any]] = {}
+        for p in personas:
+            for k in ("pid", "persona_id"):
+                pid_val = str(p.get(k) or "").strip()
+                if pid_val:
+                    by_pid[pid_val] = p
+        decoded_bundle: dict[str, Any] = {
+            k: v for k, v in raw_bundle.items() if k not in ("rows", "personas")
+        }
+        decoded_bundle["personas"] = personas
+        entry = (decoded_bundle, by_pid)
+        _POOL_BUNDLE_CACHE[cache_key] = entry
+        return entry
+
+
+def load_persona_pool_bundle(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the complete persona pool bundle (metadata, facet_groups, schema_columns, summary_stats, citations, personas).
+
+    Transparently decodes both ``columnar_v4`` (``columns`` + ``rows``) and legacy ``personas: [...]`` JSON
+    with mtime-validated module-level caching.
+    """
+    bundle, _ = _load_cached_entry(path=path)
+    return {**bundle, "personas": list(bundle["personas"])}
 
 
 def load_persona_pool(
@@ -49,15 +100,22 @@ def load_persona_pool(
     *,
     include_metadata: bool = False,
 ) -> list[dict[str, Any]] | dict[str, Any]:
-    """Load the N=1,000 Census-calibrated persona pool (`china_census_cfps_1000`).
+    """Load the N=10,000 Census-calibrated persona pool (`china_census_cfps_10000`).
 
-    Returns the ``list[dict]`` of persona records by default, or the complete JSON
+    Returns the ``list[dict]`` of persona records by default, or the complete decoded
     bundle when ``include_metadata=True``.
     """
-    bundle = load_persona_pool_bundle(path=path)
+    bundle, _ = _load_cached_entry(path=path)
     if include_metadata:
-        return bundle
-    return list(bundle.get("personas", []))
+        return {**bundle, "personas": list(bundle["personas"])}
+    return list(bundle["personas"])
+
+
+def get_persona_by_id(pid: str, path: str | Path | None = None) -> dict[str, Any] | None:
+    """Fast O(1) cached lookup of a single persona by ``pid`` or ``persona_id``."""
+    _, by_pid = _load_cached_entry(path=path)
+    rec = by_pid.get(str(pid).strip())
+    return _clone_record(rec) if rec is not None else None
 
 
 def _as_set(values: str | Iterable[str] | None, *, upper: bool = False, lower: bool = False) -> set[str] | None:
@@ -77,8 +135,8 @@ def _as_set(values: str | Iterable[str] | None, *, upper: bool = False, lower: b
 
 
 def get_facet_groups(path: str | Path | None = None) -> list[dict[str, Any]]:
-    """Return the 8 Life-Domain Facet Group definitions from the persona pool bundle."""
-    bundle = load_persona_pool_bundle(path=path)
+    """Return the 9 Life-Domain Facet Group definitions from the persona pool bundle."""
+    bundle, _ = _load_cached_entry(path=path)
     return list(bundle.get("facet_groups", []))
 
 
@@ -86,12 +144,12 @@ def get_household_members(
     household_id: str,
     personas: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return all individuals sharing a given relational ``household_id`` (e.g. ``F001``)."""
+    """Return all individuals sharing a given relational ``household_id`` (e.g. ``F0001``)."""
     source: Sequence[Mapping[str, Any]] = (
         personas if personas is not None else load_persona_pool()  # type: ignore[assignment]
     )
     target = str(household_id).strip().upper()
-    return [copy.deepcopy(dict(p)) for p in source if str(p.get("household_id", "")).upper() == target]
+    return [_clone_record(p) for p in source if str(p.get("household_id", "")).upper() == target]
 
 
 def filter_personas(
@@ -100,6 +158,8 @@ def filter_personas(
     agil_domains: str | Iterable[str] | None = None,
     role_archetypes: str | Iterable[str] | None = None,
     city_tiers: str | Iterable[str] | None = None,
+    province_regions: str | Iterable[str] | None = None,
+    hukou_types: str | Iterable[str] | None = None,
     educations: str | Iterable[str] | None = None,
     genders: str | Iterable[str] | None = None,
     network_tiers: str | Iterable[str] | None = None,
@@ -113,6 +173,10 @@ def filter_personas(
     consumption_styles: str | Iterable[str] | None = None,
     investment_habits: str | Iterable[str] | None = None,
     health_statuses: str | Iterable[str] | None = None,
+    social_insurances: str | Iterable[str] | None = None,
+    civic_value_stances: str | Iterable[str] | None = None,
+    digital_literacies: str | Iterable[str] | None = None,
+    mobility_commutes: str | Iterable[str] | None = None,
     schwartz_values: str | Iterable[str] | None = None,
     scenarios: str | Iterable[str] | None = None,
     min_age: int | None = None,
@@ -121,13 +185,19 @@ def filter_personas(
     max_income: int | float | None = None,
     min_savings: int | float | None = None,
     max_savings: int | float | None = None,
+    min_subjective_class: int | None = None,
+    max_subjective_class: int | None = None,
+    min_life_satisfaction: int | None = None,
+    max_life_satisfaction: int | None = None,
+    min_cesd: int | None = None,
+    max_cesd: int | None = None,
     min_risk_aversion: float | None = None,
     max_risk_aversion: float | None = None,
     min_s2_rate: float | None = None,
     max_s2_rate: float | None = None,
     search_query: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Filter personas across all 8 life-domain facets (identity, family, school, work, finance, social, health, psych)."""
+    """Filter personas across all 9 sociological life-domain facets."""
     source: Sequence[Mapping[str, Any]] = (
         personas if personas is not None else load_persona_pool()  # type: ignore[assignment]
     )
@@ -135,6 +205,8 @@ def filter_personas(
     dom_set = _as_set(agil_domains, upper=True)
     role_set = _as_set(role_archetypes, lower=True)
     city_set = _as_set(city_tiers)
+    reg_set = _as_set(province_regions)
+    hukou_set = _as_set(hukou_types)
     edu_set = _as_set(educations)
     gen_set = _as_set(genders)
     net_set = _as_set(network_tiers, lower=True)
@@ -148,6 +220,10 @@ def filter_personas(
     cons_set = _as_set(consumption_styles)
     inv_set = _as_set(investment_habits)
     hea_set = _as_set(health_statuses)
+    ins_set = _as_set(social_insurances)
+    civ_set = _as_set(civic_value_stances)
+    dig_set = _as_set(digital_literacies)
+    mob_set = _as_set(mobility_commutes)
     val_set = _as_set(schwartz_values)
     scen_set = _as_set(scenarios)
     q = search_query.strip().lower() if search_query else ""
@@ -159,6 +235,16 @@ def filter_personas(
         if role_set and str(p.get("role_archetype", "")).lower() not in role_set:
             continue
         if city_set and str(p.get("city_tier", "")) not in city_set:
+            continue
+        if reg_set:
+            rzh = str(p.get("province_region_zh", ""))
+            ren = str(p.get("province_region_en", ""))
+            if not any(tok in rzh or tok in ren for tok in reg_set):
+                continue
+        if hukou_set and (
+            str(p.get("hukou_type_zh", "")) not in hukou_set
+            and str(p.get("hukou_type_en", "")) not in hukou_set
+        ):
             continue
         if edu_set and str(p.get("education", "")) not in edu_set:
             continue
@@ -210,6 +296,26 @@ def filter_personas(
             and str(p.get("health_status_en", "")) not in hea_set
         ):
             continue
+        if ins_set and (
+            str(p.get("social_insurance_zh", "")) not in ins_set
+            and str(p.get("social_insurance_en", "")) not in ins_set
+        ):
+            continue
+        if civ_set and (
+            str(p.get("civic_value_stance_zh", "")) not in civ_set
+            and str(p.get("civic_value_stance_en", "")) not in civ_set
+        ):
+            continue
+        if dig_set and (
+            str(p.get("digital_literacy_zh", "")) not in dig_set
+            and str(p.get("digital_literacy_en", "")) not in dig_set
+        ):
+            continue
+        if mob_set and (
+            str(p.get("mobility_commute_zh", "")) not in mob_set
+            and str(p.get("mobility_commute_en", "")) not in mob_set
+        ):
+            continue
         if val_set and str(p.get("schwartz_value", "")) not in val_set:
             continue
         if scen_set:
@@ -233,6 +339,24 @@ def filter_personas(
         if min_savings is not None and sav < min_savings:
             continue
         if max_savings is not None and sav > max_savings:
+            continue
+
+        scls = int(p.get("subjective_class", 5))
+        if min_subjective_class is not None and scls < min_subjective_class:
+            continue
+        if max_subjective_class is not None and scls > max_subjective_class:
+            continue
+
+        lsat = int(p.get("life_satisfaction", 5))
+        if min_life_satisfaction is not None and lsat < min_life_satisfaction:
+            continue
+        if max_life_satisfaction is not None and lsat > max_life_satisfaction:
+            continue
+
+        cesd = int(p.get("mental_distress_cesd", 0))
+        if min_cesd is not None and cesd < min_cesd:
+            continue
+        if max_cesd is not None and cesd > max_cesd:
             continue
 
         ra = float(p.get("risk_aversion", 0.5))
@@ -263,6 +387,10 @@ def filter_personas(
                     "city_en",
                     "city_tier",
                     "city_tier_zh",
+                    "province_region_zh",
+                    "province_region_en",
+                    "hukou_type_zh",
+                    "hukou_type_en",
                     "marital_status_zh",
                     "education_zh",
                     "family_role_zh",
@@ -287,8 +415,12 @@ def filter_personas(
                     "media_channel",
                     "online_platforms_zh",
                     "community_role_zh",
+                    "digital_literacy_zh",
                     "health_status_zh",
+                    "mobility_commute_zh",
                     "daily_routine_zh",
+                    "social_insurance_zh",
+                    "civic_value_stance_zh",
                     "personality_summary_zh",
                     "personality_summary_en",
                     "bio_zh",
@@ -300,7 +432,7 @@ def filter_personas(
             if q not in haystack:
                 continue
 
-        matched.append(copy.deepcopy(dict(p)))
+        matched.append(_clone_record(p))
 
     return matched
 
@@ -324,7 +456,7 @@ def _draw_from_bucket(
     if not bucket:
         raise ValueError("Cannot draw from an empty persona bucket")
     if k <= len(bucket):
-        return [copy.deepcopy(p) for p in rng.sample(bucket, k)]
+        return [_clone_record(p) for p in rng.sample(bucket, k)]
     if not replace:
         raise ValueError(
             f"Requested {k} personas from bucket of size {len(bucket)} without replacement. "
@@ -334,7 +466,7 @@ def _draw_from_bucket(
     picked: list[dict[str, Any]] = []
     while len(picked) < k:
         take = min(len(bucket), k - len(picked))
-        picked.extend(copy.deepcopy(p) for p in rng.sample(bucket, take))
+        picked.extend(_clone_record(p) for p in rng.sample(bucket, take))
     return picked
 
 
@@ -518,6 +650,10 @@ def personas_to_societyir_population(
             "city_tier_zh": str(p.get("city_tier_zh", "")),
             "city_zh": str(p.get("city_zh", "")),
             "city_en": str(p.get("city_en", "")),
+            "province_region_zh": str(p.get("province_region_zh", "")),
+            "province_region_en": str(p.get("province_region_en", "")),
+            "hukou_type_zh": str(p.get("hukou_type_zh", "")),
+            "hukou_type_en": str(p.get("hukou_type_en", "")),
             "education": str(p.get("education", "Bachelor")),
             "education_zh": str(p.get("education_zh", "")),
             "agil_domain": str(p.get("agil_domain", "A")),
@@ -573,11 +709,23 @@ def personas_to_societyir_population(
             "online_platforms_en": str(p.get("online_platforms_en", "")),
             "community_role_zh": str(p.get("community_role_zh", "")),
             "community_role_en": str(p.get("community_role_en", "")),
+            "digital_literacy_zh": str(p.get("digital_literacy_zh", "")),
+            "digital_literacy_en": str(p.get("digital_literacy_en", "")),
             # Health & ATUS routine facet
             "health_status_zh": str(p.get("health_status_zh", "")),
             "health_status_en": str(p.get("health_status_en", "")),
+            "mobility_commute_zh": str(p.get("mobility_commute_zh", "")),
+            "mobility_commute_en": str(p.get("mobility_commute_en", "")),
             "daily_routine_zh": str(p.get("daily_routine_zh", "")),
             "daily_routine_en": str(p.get("daily_routine_en", "")),
+            # Civic, Insurance & Well-being facet (v4)
+            "social_insurance_zh": str(p.get("social_insurance_zh", "")),
+            "social_insurance_en": str(p.get("social_insurance_en", "")),
+            "subjective_class": int(p.get("subjective_class", 5)),
+            "civic_value_stance_zh": str(p.get("civic_value_stance_zh", "")),
+            "civic_value_stance_en": str(p.get("civic_value_stance_en", "")),
+            "life_satisfaction": int(p.get("life_satisfaction", 7)),
+            "mental_distress_cesd": int(p.get("mental_distress_cesd", 6)),
             # Psych & Calibration facet (v1 compatible)
             "personality_summary_zh": str(p.get("personality_summary_zh", "")),
             "personality_summary_en": str(p.get("personality_summary_en", "")),
@@ -677,16 +825,22 @@ __all__ = [
     "DEFAULT_PERSONA_POOL_PATH",
     "DEFAULT_PERSONA_CSV_PATH",
     "BUILTIN_DATASET_ID",
+    "LEGACY_BUILTIN_DATASET_IDS",
+    "DATASET_ID_ALIASES",
     "DATABASE_BENCHMARKS",
     "ID_ALIASES",
     "CONTEXT_ALIASES",
+    "resolve_dataset_id",
+    "decode_columnar_bundle",
     "PersonDBRegistry",
     "get_default_registry",
     "parse_persondb_file",
     "sample_persondb",
     "generate_template_csv",
+    "clear_persona_pool_cache",
     "load_persona_pool_bundle",
     "load_persona_pool",
+    "get_persona_by_id",
     "get_facet_groups",
     "get_household_members",
     "filter_personas",

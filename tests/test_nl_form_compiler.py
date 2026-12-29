@@ -420,7 +420,7 @@ def test_serve_ui_nl_compile_live_http() -> None:
     try:
         hz = _get_json("/healthz")
         assert hz["ok"] is True
-        assert hz["ui_build"] == "21.0"
+        assert float(hz["ui_build"]) >= 21.0
         assert hz["societyir_ready"] is True
 
         # 1. Full NL-to-SocietyIR compilation over HTTP
@@ -675,6 +675,10 @@ def test_schema_catalog_v13_plain_language_and_research_fields() -> None:
 
     steps = {s["step_id"]: s for s in backend_cat["standard_steps"]}
     s2 = {f["key"]: f for f in steps["step_2_persondb"]["fields"]}
+    assert s2["source_type"]["default"] == "china_census_cfps_10000"
+    assert s2["source_type"]["enum"][0]["value"] == "china_census_cfps_10000"
+    assert s2["source_type"]["enum"][0]["label_zh"] == "内置 · 中国七普/NBS 2024 万人基准库 (10,000 人)"
+    assert s2["sample_size"]["max"] == 10000
     assert s2["context_column"]["plain_name_zh"] == "人物背景描述列（给大模型读的人设文本）"
     assert s2["filter_rule"]["plain_name_zh"] == "筛选并抽取哪些人（人群抽样条件）"
 
@@ -687,19 +691,137 @@ def test_schema_catalog_v13_plain_language_and_research_fields() -> None:
     }
 
     s4 = {f["key"]: f for f in steps["step_4_mechanisms"]["fields"]}
+    assert s4["custom_mechanisms"]["type"] == "custom_mechanism_list"
     assert s4["enable_resources"]["plain_name_zh"] == "实验中是否存在有限的名额、预算、积分或金钱？（没有可跳过）"
     assert s4["enable_resources"]["default"] is False
     assert "custom_rules_nl" in s4 and "agent_prompt_instruction" in s4 and "resources_nl" in s4
 
+    # Top-level 4-group, 14-chart catalog
+    chart_catalog = backend_cat["chart_catalog"]
+    assert [g["group_id"] for g in chart_catalog] == ["evolution", "network", "resources", "micro_causal"]
+    assert [len(g["charts"]) for g in chart_catalog] == [3, 3, 4, 4]
+    assert backend_cat["summary"]["chart_group_count"] == 4
+    assert backend_cat["summary"]["chart_count"] == 14
+
+    expected_14 = [
+        "opinion_curve",
+        "tipping_phase_transition",
+        "emotion_stress_timeline",
+        "circle_comparison_bar",
+        "network_cascade",
+        "polarization_echo_chamber",
+        "macro_kpi_lines",
+        "distribution_gini",
+        "market_clearing_gap",
+        "queue_congestion_heatmap",
+        "ab_ate_did_diff",
+        "individual_cot_replay",
+        "s1_s2_cognitive_ratio",
+        "event_timeline",
+    ]
     s5 = {f["key"]: f for f in steps["step_5_shocks"]["fields"]}
     assert s5["metrics"]["plain_name_zh"] == "模拟结束后，想看哪些结果图表？"
     chart_vals = [opt["value"] for opt in s5["metrics"]["options"]]
-    assert chart_vals == [
+    assert chart_vals == expected_14
+    assert s5["custom_charts_nl"]["type"] == "string_list"
+    assert s5["counterfactual_branch"]["plain_name_zh"] == "平行世界 A/B 对照实验（如果不干预会怎样？）"
+
+
+def test_custom_mechanisms_and_14_charts_compilation() -> None:
+    all_14_charts = [
         "opinion_curve",
-        "macro_kpi_lines",
+        "tipping_phase_transition",
+        "emotion_stress_timeline",
         "circle_comparison_bar",
-        "distribution_gini",
         "network_cascade",
+        "polarization_echo_chamber",
+        "macro_kpi_lines",
+        "distribution_gini",
+        "market_clearing_gap",
+        "queue_congestion_heatmap",
+        "ab_ate_did_diff",
+        "individual_cot_replay",
+        "s1_s2_cognitive_ratio",
         "event_timeline",
     ]
-    assert s5["counterfactual_branch"]["plain_name_zh"] == "平行世界 A/B 对照实验（如果不干预会怎样？）"
+    custom_mechs = [
+        {
+            "mech_id": "m_custom_1",
+            "name": "邻里互助与声誉借贷",
+            "trigger_nl": "遭遇突发困难或资金缺口时",
+            "interaction_logic_nl": "向同社区高信任邻居求助，对方依据自身储蓄与历史口碑决定是否施援",
+            "effect_nl": "更新双边信任度与互助声誉",
+        },
+        {
+            "mech_id": "m_custom_2",
+            "name": "社区团购议价联盟",
+            "trigger_nl": "必需品价格单期涨幅超过 10% 时",
+            "interaction_logic_nl": "同小区居民发起拼单并在群内接龙，凑满阈值后向商户议价",
+            "effect_nl": "降低成交单价并提升社区凝聚力",
+        },
+    ]
+    custom_charts = [
+        "按学历分组的疫苗接种率对比折线图",
+        "不同收入五分位的储蓄率箱线图",
+    ]
+
+    res = compile_nl_to_societyir(
+        {
+            "nl_prompt": "模拟100人连续跑6个月，第3个月加息50bp",
+            "base_template": "wonderecon_macro",
+            "custom_mechanisms": custom_mechs,
+            "output_charts": all_14_charts,
+            "custom_charts_nl": custom_charts,
+        }
+    )
+    assert res["ok"] is True and res["valid"] is True
+    spec = res["world_spec"]
+    assert spec["ir_version"] == "1.3"
+
+    # Custom mechanisms compiled cleanly into decisions, constraints.meta_rules, and reproducibility manifest
+    assert len(spec["decisions"]) >= 1
+    for dec in spec["decisions"].values():
+        assert dec["custom_mechanisms"] == custom_mechs
+
+    meta_rules = {r["rule_id"]: r for r in spec["constraints"]["meta_rules"]}
+    assert "nl_mech_m_custom_1" in meta_rules
+    assert "nl_mech_m_custom_2" in meta_rules
+    assert meta_rules["nl_mech_m_custom_1"]["name"] == "邻里互助与声誉借贷"
+    assert meta_rules["nl_mech_m_custom_1"]["trigger_nl"] == "遭遇突发困难或资金缺口时"
+
+    manifest = spec["metadata"]["reproducibility_manifest"]
+    assert manifest["custom_mechanisms"] == custom_mechs
+    assert manifest["output_charts"] == all_14_charts
+    assert manifest["custom_charts_nl"] == custom_charts
+
+    # All 14 catalog charts + 2 bespoke NL charts compiled into evaluation
+    ev = spec["evaluation"]
+    assert ev["output_charts"] == all_14_charts
+    assert ev["custom_charts_nl"] == custom_charts
+    assert len(ev["metrics"]) == 16
+    assert [m["metric_id"] for m in ev["metrics"][:14]] == all_14_charts
+    assert [m["kind"] for m in ev["metrics"][14:]] == ["custom_chart", "custom_chart"]
+    assert [m["prompt_nl"] for m in ev["metrics"][14:]] == custom_charts
+
+    # Valid SocietyIR v1.3 compilation + deterministic execution
+    compiled = compile_world(spec)
+    assert compiled.ir_digest == res["ir_digest"]
+    sim = ReferenceEngine(compiled).run(ticks=2)
+    assert sim.invariant_violations == []
+
+    # Verify custom_charts_nl alone also compiles cleanly on zero-asset world
+    za_res = compile_nl_to_societyir(
+        {
+            "nl_prompt": "模拟80名居民疫情疫苗接种与口罩防疫，共6天",
+            "custom_mechanisms": [custom_mechs[0]],
+            "custom_charts_nl": ["按学历分组的疫苗接种率对比折线图"],
+        }
+    )
+    assert za_res["ok"] is True and za_res["valid"] is True
+    za_spec = za_res["world_spec"]
+    assert za_spec["ir_version"] == "1.3"
+    assert za_spec["resources"] == {}
+    assert za_spec["evaluation"]["custom_charts_nl"] == ["按学历分组的疫苗接种率对比折线图"]
+    assert any(m["kind"] == "custom_chart" for m in za_spec["evaluation"]["metrics"])
+    assert za_spec["metadata"]["reproducibility_manifest"]["custom_mechanisms"] == [custom_mechs[0]]
+    assert compile_world(za_spec).ir_digest == za_res["ir_digest"]

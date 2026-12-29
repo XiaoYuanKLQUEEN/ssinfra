@@ -41,8 +41,41 @@ except Exception:  # pragma: no cover - standalone fallback
         return floors
 
 
-BUILTIN_DATASET_ID = "china_census_cfps_1000"
+BUILTIN_DATASET_ID = "china_census_cfps_10000"
+LEGACY_BUILTIN_DATASET_IDS: tuple[str, ...] = ("china_census_cfps_1000",)
+DATASET_ID_ALIASES: dict[str, str] = {
+    "china_census_cfps_1000": BUILTIN_DATASET_ID,
+}
 DEFAULT_PERSONA_POOL_PATH: Path = Path(__file__).resolve().parent / "persona_pool.json"
+
+
+def resolve_dataset_id(dataset_id: str | None) -> str:
+    """Resolve empty or legacy built-in dataset IDs to their canonical ID."""
+    ds_id = str(dataset_id or BUILTIN_DATASET_ID).strip() or BUILTIN_DATASET_ID
+    return DATASET_ID_ALIASES.get(ds_id, ds_id)
+
+
+def decode_columnar_bundle(bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Transparently decode both ``columnar_v4`` (``columns`` + ``rows``) and legacy ``personas`` bundles."""
+    if bundle.get("format") == "columnar_v4" and isinstance(bundle.get("columns"), list) and isinstance(bundle.get("rows"), list):
+        cols = [str(c) for c in bundle["columns"]]
+        rows = bundle["rows"]
+        n_cols = len(cols)
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            if isinstance(row, list):
+                if len(row) == n_cols:
+                    out.append(dict(zip(cols, row)))
+                else:
+                    rec = {cols[i]: (row[i] if i < len(row) else None) for i in range(n_cols)}
+                    out.append(rec)
+            elif isinstance(row, Mapping):
+                out.append(dict(row))
+        return out
+    raw_personas = bundle.get("personas")
+    if isinstance(raw_personas, list):
+        return [dict(p) for p in raw_personas if isinstance(p, Mapping)]
+    return []
 
 ID_ALIASES: tuple[str, ...] = ("pid", "persona_id", "id", "user_id", "agent_id", "subject_id")
 CONTEXT_ALIASES: tuple[str, ...] = (
@@ -63,8 +96,17 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "numeric_scale": 1052,
         "population_frame": "US GSS-stratified real interviews",
         "interchange_format": "Interview transcripts + JSON agent profiles",
-        "notes_zh": "斯坦福千人生成式代理基准（N=1,052），本库内置规模 N=1,000 直接对标。",
-        "notes_en": "Reference generative-agent survey benchmark (N=1,052); matched by ssinfra built-in N=1,000.",
+        "notes_zh": "斯坦福千人生成式代理基准（N=1,052），本库规模已升级至其约 9.5 倍。",
+        "notes_en": "Reference generative-agent survey benchmark (N=1,052); ssinfra built-in panel is ~9.5x larger.",
+    },
+    {
+        "dataset": "CGSS Single Wave (RUC / HKUST)",
+        "scale": "~10,000",
+        "numeric_scale": 10000,
+        "population_frame": "China national probability sample (single wave)",
+        "interchange_format": "Tabular survey microdata (CSV/Stata/SPSS)",
+        "notes_zh": "中国人民大学综合社会调查单波样本（~10,000），本库内置规模与其持平。",
+        "notes_en": "Chinese General Social Survey single-wave benchmark (~10,000); matched by ssinfra built-in N=10,000.",
     },
     {
         "dataset": "AgentSociety (Piao et al., 2025)",
@@ -72,17 +114,8 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "numeric_scale": 10000,
         "population_frame": "Urban synthetic LLM agents",
         "interchange_format": "City simulator profile store",
-        "notes_zh": "大规模城市社会模拟参考规模；可通过外部 CSV/JSON 插件接入。",
-        "notes_en": "Large-scale urban simulation scale; supported via external CSV/JSON plug-in.",
-    },
-    {
-        "dataset": "CGSS (RUC / HKUST)",
-        "scale": "~10,000 / wave",
-        "numeric_scale": 10000,
-        "population_frame": "China national probability sample (annual/biennial)",
-        "interchange_format": "Tabular survey microdata (CSV/Stata/SPSS)",
-        "notes_zh": "中国人民大学综合社会调查（工作部门、教育、社会态度校准参考）。",
-        "notes_en": "Chinese General Social Survey; calibration reference for work, education & attitudes.",
+        "notes_zh": "大规模城市社会模拟基准（10,000+），本库内置规模已直接对标。",
+        "notes_en": "Large-scale urban LLM simulation benchmark (10,000+); matched directly by ssinfra built-in N=10,000.",
     },
     {
         "dataset": "CFPS (PKU ISSS)",
@@ -90,8 +123,8 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "numeric_scale": 33000,
         "population_frame": "China national longitudinal household panel (~15k households)",
         "interchange_format": "Relational household + individual microdata",
-        "notes_zh": "北京大学中国家庭追踪调查（家庭结构与户际关系建模参考）。",
-        "notes_en": "China Family Panel Studies; relational household roster & life-course reference.",
+        "notes_zh": "北京大学中国家庭追踪调查（家庭结构、生活满意度与 CES-D-8 相关性参考）。",
+        "notes_en": "China Family Panel Studies; published correlation reference for households, life satisfaction & CES-D-8.",
     },
     {
         "dataset": "SocioVerse (Zhang et al., 2025)",
@@ -99,25 +132,29 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "numeric_scale": 10000000,
         "population_frame": "Large-scale real-world social media user pool",
         "interchange_format": "Distributed user feature database",
-        "notes_zh": "千万级真实用户池参考规模；研究团队可通过 pid 协议按需接入自定义子样本。",
-        "notes_en": "Web-scale real-user pool; connect custom cohorts via the pid plug-in protocol.",
+        "notes_zh": "千万级真实用户池参考规模；研究团队可通过 pid 协议按需接入自有授权样本。",
+        "notes_en": "Web-scale real-user pool; connect custom licensed cohorts via the pid plug-in protocol.",
     },
     {
-        "dataset": "ssinfra Built-in Panel + Plug-in Protocol",
-        "scale": "1,000 + External Unlimited",
-        "numeric_scale": 1000,
-        "population_frame": "China 7th Census (2020) + NBS 2024 + CFPS 2022 + CHFS",
-        "interchange_format": "CSV / JSON (pid + context + custom facets)",
-        "notes_zh": "内置 N=1,000 权威校准人口库，同时开放零耦合 CSV/JSON 外部库即插即用协议。",
-        "notes_en": "Built-in N=1,000 census-calibrated panel plus unlimited external CSV/JSON plug-in.",
+        "dataset": "ssinfra Built-in Panel + External Unlimited CSV/JSON",
+        "scale": "10,000 + External Unlimited",
+        "numeric_scale": 10000,
+        "population_frame": "Synthetically calibrated to 7th Census (2020) + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS",
+        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 9 facets, 105 fields)",
+        "notes_zh": "内置 N=10,000 官方边际校准合成微数据（非原始隐私个案），并开放零耦合外部 CSV/JSON 即插即用协议。",
+        "notes_en": "Built-in N=10,000 synthetically calibrated microdata (no scraped raw records) plus unlimited external CSV/JSON plug-in.",
     },
 ]
 
 _SUMMARY_BREAKDOWN_COLS: tuple[str, ...] = (
     "gender",
     "city_tier",
+    "province_region_zh",
+    "hukou_type_zh",
     "age_band",
     "education",
+    "social_insurance_zh",
+    "civic_value_stance_zh",
     "agil_domain",
     "household_type",
     "employment_status_zh",
@@ -260,15 +297,18 @@ def parse_persondb_file(content: str, *, name: str, fmt: str = "csv") -> dict[st
         if isinstance(payload, list):
             items = payload
         elif isinstance(payload, dict):
-            for key in ("personas", "records", "rows", "data"):
-                if isinstance(payload.get(key), list):
-                    items = payload[key]
-                    break
+            if payload.get("format") == "columnar_v4" and isinstance(payload.get("columns"), list) and isinstance(payload.get("rows"), list):
+                items = decode_columnar_bundle(payload)
             else:
-                raise ValueError(
-                    "JSON object must contain a list under 'personas', 'records', 'rows', or 'data', "
-                    "or be a top-level JSON array of objects."
-                )
+                for key in ("personas", "records", "rows", "data"):
+                    if isinstance(payload.get(key), list):
+                        items = payload[key]
+                        break
+                else:
+                    raise ValueError(
+                        "JSON object must contain a list under 'personas', 'records', 'rows', or 'data', "
+                        "use columnar_v4 ('columns' + 'rows'), or be a top-level JSON array of objects."
+                    )
         else:
             raise ValueError("JSON PersonDB root must be an array of objects or a bundle dict.")
         if not items:
@@ -499,11 +539,15 @@ def _compute_breakdown(records: Sequence[Mapping[str, Any]], *, extra_col: str |
 
 
 def _normalize_builtin_record(raw: Mapping[str, Any]) -> dict[str, Any]:
-    rec = copy.deepcopy(dict(raw))
+    rec = dict(raw)
     pid = str(rec.get("pid") or rec.get("persona_id") or "").strip()
     ctx = str(rec.get("context") or rec.get("context_zh") or rec.get("bio_zh") or "").strip()
     if not ctx:
         ctx = _synthesize_context(rec, "pid", {"pid", "context"})
+    if "pid" in rec and "context" in rec and rec["pid"] == pid and rec["context"] == ctx:
+        if "persona_id" not in rec:
+            rec["persona_id"] = pid
+        return rec
     ordered: dict[str, Any] = {"pid": pid, "context": ctx}
     for k, v in rec.items():
         if k not in ("pid", "context"):
@@ -534,24 +578,27 @@ class PersonDBRegistry:
                 )
             bundle = json.loads(self._builtin_path.read_text(encoding="utf-8"))
             self._builtin_bundle = bundle
-            raw_personas = bundle.get("personas", [])
+            raw_personas = decode_columnar_bundle(bundle)
             records = [_normalize_builtin_record(p) for p in raw_personas]
             cols = list(records[0].keys()) if records else ["pid", "context"]
             facet_cols = [c for c in cols if c not in ("pid", "context")]
             meta = bundle.get("metadata", {})
             self._builtin_entry = {
                 "dataset_id": BUILTIN_DATASET_ID,
-                "name": meta.get("title_en") or "China Census + NBS 2024 + CFPS 2022 + CHFS (N=1,000)",
-                "name_zh": meta.get("title_zh") or "中国七普 + NBS 2024 + CFPS 2022 + CHFS 校准人口库（N=1,000）",
+                "aliases": list(LEGACY_BUILTIN_DATASET_IDS),
+                "name": meta.get("title_en") or "China 7th Census + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS Synthetic Panel (N=10,000)",
+                "name_zh": meta.get("title_zh") or "中国七普 + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS 校准合成人口库（N=10,000）",
                 "builtin": True,
-                "format": "json",
-                "version": meta.get("version", "3.0.0"),
+                "format": str(bundle.get("format") or "json"),
+                "version": meta.get("version", "4.0.0"),
                 "n_rows": len(records),
                 "columns": cols,
                 "facet_columns": facet_cols,
                 "warnings": [],
                 "description_zh": meta.get("description_zh", ""),
                 "description_en": meta.get("description_en", ""),
+                "provenance_statement_zh": meta.get("provenance_statement_zh", ""),
+                "provenance_statement_en": meta.get("provenance_statement_en", ""),
                 "records": records,
                 "by_pid": {r["pid"]: r for r in records},
             }
@@ -574,7 +621,7 @@ class PersonDBRegistry:
         base_id = parsed["dataset_id"]
         with self._lock:
             ds_id = base_id
-            if ds_id == BUILTIN_DATASET_ID:
+            if ds_id == BUILTIN_DATASET_ID or ds_id in DATASET_ID_ALIASES:
                 ds_id = f"custom_{ds_id}"
             suffix = 2
             while ds_id in self._custom:
@@ -610,17 +657,17 @@ class PersonDBRegistry:
         }
 
     def get_dataset(self, dataset_id: str) -> dict[str, Any]:
-        ds_id = str(dataset_id or BUILTIN_DATASET_ID).strip() or BUILTIN_DATASET_ID
+        ds_id = resolve_dataset_id(dataset_id)
         if ds_id == BUILTIN_DATASET_ID:
             return self._ensure_builtin_loaded()
         with self._lock:
             entry = self._custom.get(ds_id)
         if entry is None:
-            raise KeyError(f"Unknown PersonDB dataset_id: '{ds_id}'")
+            raise KeyError(f"Unknown PersonDB dataset_id: '{dataset_id}'")
         return entry
 
     def delete_dataset(self, dataset_id: str) -> bool:
-        ds_id = str(dataset_id or "").strip()
+        ds_id = resolve_dataset_id(dataset_id)
         if ds_id == BUILTIN_DATASET_ID:
             raise ValueError("Cannot delete the built-in PersonDB dataset.")
         with self._lock:
@@ -634,6 +681,7 @@ class PersonDBRegistry:
         summaries = [
             {
                 "dataset_id": e["dataset_id"],
+                "aliases": list(e.get("aliases", [])),
                 "name": e["name"],
                 "name_zh": e.get("name_zh", e["name"]),
                 "builtin": bool(e["builtin"]),
@@ -645,6 +693,8 @@ class PersonDBRegistry:
                 "warnings": list(e.get("warnings", [])),
                 "description_zh": e.get("description_zh", ""),
                 "description_en": e.get("description_en", ""),
+                "provenance_statement_zh": e.get("provenance_statement_zh", ""),
+                "provenance_statement_en": e.get("provenance_statement_en", ""),
             }
             for e in entries
         ]
@@ -654,6 +704,8 @@ class PersonDBRegistry:
             "database_benchmarks": copy.deepcopy(
                 bundle_meta.get("database_benchmarks", DATABASE_BENCHMARKS)
             ),
+            "provenance_statement_zh": bundle_meta.get("provenance_statement_zh", ""),
+            "provenance_statement_en": bundle_meta.get("provenance_statement_en", ""),
         }
 
     def sample_persondb(
@@ -804,9 +856,13 @@ def sample_persondb(
 
 __all__ = [
     "BUILTIN_DATASET_ID",
+    "LEGACY_BUILTIN_DATASET_IDS",
+    "DATASET_ID_ALIASES",
     "DATABASE_BENCHMARKS",
     "ID_ALIASES",
     "CONTEXT_ALIASES",
+    "resolve_dataset_id",
+    "decode_columnar_bundle",
     "PersonDBRegistry",
     "get_default_registry",
     "parse_persondb_file",

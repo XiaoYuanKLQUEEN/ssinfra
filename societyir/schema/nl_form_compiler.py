@@ -24,6 +24,7 @@ from societyir.compiler.nl_compiler import (
     compile_from_nl,
 )
 from societyir.compiler.validator import compile_world
+from societyir.schema.hierarchical_catalog import CHART_CATALOG
 
 # ---------------------------------------------------------------------------
 # Domain Routing Keywords
@@ -312,36 +313,16 @@ _VALID_GRAPH_GENERATORS: dict[str, str] = {
 }
 
 _CHART_CATALOG: dict[str, dict[str, str]] = {
-    "opinion_curve": {
-        "name": "观点与态度演化曲线",
-        "aggregation": "mean",
-        "description": "Per-tick trajectory of citizen opinions and attitudes.",
-    },
-    "macro_kpi_lines": {
-        "name": "核心宏观指标折线图",
-        "aggregation": "mean",
-        "description": "Time-series lines for headline macro/system KPIs.",
-    },
-    "circle_comparison_bar": {
-        "name": "各圈层群体对比柱状图",
-        "aggregation": "mean",
-        "description": "Grouped bar chart comparing outcomes across social circles.",
-    },
-    "distribution_gini": {
-        "name": "资源/态度分布与基尼系数",
-        "aggregation": "gini",
-        "description": "Cross-sectional distribution histogram and Gini inequality index.",
-    },
-    "network_cascade": {
-        "name": "社交网络传播级联图",
-        "aggregation": "count",
-        "description": "Diffusion cascade counts across social circle layers.",
-    },
-    "event_timeline": {
-        "name": "关键事件与冲击时间轴",
-        "aggregation": "custom",
-        "description": "Timeline of exogenous shocks, policy changes, and player broadcasts.",
-    },
+    ch["chart_id"]: {
+        "name": ch["label_zh"],
+        "label_en": ch["label_en"],
+        "group_id": grp["group_id"],
+        "aggregation": ch["aggregation"],
+        "description": ch["description_en"],
+        "description_zh": ch["description_zh"],
+    }
+    for grp in CHART_CATALOG
+    for ch in grp["charts"]
 }
 
 
@@ -550,6 +531,44 @@ def _normalize_custom_rules(raw_rules: Any) -> list[dict[str, str]]:
     return out
 
 
+def _normalize_custom_mechanisms(raw_mechs: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_mechs, list):
+        return []
+    out: list[dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for idx, item in enumerate(raw_mechs):
+        if not isinstance(item, Mapping):
+            continue
+        raw_name = str(item.get("name") or item.get("title") or "").strip()
+        trigger_nl = str(item.get("trigger_nl") or item.get("trigger") or "").strip()
+        logic_nl = str(
+            item.get("interaction_logic_nl")
+            or item.get("logic_nl")
+            or item.get("interaction_nl")
+            or item.get("description")
+            or ""
+        ).strip()
+        effect_nl = str(
+            item.get("effect_nl") or item.get("effect") or item.get("outcome_nl") or ""
+        ).strip()
+        if not (raw_name or trigger_nl or logic_nl or effect_nl):
+            continue
+        mid = _slugify_id(item.get("mech_id") or item.get("id"), f"m_custom_{idx + 1}")
+        if mid in seen_ids:
+            mid = f"{mid}_{idx + 1}"
+        seen_ids.add(mid)
+        out.append(
+            {
+                "mech_id": mid,
+                "name": raw_name or f"自定义机制 {idx + 1}",
+                "trigger_nl": trigger_nl,
+                "interaction_logic_nl": logic_nl,
+                "effect_nl": effect_nl,
+            }
+        )
+    return out
+
+
 def _normalize_output_charts(raw_charts: Any) -> list[str]:
     if isinstance(raw_charts, str):
         items = [x.strip() for x in re.split(r"[,，、;；\s]+", raw_charts) if x.strip()]
@@ -563,6 +582,35 @@ def _normalize_output_charts(raw_charts: Any) -> list[str]:
         if cid in _CHART_CATALOG and cid not in seen:
             out.append(cid)
             seen.add(cid)
+    return out
+
+
+def _normalize_custom_charts_nl(raw_charts: Any) -> list[str]:
+    if isinstance(raw_charts, str):
+        items = [x.strip() for x in re.split(r"[\r\n;；]+", raw_charts) if x.strip()]
+    elif isinstance(raw_charts, list):
+        items = []
+        for x in raw_charts:
+            if isinstance(x, str) and x.strip():
+                items.append(x.strip())
+            elif isinstance(x, Mapping):
+                val = str(
+                    x.get("text")
+                    or x.get("name")
+                    or x.get("label")
+                    or x.get("description")
+                    or ""
+                ).strip()
+                if val:
+                    items.append(val)
+    else:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for text in items:
+        if text not in seen:
+            out.append(text)
+            seen.add(text)
     return out
 
 
@@ -788,7 +836,21 @@ def _apply_research_grade_config(
         except (TypeError, ValueError):
             pass
 
-    # 5. custom_rules_nl[] + agent_prompt_instruction -> decisions & constraints.meta_rules
+    # 5. custom_mechanisms[] + custom_rules_nl[] + agent_prompt_instruction -> decisions & constraints.meta_rules
+    raw_mechs = (
+        data.get("custom_mechanisms")
+        if data.get("custom_mechanisms") is not None
+        else (
+            nl_fields.get("custom_mechanisms")
+            if nl_fields.get("custom_mechanisms") is not None
+            else (
+                nl_fields.get("institutions.custom_mechanisms")
+                if nl_fields.get("institutions.custom_mechanisms") is not None
+                else nl_fields.get("decisions.custom_mechanisms")
+            )
+        )
+    )
+    custom_mechanisms = _normalize_custom_mechanisms(raw_mechs)
     raw_rules = (
         data.get("custom_rules_nl")
         if data.get("custom_rules_nl") is not None
@@ -806,7 +868,7 @@ def _apply_research_grade_config(
         or ""
     ).strip()
 
-    if custom_rules or agent_prompt_instruction:
+    if custom_mechanisms or custom_rules or agent_prompt_instruction:
         touched_v13 = True
         decisions = spec.get("decisions")
         dec_targets: list[dict[str, Any]] = []
@@ -815,12 +877,14 @@ def _apply_research_grade_config(
         elif isinstance(decisions, list):
             dec_targets = [v for v in decisions if isinstance(v, dict)]
         for dec in dec_targets:
+            if custom_mechanisms:
+                dec["custom_mechanisms"] = copy.deepcopy(custom_mechanisms)
             if custom_rules:
                 dec["custom_rules_nl"] = copy.deepcopy(custom_rules)
             if agent_prompt_instruction:
                 dec["agent_prompt_instruction"] = agent_prompt_instruction
 
-        if custom_rules:
+        if custom_mechanisms or custom_rules:
             constraints = spec.get("constraints")
             if isinstance(constraints, list):
                 meta_bucket = constraints
@@ -830,10 +894,37 @@ def _apply_research_grade_config(
                 spec["constraints"] = {"meta_rules": []}
                 meta_bucket = spec["constraints"]["meta_rules"]
             existing_ids = {str(m.get("rule_id") or m.get("id")) for m in meta_bucket if isinstance(m, Mapping)}
+            for mech in custom_mechanisms:
+                rid = f"nl_mech_{mech['mech_id']}"
+                if rid in existing_ids:
+                    continue
+                existing_ids.add(rid)
+                meta_bucket.append(
+                    {
+                        "rule_id": rid,
+                        "kind": "meta_rule",
+                        "version": 1,
+                        "effective_tick": 0,
+                        "enacted_by": "researcher_custom_mechanism",
+                        "mech_id": mech["mech_id"],
+                        "name": mech["name"],
+                        "title": mech["name"],
+                        "trigger_nl": mech["trigger_nl"],
+                        "interaction_logic_nl": mech["interaction_logic_nl"],
+                        "effect_nl": mech["effect_nl"],
+                        "description": (
+                            f"[自定义核心机制:{mech['name']}] "
+                            f"触发条件：{mech['trigger_nl']}；"
+                            f"交互逻辑：{mech['interaction_logic_nl']}；"
+                            f"状态影响：{mech['effect_nl']}"
+                        ),
+                    }
+                )
             for r in custom_rules:
                 rid = f"nl_{r['rule_id']}"
                 if rid in existing_ids:
                     continue
+                existing_ids.add(rid)
                 meta_bucket.append(
                     {
                         "rule_id": rid,
@@ -846,6 +937,11 @@ def _apply_research_grade_config(
                         "description": f"{r['title']}: {r['rule_nl']}",
                     }
                 )
+        if custom_mechanisms:
+            field_updates["institutions.custom_mechanisms"] = custom_mechanisms
+            summary_zh.append(f"写入自定义核心机制: {len(custom_mechanisms)} 个")
+            summary_en.append(f"Custom core mechanisms recorded: {len(custom_mechanisms)}")
+        if custom_rules:
             field_updates["decisions.custom_rules_nl"] = custom_rules
             summary_zh.append(f"写入自定义规则: {len(custom_rules)} 条")
             summary_en.append(f"Custom NL rules recorded: {len(custom_rules)}")
@@ -918,7 +1014,7 @@ def _apply_research_grade_config(
         if parsed_r["no_money"] and isinstance(spec.get("resources"), dict) and "cash" in spec["resources"]:
             warnings.append("模板自带 cash 账本；若需完全无金钱实验，请切换零资产/容量机制。")
 
-    # 7. output_charts[] & ab_parallel_world -> evaluation
+    # 7. output_charts[], custom_charts_nl[] & ab_parallel_world -> evaluation
     raw_charts = (
         data.get("output_charts")
         if data.get("output_charts") is not None
@@ -929,6 +1025,16 @@ def _apply_research_grade_config(
         )
     )
     output_charts = _normalize_output_charts(raw_charts)
+    raw_custom_charts = (
+        data.get("custom_charts_nl")
+        if data.get("custom_charts_nl") is not None
+        else (
+            nl_fields.get("custom_charts_nl")
+            if nl_fields.get("custom_charts_nl") is not None
+            else nl_fields.get("evaluation.custom_charts_nl")
+        )
+    )
+    custom_charts_nl = _normalize_custom_charts_nl(raw_custom_charts)
     raw_ab = (
         data.get("ab_parallel_world")
         if data.get("ab_parallel_world") is not None
@@ -944,24 +1050,60 @@ def _apply_research_grade_config(
     )
     ab_spec = _normalize_ab_parallel_world(raw_ab)
 
-    if output_charts or ab_spec is not None:
+    if output_charts or custom_charts_nl or ab_spec is not None:
         touched_v13 = True
         eval_spec = spec.setdefault("evaluation", {})
-        if output_charts:
-            eval_spec["output_charts"] = output_charts
-            eval_spec["metrics"] = [
+        if output_charts or custom_charts_nl:
+            custom_metric_specs = [
                 {
-                    "metric_id": cid,
-                    "name": _CHART_CATALOG[cid]["name"],
-                    "kind": "chart",
-                    "aggregation": _CHART_CATALOG[cid]["aggregation"],
-                    "description": _CHART_CATALOG[cid]["description"],
+                    "metric_id": f"custom_chart_{idx + 1}",
+                    "name": text[:80],
+                    "kind": "custom_chart",
+                    "aggregation": "custom",
+                    "description": text,
+                    "prompt_nl": text,
                 }
-                for cid in output_charts
+                for idx, text in enumerate(custom_charts_nl)
             ]
-            field_updates["evaluation.metrics"] = output_charts
-            summary_zh.append(f"输出图表配置: {len(output_charts)} 张")
-            summary_en.append(f"Output charts selected: {len(output_charts)}")
+            if output_charts:
+                eval_spec["output_charts"] = output_charts
+                chart_metric_specs = [
+                    {
+                        "metric_id": cid,
+                        "name": _CHART_CATALOG[cid]["name"],
+                        "kind": "chart",
+                        "group_id": _CHART_CATALOG[cid]["group_id"],
+                        "aggregation": _CHART_CATALOG[cid]["aggregation"],
+                        "description": _CHART_CATALOG[cid]["description"],
+                    }
+                    for cid in output_charts
+                ]
+                eval_spec["metrics"] = chart_metric_specs + custom_metric_specs
+                field_updates["evaluation.metrics"] = output_charts
+                summary_zh.append(f"输出图表配置: {len(output_charts)} 张")
+                summary_en.append(f"Output charts selected: {len(output_charts)}")
+            if custom_charts_nl:
+                eval_spec["custom_charts_nl"] = custom_charts_nl
+                if not output_charts:
+                    existing_metrics = eval_spec.get("metrics")
+                    if isinstance(existing_metrics, dict):
+                        base_metrics = [
+                            copy.deepcopy(v)
+                            for k, v in existing_metrics.items()
+                            if isinstance(v, Mapping) and not str(k).startswith("custom_chart_")
+                        ]
+                    elif isinstance(existing_metrics, list):
+                        base_metrics = [
+                            copy.deepcopy(m)
+                            for m in existing_metrics
+                            if isinstance(m, Mapping) and not str(m.get("metric_id") or "").startswith("custom_chart_")
+                        ]
+                    else:
+                        base_metrics = []
+                    eval_spec["metrics"] = base_metrics + custom_metric_specs
+                field_updates["evaluation.custom_charts_nl"] = custom_charts_nl
+                summary_zh.append(f"自定义结果图表: {len(custom_charts_nl)} 张")
+                summary_en.append(f"Custom chart requests: {len(custom_charts_nl)}")
 
         if ab_spec is not None:
             seed_val = int((spec.get("metadata") or {}).get("root_seed", 202601))
@@ -1005,10 +1147,12 @@ def _apply_research_grade_config(
             "persondb_source": (spec.get("population") or {}).get("persondb_source"),
             "social_circles": circles,
             "cross_circle_density": matrix,
+            "custom_mechanisms": custom_mechanisms,
             "custom_rules_nl": custom_rules,
             "agent_prompt_instruction": agent_prompt_instruction,
             "resources_nl": resources_nl,
             "output_charts": output_charts,
+            "custom_charts_nl": custom_charts_nl,
             "ab_parallel_world": (spec.get("evaluation") or {}).get("ab_parallel_world"),
         }
 
