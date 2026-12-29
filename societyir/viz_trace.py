@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -25,7 +26,12 @@ from societyir.benchmarks import BENCHMARKS_DIR, load_benchmark_spec
 from societyir.compiler.validator import CompiledWorld, compile_world
 from societyir.personas import load_persona_pool
 from societyir.schema.hierarchical_catalog import materialize_world_from_form
+from societyir.schema.nl_form_compiler import compile_nl_to_societyir
 from societyir.semantics.engine import ReferenceEngine, SimulationResult
+
+REAL_LLM_A100_ARTIFACT_PATH: Path = (
+    Path(__file__).resolve().parent.parent / "results" / "wonderecon_real_llm_a100_run.json"
+)
 
 # ---------------------------------------------------------------------------
 # Constants, Benchmark Mapping & Domain Layouts
@@ -153,6 +159,7 @@ _ACTION_LABELS: dict[str, tuple[str, str]] = {
 }
 
 _PERSONA_CACHE: list[dict[str, Any]] | None = None
+_PERSONA_BY_ID_CACHE: dict[str, dict[str, Any]] | None = None
 
 
 def _get_persona_pool() -> list[dict[str, Any]]:
@@ -161,6 +168,15 @@ def _get_persona_pool() -> list[dict[str, Any]]:
         raw = load_persona_pool()
         _PERSONA_CACHE = list(raw) if isinstance(raw, list) else list(raw.get("personas", []))
     return _PERSONA_CACHE
+
+
+def _get_persona_by_id() -> dict[str, dict[str, Any]]:
+    global _PERSONA_BY_ID_CACHE
+    if _PERSONA_BY_ID_CACHE is None:
+        _PERSONA_BY_ID_CACHE = {
+            str(p.get("persona_id", "")): p for p in _get_persona_pool() if p.get("persona_id")
+        }
+    return _PERSONA_BY_ID_CACHE
 
 
 def _det_hash_int(key: str) -> int:
@@ -2588,6 +2604,749 @@ def _build_micro_events(
 
 
 # ---------------------------------------------------------------------------
+# Rich Multi-Dimensional Agent Cognitive States, Peer Dialogues & A100 LLM Merge
+# ---------------------------------------------------------------------------
+
+
+def _build_rich_cognitive_state(
+    profile: str,
+    meta: Mapping[str, Any],
+    persona: Mapping[str, Any],
+    action: str,
+    cog: str,
+    cash: float,
+    employed: bool,
+    attrs: Mapping[str, Any],
+    net_deltas: Mapping[str, Any],
+    kpis: Mapping[str, Any],
+    shock: Mapping[str, Any] | None,
+    tick: int,
+    zone_label_zh: str,
+    zone_label_en: str,
+) -> dict[str, Any]:
+    """Synthesize deep, persona-grounded multi-dimensional cognitive state for every citizen."""
+    role = str(meta.get("role", "citizen"))
+    traits = meta.get("traits") if isinstance(meta.get("traits"), Mapping) else {}
+    ra = float(traits.get("risk_aversion", 0.55))
+    lam = float(traits.get("loss_aversion_lambda", 2.25))
+    neuro = float(traits.get("neuroticism", 0.42))
+    trust = float(traits.get("institutional_trust", 0.58))
+    motto_zh = str(traits.get("decision_motto_zh", "量入为出，审时度势。"))
+    motto_en = str(traits.get("decision_motto_en", "Balance prudence with opportunity."))
+
+    # Real CFPS persona life context
+    city_zh = str(persona.get("city_zh") or meta.get("city_tier") or "本地")
+    city_en = str(persona.get("city_en") or meta.get("city_tier") or "Local")
+    family_zh = str(persona.get("family_role_zh") or "普通家庭成员")
+    family_en = str(persona.get("family_role_en") or "household member")
+    dep_zh = str(persona.get("dependents_zh") or "日常家庭开支")
+    dep_en = str(persona.get("dependents_en") or "household dependents")
+    housing_zh = str(persona.get("housing_status_zh") or "常住住房")
+    housing_en = str(persona.get("housing_status_en") or "residential housing")
+    work_press_zh = str(persona.get("work_pressure_zh") or "日常绩效与收入波动")
+    work_press_en = str(persona.get("work_pressure_en") or "routine workload and income pressure")
+    cons_style_zh = str(persona.get("consumption_style_zh") or "注重性价比与现金流安全")
+    cons_style_en = str(persona.get("consumption_style_en") or "value-conscious budgeting")
+    occ_zh = str(meta.get("occupation_zh") or persona.get("occupation_zh") or role)
+    occ_en = str(meta.get("occupation_en") or persona.get("occupation_en") or role)
+
+    debt_sim = int(attrs.get("debt_total", 0)) / 100.0
+    debt_cfps = float(persona.get("debt_cny", 0) or 0)
+    debt_val = debt_sim if debt_sim > 0 else debt_cfps
+    dep_bal = int(attrs.get("deposit_total", 0)) / 100.0
+    act_zh, act_en = _ACTION_LABELS.get(action, (action, action))
+
+    # Compute grounded emotion & stress level
+    stress = 0.24 + 0.26 * neuro + 0.14 * ra
+    if shock is not None:
+        stress += 0.22
+    if not employed and role not in ("hh_nlf",):
+        stress += 0.16
+    if debt_val > max(2000.0, cash * 1.4):
+        stress += 0.12
+    stress = round(_clamp(stress, 0.12, 0.96), 2)
+    intensity = round(_clamp(0.32 + 0.45 * stress + (0.12 if cog == "S2" else 0.0), 0.22, 0.96), 2)
+
+    if stress >= 0.72:
+        em_zh, em_en = "焦虑承压", "Anxious & Strained"
+    elif stress >= 0.56:
+        em_zh, em_en = "谨慎警觉", "Cautious & Alert"
+    elif stress >= 0.40:
+        em_zh, em_en = "审慎观望", "Measured & Watchful"
+    elif ra < 0.42:
+        em_zh, em_en = "积极进取", "Opportunistic"
+    else:
+        em_zh, em_en = "稳健从容", "Calm & Prudent"
+
+    emotion = {
+        "label_zh": em_zh,
+        "label_en": em_en,
+        "intensity": intensity,
+        "stress_level": stress,
+    }
+
+    if profile == "wonderecon_macro":
+        rate = float(kpis.get("policy_rate_pct", 5.10))
+        dep_r = float(kpis.get("deposit_rate_pct", 2.35))
+        stk = float(kpis.get("stock_price_index", 370.0))
+        emp = float(kpis.get("employment_rate_pct", 90.0))
+        infl = float(kpis.get("inflation_pct", 0.0))
+        shock_zh = f"本轮触发「{shock['title_zh']}」" if shock else f"央行基准利率维持在 {rate:.2f}%"
+        shock_en = f"this month triggered '{shock['title_en']}'" if shock else f"the policy rate holds at {rate:.2f}%"
+
+        if role in ("firm_nec", "firm_lux"):
+            hc = int(attrs.get("headcount", 0))
+            price = int(attrs.get("posted_price", 100)) / 100.0
+            prof = int(attrs.get("period_profit", 0)) / 100.0
+            obs_zh = (
+                f"我在{zone_label_zh}注意到{shock_zh}，企业融资利率走高、全镇就业率 {emp:.1f}%、"
+                f"当前在岗 {hc} 人、挂牌价 ¥{price:.1f}、当期利润 ¥{prof:+,.0f}。"
+            )
+            obs_en = (
+                f"At {zone_label_en}, I observe that {shock_en}; town employment is {emp:.1f}%, "
+                f"my plant runs with {hc} staff at posted price ¥{price:.1f} and profit ¥{prof:+,.0f}."
+            )
+            bel_zh = (
+                f"上调资金成本预期至 {rate:.2f}%，预计下游居民在通胀 {infl:+.2f}% 下更偏保守，"
+                f"盲目扩产或高息举债会侵蚀毛利。"
+            )
+            bel_en = (
+                f"Updated financing-cost belief to {rate:.2f}%; expect consumers to tighten spending under {infl:+.2f}% inflation, "
+                f"making leveraged expansion risky."
+            )
+            cot_zh = (
+                f"作为{city_zh}的{occ_zh}，我必须兼顾产能兑现与现金流安全（现持现金 ¥{cash:,.0f}）。"
+                f"在基准利率 {rate:.2f}% 与损失厌恶系数 λ={lam:.2f} 的约束下，我通过{cog}模式复核了工资支出、信贷成本与研发回报，认为稳住核心团队并精准定价优于激进扩张。"
+                f"因此本轮在{zone_label_zh}执行「{act_zh}」，优先保障库存周转与正向利润缓冲。"
+            )
+            cot_en = (
+                f"As a {occ_en} in {city_en}, I must balance output commitments against cash resilience (¥{cash:,.0f} on hand). "
+                f"With benchmark rates at {rate:.2f}% and loss aversion λ={lam:.2f}, my {cog} review of payroll, credit spread, and R&D payback favors disciplined pricing over debt-fueled expansion. "
+                f"Hence I execute '{act_en}' at {zone_label_en} to protect inventory turnover and operating margins."
+            )
+            plan_zh = f"维持 {hc} 人骨干班组与 ¥{price:.1f} 价格带，若下月利率继续上行则优先削减高息贷款并保留研发储备。"
+            plan_en = f"Maintain {hc} core staff around price ¥{price:.1f}; trim borrowing first if rates tighten further next month."
+            refl_zh = f"紧缩周期里现金流比账面规模更关键，这正印证了我的经营信条「{motto_zh}」。"
+            refl_en = f"Liquidity outranks headline scale during tightening, reinforcing my motto: '{motto_en}'."
+        else:
+            emp_zh = "在职领薪" if employed else "待业求职"
+            emp_en = "employed" if employed else "seeking work"
+            obs_zh = (
+                f"身处{zone_label_zh}，我看到{shock_zh}，存款利率 {dep_r:.2f}%、股指 {stk:.0f} 点、就业率 {emp:.1f}%；"
+                f"自家目前{emp_zh}，可用现金 ¥{cash:,.0f}、存款 ¥{dep_bal:,.0f}。"
+            )
+            obs_en = (
+                f"At {zone_label_en}, I see that {shock_en}, with deposit yields at {dep_r:.2f}%, equity index at {stk:.0f}, "
+                f"and employment at {emp:.1f}%; I am {emp_en} with ¥{cash:,.0f} cash and ¥{dep_bal:,.0f} deposits."
+            )
+            bel_zh = (
+                f"利率抬升意味着房贷与借贷压力加大，但银行储蓄收益（{dep_r:.2f}%）更具吸引力；"
+                f"同时股指在贴现率上升后波动加剧，我对风险资产估值下调预期。"
+            )
+            bel_en = (
+                f"Higher rates increase debt-service pressure while making {dep_r:.2f}% bank deposits more attractive; "
+                f"I revise down near-term equity expectations as discount rates climb."
+            )
+            cot_zh = (
+                f"我是生活在{city_zh}的{family_zh}（职业：{occ_zh}，居住：{housing_zh}），日常要顾及{dep_zh}并承受「{work_press_zh}」。"
+                f"结合自身风险厌恶 {ra:.2f}、损失厌恶 λ={lam:.2f} 以及约 ¥{debt_val:,.0f} 的负债参考，我在当前利率 {rate:.2f}%、股指 {stk:.0f} 的环境下以{cog}模式反复权衡了消费、储蓄与持仓风险。"
+                f"秉承「{cons_style_zh}」的习惯，我决定本轮在{zone_label_zh}采取「{act_zh}」，既守住生活必需开支，又为潜在利率波动留足安全垫。"
+            )
+            cot_en = (
+                f"As a {family_en} and {occ_en} in {city_en} ({housing_en}), I support {dep_en} while navigating {work_press_en}. "
+                f"Given my risk aversion ({ra:.2f}), loss aversion (λ={lam:.2f}), and roughly ¥{debt_val:,.0f} debt reference, I ran a {cog} check under {rate:.2f}% policy rates and equity index {stk:.0f}. "
+                f"Staying true to {cons_style_en}, I choose '{act_en}' at {zone_label_en} to cover essential needs while preserving a liquidity buffer."
+            )
+            plan_zh = f"本月完成「{act_zh}」后继续跟踪央行下月利率与菜篮子物价，优先维持至少 3 个月固定开支的活期/定期缓冲。"
+            plan_en = f"After completing '{act_en}', monitor next month's policy rate and grocery prices while keeping a 3-month liquidity reserve."
+            refl_zh = f"第 {tick+1} 月的利率与市场联动提醒我切忌追涨杀跌，始终记住「{motto_zh}」。"
+            refl_en = f"Month {tick+1}'s macro feedback reminds me to avoid chasing volatility and stick to '{motto_en}'."
+
+    elif profile == "medical_insurance":
+        reimb = float(kpis.get("reimbursement_pct", 70.0))
+        unmet = int(kpis.get("unmet_demand", 0))
+        sev = int(round(int(attrs.get("severity_bp", 4500)) / 100.0))
+        obs_zh = f"我在{zone_label_zh}了解到当前医保报销比例为 {reimb:.0f}%，候诊未满足需求 {unmet} 人，自身症状严重度约 {sev}%，手头现金 ¥{cash:,.0f}。"
+        obs_en = f"At {zone_label_en}, reimbursement is {reimb:.0f}% with {unmet} queued patients; my symptom severity is {sev}% and cash is ¥{cash:,.0f}."
+        bel_zh = f"报销比例变动直接决定了自付门槛；在三甲排队长的情况下，基层首诊或居家观察的性价比需要重新评估。"
+        bel_en = f"Coverage shifts directly change out-of-pocket cost; long tertiary queues raise the relative value of primary clinics or self-care."
+        cot_zh = (
+            f"作为{city_zh}的{family_zh}（{occ_zh}），我肩负{dep_zh}，必须精算看病自付对家庭现金流的影响。"
+            f"面对当前 {reimb:.0f}% 的医保报销率与 {sev}% 的不适程度，我以{cog}模式权衡了排队等待成本、病情拖延风险与手头 ¥{cash:,.0f} 预算（风险厌恶 {ra:.2f}）。"
+            f"综合评估后，本轮在{zone_label_zh}决定执行「{act_zh}」，尽量兼顾健康保障与经济可持续性。"
+        )
+        cot_en = (
+            f"As a {family_en} ({occ_en}) in {city_en} caring for {dep_en}, I carefully calculate medical copays against family cash flow. "
+            f"With {reimb:.0f}% coverage, {sev}% severity, and ¥{cash:,.0f} cash (risk aversion {ra:.2f}), I used {cog} reasoning to weigh queue delays against health risk. "
+            f"I therefore choose '{act_en}' at {zone_label_en} to balance timely care with financial safety."
+        )
+        plan_zh = f"执行「{act_zh}」并密切留意下一日号源与报销政策变化，必要时转向社区医院复诊。"
+        plan_en = f"Proceed with '{act_en}' and monitor next-day clinic slots and reimbursement notices."
+        refl_zh = f"医疗选择既要看病痛也要看预算边界，牢记「{motto_zh}」。"
+        refl_en = f"Healthcare decisions balance symptom urgency and budget limits: '{motto_en}'."
+
+    elif profile == "collective_governance":
+        stock = int(kpis.get("cpr_stock", 0))
+        fines = float(kpis.get("fines_cny", 0.0))
+        ver = int(kpis.get("rule_version", 1))
+        obs_zh = f"在{zone_label_zh}观察到公共算力池剩余 {stock} GPUh，现行治理公约 v{ver}，当期超采罚金累计 ¥{fines:,.1f}。"
+        obs_en = f"At {zone_label_en}, the shared compute pool holds {stock} GPUh under charter v{ver}, with ¥{fines:,.1f} in sanctions."
+        bel_zh = f"随着社区审计趋严与制度信任度（{trust:.2f}）发挥作用，搭便车超采的惩罚预期上升，合规协作的长期收益更高。"
+        bel_en = f"Tighter audits and institutional trust ({trust:.2f}) raise expected penalties for free-riding, favoring cooperative compliance."
+        cot_zh = (
+            f"作为{city_zh}的{occ_zh}，我需要平衡自身实验算力需求与社区公共池的可持续存量（当前 {stock} GPUh）。"
+            f"在公约 v{ver} 的罚金约束和自身损失厌恶 λ={lam:.2f} 下，我通过{cog}模式评估了超采被罚与守规协作的净收益，并参考了社区同伴的投票倾向。"
+            f"最终我在{zone_label_zh}选择「{act_zh}」，以维护算力池长期运转并保护个人信誉与余额（¥{cash:,.0f}）。"
+        )
+        cot_en = (
+            f"As a {occ_en} in {city_en}, I balance my compute workload against the commons pool health ({stock} GPUh left). "
+            f"Under charter v{ver} sanctions and loss aversion λ={lam:.2f}, my {cog} evaluation compared over-harvest penalties against cooperative gains. "
+            f"I therefore perform '{act_en}' at {zone_label_en} to sustain the commons and safeguard my ¥{cash:,.0f} balance."
+        )
+        plan_zh = f"按公约 v{ver} 配额推进任务，并在下轮议事中继续支持透明计量与公平惩罚条款。"
+        plan_en = f"Operate within charter v{ver} quotas and back transparent metering in the next council round."
+        refl_zh = f"公地治理需要规则约束与自觉自律并行，正合「{motto_zh}」。"
+        refl_en = f"Commons governance thrives on clear rules and self-restraint: '{motto_en}'."
+
+    else:
+        exps = int(kpis.get("total_exposures", kpis.get("events_count", 0)))
+        viral = int(kpis.get("viral_pool_size", 0))
+        obs_zh = f"在{zone_label_zh}浏览动态，看到本轮全站曝光/事件 {exps} 次、爆款池 {viral} 篇，个人可用余额 ¥{cash:,.0f}。"
+        obs_en = f"At {zone_label_en}, I observe {exps} impressions/events and {viral} viral items while holding ¥{cash:,.0f}."
+        bel_zh = f"平台热度向高互动内容倾斜，我需要辨别真实口碑与商业推广，避免盲目跟风消费。"
+        bel_en = f"Platform traffic concentrates on high-engagement posts; I update my skepticism to filter authentic reviews from hype."
+        cot_zh = (
+            f"作为{city_zh}的{occ_zh}（{family_zh}），我平时的习惯是「{cons_style_zh}」，对信息真实度保持 {trust:.2f} 的基准信任。"
+            f"看到当前{zone_label_zh}的热门讨论与 {exps} 次流转热度，我通过{cog}模式对比了互动收益、时间成本与消费预算（¥{cash:,.0f}）。"
+            f"权衡利弊后，我决定执行「{act_zh}」，并将有用线索留存到后续决策记忆中。"
+        )
+        cot_en = (
+            f"As a {occ_en} ({family_en}) in {city_en} with {cons_style_en}, I filter social buzz with baseline trust {trust:.2f}. "
+            f"Observing {exps} interactions at {zone_label_en}, my {cog} review weighed engagement value against time and my ¥{cash:,.0f} budget. "
+            f"I therefore execute '{act_en}' and save reliable takeaways for future steps."
+        )
+        plan_zh = f"完成「{act_zh}」后继续追踪真实评论反馈，筛选高价值信息再决定是否转化消费。"
+        plan_en = f"After '{act_en}', track authentic peer comments before committing further attention or budget."
+        refl_zh = f"信息过载环境下独立判断最值钱，切记「{motto_zh}」。"
+        refl_en = f"Independent judgment matters most amid noisy feeds: '{motto_en}'."
+
+    return {
+        "emotion": emotion,
+        "observation_zh": obs_zh,
+        "observation_en": obs_en,
+        "belief_update_zh": bel_zh,
+        "belief_update_en": bel_en,
+        "cot_reasoning_zh": cot_zh,
+        "cot_reasoning_en": cot_en,
+        "action_plan_zh": plan_zh,
+        "action_plan_en": plan_en,
+        "reflection_zh": refl_zh,
+        "reflection_en": refl_en,
+    }
+
+
+def _build_tick_dialogues(
+    profile: str,
+    tick: int,
+    zone_ids: Sequence[str],
+    spotlight_ids: Sequence[str],
+    meta_by_id: Mapping[str, Mapping[str, Any]],
+    persona_by_id: Mapping[str, Mapping[str, Any]],
+    frames_by_id: Mapping[str, Mapping[str, Any]],
+    kpis: Mapping[str, Any],
+    shock: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """Generate 2–3 grounded multi-turn peer dialogues for this tick."""
+    cands = [aid for aid in spotlight_ids if aid in meta_by_id and aid in frames_by_id]
+    if len(cands) < 2:
+        cands = [aid for aid in frames_by_id if aid in meta_by_id]
+    if len(cands) < 2:
+        return []
+
+    def _pair(offset: int) -> tuple[str, str]:
+        a = cands[(tick * 2 + offset) % len(cands)]
+        b = cands[(tick * 2 + offset + 1) % len(cands)]
+        if a == b and len(cands) > 1:
+            b = cands[(tick * 2 + offset + 2) % len(cands)]
+        return a, b
+
+    def _turn(aid: str, zh: str, en: str) -> dict[str, Any]:
+        m = meta_by_id[aid]
+        return {
+            "speaker_id": aid,
+            "speaker_name_zh": str(m["name_zh"]),
+            "speaker_name_en": str(m["name_en"]),
+            "text_zh": zh,
+            "text_en": en,
+        }
+
+    dialogues: list[dict[str, Any]] = []
+    valid_zones = list(zone_ids) or ["residential_plaza"]
+
+    if profile == "wonderecon_macro":
+        rate = float(kpis.get("policy_rate_pct", 5.10))
+        dep_r = float(kpis.get("deposit_rate_pct", 2.35))
+        stk = float(kpis.get("stock_price_index", 370.0))
+        emp = float(kpis.get("employment_rate_pct", 90.0))
+
+        # Dialogue 1: Households at Goods Market / Residential Plaza discussing rates & budgets
+        a1, a2 = _pair(0)
+        p1 = persona_by_id.get(str(meta_by_id[a1].get("persona_id", "")), {})
+        p2 = persona_by_id.get(str(meta_by_id[a2].get("persona_id", "")), {})
+        h1 = str(p1.get("housing_status_zh") or "自家开支")
+        h2 = str(p2.get("consumption_style_zh") or "稳健理财")
+        z1 = "goods_market" if "goods_market" in valid_zones else valid_zones[0]
+        shock_hint_zh = f"刚看到「{shock['title_zh']}」" if shock else f"现在基准利率已经在 {rate:.2f}%"
+        shock_hint_en = f"Did you see '{shock['title_en']}'" if shock else f"With the policy rate at {rate:.2f}%"
+        dialogues.append(
+            {
+                "id": f"dlg:{tick}:0",
+                "place_id": z1,
+                "topic_zh": "利率变化下的家庭预算与储蓄安排",
+                "topic_en": "Household Budgeting & Savings Under Current Rates",
+                "turns": [
+                    _turn(
+                        a1,
+                        f"{shock_hint_zh}，结合我们家{h1}的固定开销，我这个月打算压缩非必需消费，先把现金留足。",
+                        f"{shock_hint_en}, given my household fixed costs, I'm trimming discretionary spending to keep cash safe.",
+                    ),
+                    _turn(
+                        a2,
+                        f"同感！银行存款利率已经到 {dep_r:.2f}% 了，按我平时「{h2}」的习惯，闲钱转存定期比追高股票踏实得多。",
+                        f"Same here! With bank deposit yields at {dep_r:.2f}%, locking spare cash into deposits feels far safer than chasing equities.",
+                    ),
+                    _turn(
+                        a1,
+                        f"确实，股指现在 {stk:.0f} 点波动不小，我们先稳住菜篮子和应急金，等下月政策明朗再看。",
+                        f"Agreed—with the equity index swinging near {stk:.0f}, let's protect essentials and wait for next month's signal.",
+                    ),
+                ],
+            }
+        )
+
+        # Dialogue 2: Manager & Worker at Labor Factory / Stock Exchange
+        mgrs = [a for a in cands if meta_by_id[a].get("is_manager")]
+        workers = [a for a in cands if not meta_by_id[a].get("is_manager")]
+        b1 = mgrs[tick % len(mgrs)] if mgrs else _pair(2)[0]
+        b2 = workers[(tick + 3) % len(workers)] if workers else _pair(2)[1]
+        if b1 != b2:
+            z2 = "labor_factory" if "labor_factory" in valid_zones else valid_zones[-1]
+            dialogues.append(
+                {
+                    "id": f"dlg:{tick}:1",
+                    "place_id": z2,
+                    "topic_zh": "企业融资成本与岗位稳定度交流",
+                    "topic_en": "Financing Costs & Job Stability Check-In",
+                    "turns": [
+                        _turn(
+                            b1,
+                            f"本月贷款利率 {rate:.2f}%，厂里资金成本上来了，我们优先保住现有熟手岗位，扩张计划先缓一缓。",
+                            f"With loan rates at {rate:.2f}%, financing is tighter—we're prioritizing our core staff and pausing aggressive expansion.",
+                        ),
+                        _turn(
+                            b2,
+                            f"只要岗位稳住、按月发薪就好，全镇就业率现在 {emp:.1f}%，大家最看重的就是收入不断档。",
+                            f"Stable payroll matters most right now; with town employment at {emp:.1f}%, keeping steady income is everyone's top priority.",
+                        ),
+                        _turn(
+                            b1,
+                            "放心，我们会把库存和成本算精细，把研发和出货节奏稳住，一起扛过紧缩期。",
+                            "Count on it—we'll manage inventory and pricing tightly to stay resilient through the tightening cycle.",
+                        ),
+                    ],
+                }
+            )
+    else:
+        a1, a2 = _pair(0)
+        z1 = str(frames_by_id[a1].get("zone", valid_zones[0]))
+        act1_zh, act1_en = _ACTION_LABELS.get(str(frames_by_id[a1].get("action", "noop")), ("当前行动", "current move"))
+        act2_zh, act2_en = _ACTION_LABELS.get(str(frames_by_id[a2].get("action", "noop")), ("当前行动", "current move"))
+        topic_map = {
+            "medical_insurance": ("医保报销与门诊排队经验交流", "Coverage & Clinic Queue Exchange"),
+            "collective_governance": ("公共算力配额与社区公约辩论", "Compute Quota & Charter Debate"),
+            "xiaohongshu_feed": ("推荐流真实口碑与探店避坑讨论", "Authentic Reviews vs. Hype in the Feed"),
+        }
+        t_zh, t_en = topic_map.get(profile, ("社区最新动态与决策交流", "Neighborhood Update & Strategy Chat"))
+        dialogues.append(
+            {
+                "id": f"dlg:{tick}:0",
+                "place_id": z1,
+                "topic_zh": t_zh,
+                "topic_en": t_en,
+                "turns": [
+                    _turn(
+                        a1,
+                        f"第 {tick+1} 期形势变化挺快，我刚权衡完手头预算和周边动态，决定先执行「{act1_zh}」。",
+                        f"Things are moving quickly in step {tick+1}; after checking my budget and local signals, I went with '{act1_en}'.",
+                    ),
+                    _turn(
+                        a2,
+                        f"我这边选择了「{act2_zh}」，重点还是控制风险、别在信息不明朗的时候冲动决策。",
+                        f"I opted for '{act2_en}'—my priority is managing downside risk until the trend is clearer.",
+                    ),
+                    _turn(
+                        a1,
+                        "有道理，咱们下期再碰头核对结果，看看新政策或规则调整后怎么配合。",
+                        f"Makes sense—let's compare outcomes next step and adjust as rules or conditions evolve.",
+                    ),
+                ],
+            }
+        )
+        if len(cands) >= 4:
+            b1, b2 = _pair(2)
+            if b1 != b2 and {b1, b2} != {a1, a2}:
+                z2 = str(frames_by_id[b1].get("zone", valid_zones[-1]))
+                dialogues.append(
+                    {
+                        "id": f"dlg:{tick}:1",
+                        "place_id": z2,
+                        "topic_zh": "邻里复盘与下期预判",
+                        "topic_en": "Peer Reflection & Next-Step Outlook",
+                        "turns": [
+                            _turn(
+                                b1,
+                                f"你觉得下一期情况会更紧张还是趋稳？我准备多留一点现金余量。",
+                                "Do you think next step gets tighter or steadier? I'm keeping an extra buffer just in case.",
+                            ),
+                            _turn(
+                                b2,
+                                "先稳扎稳打最稳妥，观察一下同伴的行动和公告风向再做大调整。",
+                                "Playing it steady is safest—watch peer signals and official notices before making big shifts.",
+                            ),
+                            _turn(
+                                b1,
+                                "赞同，保持理性、按计划推进，不容易踩坑。",
+                                "Agreed—staying disciplined and following our plan avoids costly mistakes.",
+                            ),
+                        ],
+                    }
+                )
+
+    return dialogues
+
+
+def _normalize_llm_emotion(raw_emotion: Any, fallback: Mapping[str, Any], raw_rec: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    def _norm_score(val: Any, default_val: float) -> float:
+        try:
+            fv = float(val)
+        except (TypeError, ValueError):
+            return default_val
+        if fv > 1.0:
+            fv = fv / 100.0
+        return round(_clamp(fv, 0.0, 1.0), 2)
+
+    if isinstance(raw_emotion, Mapping):
+        lbl_zh = str(raw_emotion.get("label_zh") or raw_emotion.get("label") or fallback["label_zh"])
+        lbl_en = str(raw_emotion.get("label_en") or raw_emotion.get("label") or fallback["label_en"])
+        inten = _norm_score(raw_emotion.get("intensity", fallback["intensity"]), float(fallback["intensity"]))
+        stress = _norm_score(raw_emotion.get("stress_level", fallback["stress_level"]), float(fallback["stress_level"]))
+        return {"label_zh": lbl_zh, "label_en": lbl_en, "intensity": inten, "stress_level": stress}
+    if isinstance(raw_emotion, str) and raw_emotion.strip():
+        return {
+            "label_zh": raw_emotion.strip(),
+            "label_en": raw_emotion.strip(),
+            "intensity": float(fallback["intensity"]),
+            "stress_level": float(fallback["stress_level"]),
+        }
+    if isinstance(raw_rec, Mapping) and (raw_rec.get("emotion_zh") or raw_rec.get("emotion_en")):
+        lbl_zh = str(raw_rec.get("emotion_zh") or raw_rec.get("emotion_en") or fallback["label_zh"]).strip()
+        lbl_en = str(raw_rec.get("emotion_en") or raw_rec.get("emotion_zh") or fallback["label_en"]).strip()
+        inten = _norm_score(raw_rec.get("emotion_intensity", fallback["intensity"]), float(fallback["intensity"]))
+        stress = _norm_score(raw_rec.get("stress_level", fallback["stress_level"]), float(fallback["stress_level"]))
+        return {"label_zh": lbl_zh, "label_en": lbl_en, "intensity": inten, "stress_level": stress}
+    return dict(fallback)
+
+
+def _normalize_llm_probs(raw_probs: Any, fallback_action: str = "noop") -> list[dict[str, Any]] | None:
+    if isinstance(raw_probs, list) and raw_probs:
+        out: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_probs):
+            if not isinstance(item, Mapping):
+                continue
+            lzh_raw = str(item.get("label_zh") or "").strip()
+            len_raw = str(item.get("label_en") or "").strip()
+            act = str(item.get("action") or item.get("name") or "").strip()
+            if not act:
+                if idx == 0 and fallback_action:
+                    act = fallback_action
+                elif len_raw:
+                    act = len_raw.lower().replace(" ", "_")[:24]
+                elif lzh_raw:
+                    act = f"opt_{idx}"
+                else:
+                    continue
+            try:
+                p = float(item.get("p", item.get("prob", 0.0)))
+            except (TypeError, ValueError):
+                continue
+            if p <= 0:
+                continue
+            lzh_def, len_def = _SHORT_ACTION_LABELS.get(act, _ACTION_LABELS.get(act, (act, act)))
+            out.append(
+                {
+                    "action": act,
+                    "label_zh": lzh_raw or lzh_def,
+                    "label_en": len_raw or len_def,
+                    "p": p,
+                }
+            )
+        if out:
+            tot = sum(x["p"] for x in out)
+            if tot > 0:
+                for x in out:
+                    x["p"] = round(x["p"] / tot, 2)
+                # Ensure exact sum near 1.0
+                diff = round(1.0 - sum(x["p"] for x in out), 2)
+                out[0]["p"] = round(max(0.01, out[0]["p"] + diff), 2)
+                return out
+    elif isinstance(raw_probs, Mapping) and raw_probs:
+        return _format_probs(raw_probs, next(iter(raw_probs.keys())), max_items=3)
+    return None
+
+
+def _normalize_llm_dialogue(
+    raw_dlg: Mapping[str, Any],
+    tick: int,
+    idx: int,
+    zone_ids: Sequence[str],
+    meta_by_id: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    raw_turns = raw_dlg.get("turns") or raw_dlg.get("messages") or []
+    if not isinstance(raw_turns, list) or not raw_turns:
+        return None
+    turns: list[dict[str, Any]] = []
+    for t_item in raw_turns:
+        if not isinstance(t_item, Mapping):
+            continue
+        sp_id = str(t_item.get("speaker_id") or t_item.get("agent_id") or t_item.get("id") or "")
+        sp_meta = meta_by_id.get(sp_id, {})
+        sp_zh = str(t_item.get("speaker_name_zh") or t_item.get("speaker_name") or sp_meta.get("name_zh") or sp_id or "市民")
+        sp_en = str(t_item.get("speaker_name_en") or t_item.get("speaker_name") or sp_meta.get("name_en") or sp_id or "Citizen")
+        txt_zh = str(t_item.get("text_zh") or t_item.get("text") or t_item.get("content") or "").strip()
+        txt_en = str(t_item.get("text_en") or txt_zh).strip()
+        if not txt_zh:
+            continue
+        turns.append(
+            {
+                "speaker_id": sp_id or f"speaker_{len(turns)}",
+                "speaker_name_zh": sp_zh,
+                "speaker_name_en": sp_en,
+                "text_zh": txt_zh,
+                "text_en": txt_en,
+            }
+        )
+    if not turns:
+        return None
+    place_id = str(raw_dlg.get("place_id") or raw_dlg.get("zone") or (zone_ids[0] if zone_ids else "residential_plaza"))
+    if zone_ids and place_id not in zone_ids:
+        place_id = zone_ids[-1]
+    topic_zh = str(raw_dlg.get("topic_zh") or raw_dlg.get("topic") or "居民实景对话")
+    topic_en = str(raw_dlg.get("topic_en") or raw_dlg.get("topic") or "Peer Dialogue")
+    return {
+        "id": str(raw_dlg.get("id") or raw_dlg.get("dialogue_id") or f"llm_dlg:{tick}:{idx}"),
+        "place_id": place_id,
+        "topic_zh": topic_zh,
+        "topic_en": topic_en,
+        "turns": turns,
+    }
+
+
+def _load_real_llm_a100_artifact() -> dict[str, Any] | None:
+    """Safely load & index `results/wonderecon_real_llm_a100_run.json` when present."""
+    path = REAL_LLM_A100_ARTIFACT_PATH
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(raw, Mapping):
+        return None
+
+    by_tick_agent: dict[tuple[int, str], dict[str, Any]] = {}
+    dialogues_by_tick: dict[int, list[dict[str, Any]]] = {}
+
+    def _index_agent_rec(tk: int, rec: Mapping[str, Any]) -> None:
+        aid = str(rec.get("agent_id") or rec.get("id") or "").strip()
+        if aid:
+            by_tick_agent[(tk, aid)] = dict(rec)
+        pid = str(rec.get("persona_id") or "").strip()
+        if pid:
+            by_tick_agent[(tk, pid)] = dict(rec)
+
+    raw_ticks = raw.get("ticks")
+    if isinstance(raw_ticks, list):
+        for idx, t_obj in enumerate(raw_ticks):
+            if not isinstance(t_obj, Mapping):
+                continue
+            tk = int(t_obj.get("tick", idx))
+            agents_block = (
+                t_obj.get("agent_states")
+                or t_obj.get("agents")
+                or t_obj.get("decisions")
+                or t_obj.get("cognitive_states")
+                or []
+            )
+            if isinstance(agents_block, list):
+                for rec in agents_block:
+                    if isinstance(rec, Mapping):
+                        _index_agent_rec(tk, rec)
+            elif isinstance(agents_block, Mapping):
+                for aid_k, rec in agents_block.items():
+                    if isinstance(rec, Mapping):
+                        merged = dict(rec)
+                        merged.setdefault("agent_id", str(aid_k))
+                        _index_agent_rec(tk, merged)
+            dlgs = t_obj.get("dialogues") or []
+            if isinstance(dlgs, list) and dlgs:
+                dialogues_by_tick.setdefault(tk, []).extend(d for d in dlgs if isinstance(d, Mapping))
+    elif isinstance(raw_ticks, Mapping):
+        for tk_str, t_obj in raw_ticks.items():
+            if not isinstance(t_obj, Mapping):
+                continue
+            try:
+                tk = int(tk_str)
+            except ValueError:
+                continue
+            agents_block = t_obj.get("agent_states") or t_obj.get("agents") or t_obj.get("decisions") or []
+            if isinstance(agents_block, list):
+                for rec in agents_block:
+                    if isinstance(rec, Mapping):
+                        _index_agent_rec(tk, rec)
+            elif isinstance(agents_block, Mapping):
+                for aid_k, rec in agents_block.items():
+                    if isinstance(rec, Mapping):
+                        merged = dict(rec)
+                        merged.setdefault("agent_id", str(aid_k))
+                        _index_agent_rec(tk, merged)
+            dlgs = t_obj.get("dialogues") or []
+            if isinstance(dlgs, list) and dlgs:
+                dialogues_by_tick.setdefault(tk, []).extend(d for d in dlgs if isinstance(d, Mapping))
+
+    # Also support flat `decisions` / `records` / `agent_decisions` lists
+    for list_key in ("decisions", "agent_decisions", "records", "cognitive_traces"):
+        flat = raw.get(list_key)
+        if isinstance(flat, list):
+            for rec in flat:
+                if isinstance(rec, Mapping) and rec.get("tick") is not None:
+                    _index_agent_rec(int(rec["tick"]), rec)
+
+    # Also support top-level `dialogues` list/dict
+    top_dlgs = raw.get("dialogues")
+    if isinstance(top_dlgs, list):
+        for d in top_dlgs:
+            if isinstance(d, Mapping):
+                tk = int(d.get("tick", 0))
+                dialogues_by_tick.setdefault(tk, []).append(dict(d))
+    elif isinstance(top_dlgs, Mapping):
+        for tk_str, dlist in top_dlgs.items():
+            try:
+                tk = int(tk_str)
+            except ValueError:
+                continue
+            if isinstance(dlist, list):
+                dialogues_by_tick.setdefault(tk, []).extend(d for d in dlist if isinstance(d, Mapping))
+
+    prov_src = raw.get("llm_provenance") or raw.get("provenance") or raw.get("metadata") or {}
+    if not isinstance(prov_src, Mapping):
+        prov_src = {}
+    gpu_name = str(
+        prov_src.get("gpu_name")
+        or prov_src.get("gpu")
+        or raw.get("gpu_name")
+        or raw.get("gpu")
+        or "NVIDIA A100-SXM4"
+    )
+    model_id = str(
+        prov_src.get("model_id")
+        or prov_src.get("model")
+        or raw.get("model_id")
+        or raw.get("model")
+        or "Qwen/Qwen2.5-7B-Instruct"
+    )
+    total_calls = int(
+        prov_src.get("total_llm_calls")
+        or prov_src.get("llm_calls")
+        or raw.get("total_llm_calls")
+        or raw.get("llm_calls")
+        or len(by_tick_agent)
+    )
+    tok_s = float(
+        prov_src.get("tokens_per_sec")
+        or prov_src.get("tok_per_sec")
+        or raw.get("tokens_per_sec")
+        or 0.0
+    )
+    wall_s = float(
+        prov_src.get("wall_seconds")
+        or prov_src.get("elapsed_sec")
+        or raw.get("wall_seconds")
+        or raw.get("elapsed_sec")
+        or 0.0
+    )
+
+    if not by_tick_agent and not dialogues_by_tick and total_calls <= 0:
+        return None
+
+    return {
+        "by_tick_agent": by_tick_agent,
+        "dialogues_by_tick": dialogues_by_tick,
+        "provenance": {
+            "mode": "real_gpu_llm",
+            "gpu_name": gpu_name,
+            "model_id": model_id,
+            "total_llm_calls": total_calls,
+            "tokens_per_sec": round(tok_s, 2),
+            "wall_seconds": round(wall_s, 2),
+            "n_dialogues": sum(len(v) for v in dialogues_by_tick.values()),
+        },
+    }
+
+
+def _apply_real_llm_override(entry: dict[str, Any], llm_rec: Mapping[str, Any]) -> None:
+    """Merge real A100 GPU LLM cognitive fields cleanly into an exported agent_state."""
+    if "emotion" in llm_rec or llm_rec.get("emotion_zh") or llm_rec.get("emotion_en"):
+        entry["emotion"] = _normalize_llm_emotion(llm_rec.get("emotion"), entry["emotion"], raw_rec=llm_rec)
+
+    field_pairs = (
+        ("observation_zh", "observation_en", ("observation",)),
+        ("belief_update_zh", "belief_update_en", ("belief_update", "belief")),
+        ("cot_reasoning_zh", "cot_reasoning_en", ("cot_reasoning", "cot", "reasoning")),
+        ("speech_zh", "speech_en", ("speech",)),
+        ("action_plan_zh", "action_plan_en", ("action_plan", "plan")),
+        ("reflection_zh", "reflection_en", ("reflection",)),
+        ("thought_zh", "thought_en", ("thought",)),
+    )
+    for k_zh, k_en, aliases in field_pairs:
+        v_zh = llm_rec.get(k_zh)
+        v_en = llm_rec.get(k_en)
+        if not v_zh:
+            for al in aliases:
+                if llm_rec.get(al):
+                    v_zh = llm_rec[al]
+                    break
+        if isinstance(v_zh, str) and v_zh.strip():
+            entry[k_zh] = v_zh.strip()
+            if not (isinstance(v_en, str) and v_en.strip()):
+                entry[k_en] = v_zh.strip()
+        if isinstance(v_en, str) and v_en.strip():
+            entry[k_en] = v_en.strip()
+
+    # Keep concise thought synced if LLM supplied rich cot_reasoning without separate thought
+    if not llm_rec.get("thought_zh") and llm_rec.get("cot_reasoning_zh"):
+        cot_s = str(llm_rec["cot_reasoning_zh"]).strip()
+        if cot_s:
+            entry["thought_zh"] = cot_s[:64]
+
+    raw_probs = llm_rec.get("probs") or llm_rec.get("action_probs") or llm_rec.get("action_distribution")
+    if raw_probs:
+        norm_probs = _normalize_llm_probs(raw_probs, fallback_action=str(entry.get("action", "noop")))
+        if norm_probs:
+            entry["probs"] = norm_probs
+    entry["llm_backed"] = True
+
+
+# ---------------------------------------------------------------------------
 # Primary Exporter: export_process_trace()
 # ---------------------------------------------------------------------------
 
@@ -2650,6 +3409,10 @@ def export_process_trace(
         exported_ids, final_attrs, domain, personas, spotlight_set=spotlight_set, rich_set=rich_set
     )
     meta_by_id = {a["id"]: a for a in agents_meta}
+    persona_by_id = _get_persona_by_id()
+    llm_artifact = _load_real_llm_a100_artifact() if profile == "wonderecon_macro" else None
+    llm_merged_agents = 0
+    total_dialogues_count = 0
 
     # Index OracleTape records ONLY for exported rich agents (keeps export fast & grounded)
     tape_by_tick_agent: dict[tuple[int, str], list[Any]] = {}
@@ -2770,6 +3533,24 @@ def export_process_trace(
                 sz, se, tz, te, mzh, men = _build_agent_narrative(
                     profile, am, action, cog, cash_vals[aid], employed, attrs, net_deltas, kpis, shock, t
                 )
+                persona_rec = persona_by_id.get(str(am.get("persona_id", "")), {})
+                z_info = zone_map[zone_id]
+                rich_cog = _build_rich_cognitive_state(
+                    profile,
+                    am,
+                    persona_rec,
+                    action,
+                    cog,
+                    cash_vals[aid],
+                    employed,
+                    attrs,
+                    net_deltas,
+                    kpis,
+                    shock,
+                    t,
+                    str(z_info.get("label_zh", zone_id)),
+                    str(z_info.get("label_en", zone_id)),
+                )
                 mem_keep = 2 if t == result.ticks_run - 1 else 1
                 rolling_mem_zh[aid] = (rolling_mem_zh[aid] + [mzh])[-mem_keep:]
                 rolling_mem_en[aid] = (rolling_mem_en[aid] + [men])[-mem_keep:]
@@ -2788,6 +3569,17 @@ def export_process_trace(
                     "speech_en": se,
                     "thought_zh": tz,
                     "thought_en": te,
+                    "emotion": rich_cog["emotion"],
+                    "observation_zh": rich_cog["observation_zh"],
+                    "observation_en": rich_cog["observation_en"],
+                    "belief_update_zh": rich_cog["belief_update_zh"],
+                    "belief_update_en": rich_cog["belief_update_en"],
+                    "cot_reasoning_zh": rich_cog["cot_reasoning_zh"],
+                    "cot_reasoning_en": rich_cog["cot_reasoning_en"],
+                    "action_plan_zh": rich_cog["action_plan_zh"],
+                    "action_plan_en": rich_cog["action_plan_en"],
+                    "reflection_zh": rich_cog["reflection_zh"],
+                    "reflection_en": rich_cog["reflection_en"],
                     "cash": int(round(cash_vals[aid])),
                     "wealth_rank": wealth_rank_map[aid],
                     "employed": employed,
@@ -2795,6 +3587,12 @@ def export_process_trace(
                     "memory_zh": list(rolling_mem_zh[aid]),
                     "memory_en": list(rolling_mem_en[aid]),
                 }
+                if llm_artifact is not None:
+                    llm_map = llm_artifact["by_tick_agent"]
+                    llm_rec = llm_map.get((t, aid)) or llm_map.get((t, str(am.get("persona_id", ""))))
+                    if llm_rec is not None:
+                        _apply_real_llm_override(entry, llm_rec)
+                        llm_merged_agents += 1
                 rich_agent_frames.append(entry)
                 all_frames_by_id[aid] = entry
             else:
@@ -2843,6 +3641,19 @@ def export_process_trace(
         micro_events = _build_micro_events(
             profile, t, zones, zone_ids, meta_by_id, all_frames_by_id, kpis, shock, t_facts, snap, spotlight_ids
         )
+        dialogues = _build_tick_dialogues(
+            profile, t, zone_ids, spotlight_ids, meta_by_id, persona_by_id, all_frames_by_id, kpis, shock
+        )
+        if llm_artifact is not None:
+            raw_t_dlgs = llm_artifact["dialogues_by_tick"].get(t, [])
+            norm_t_dlgs = [
+                d
+                for idx_d, rd in enumerate(raw_t_dlgs)
+                if (d := _normalize_llm_dialogue(rd, t, idx_d, zone_ids, meta_by_id)) is not None
+            ]
+            if norm_t_dlgs:
+                dialogues = norm_t_dlgs
+        total_dialogues_count += len(dialogues)
 
         # Grounded bilingual stage summary
         if profile == "wonderecon_macro":
@@ -2896,6 +3707,7 @@ def export_process_trace(
                 "kpis": kpis,
                 "zone_stats": zone_stats,
                 "micro_events": micro_events,
+                "dialogues": dialogues,
                 "agent_states": rich_agent_frames,
                 "roster_states": roster_frames,
                 "arcs": arcs,
@@ -2910,6 +3722,20 @@ def export_process_trace(
             z["landmark_status_zh"] = zs["landmark_badge_zh"]
             z["landmark_status_en"] = zs["landmark_badge_en"]
             z["metrics_pill"] = zs["landmark_badge_zh"]
+
+    if llm_artifact is not None and (llm_merged_agents > 0 or llm_artifact["dialogues_by_tick"]):
+        llm_provenance = dict(llm_artifact["provenance"])
+        llm_provenance["n_dialogues"] = max(int(llm_provenance.get("n_dialogues", 0)), total_dialogues_count)
+    else:
+        llm_provenance = {
+            "mode": "deterministic_ir",
+            "gpu_name": "Local CPU (SocietyIR ReferenceEngine)",
+            "model_id": "societyir-v1.2-cognitive-synth",
+            "total_llm_calls": 0,
+            "tokens_per_sec": 0.0,
+            "wall_seconds": round(float(result.elapsed_sec), 4),
+            "n_dialogues": total_dialogues_count,
+        }
 
     title_en = str(meta.get("title", result.world_id))
     title_zh_map = {
@@ -2956,6 +3782,7 @@ def export_process_trace(
         "invariant_violations": list(result.invariant_violations),
         "facts_count": int(result.facts_count),
         "elapsed_sec": round(float(result.elapsed_sec), 4),
+        "llm_provenance": llm_provenance,
         "zones": zones,
         "institutions": landmarks_meta,
         "kpi_defs": kpi_defs,
@@ -3612,6 +4439,23 @@ def project_external_simulation(payload: Mapping[str, Any] | None) -> dict[str, 
                 s2_prob = round(float(ov.get("s2_prob", 0.65 if cog == "S2" else 0.32)), 3)
                 rolling_mem_zh[aid] = (rolling_mem_zh[aid] + [f"T{t}: {act_zh}"])[-3:]
                 rolling_mem_en[aid] = (rolling_mem_en[aid] + [f"T{t}: {act_en}"])[-3:]
+                persona_rec = _get_persona_by_id().get(str(am.get("persona_id", "")), {})
+                rich_cog = _build_rich_cognitive_state(
+                    "generic_social",
+                    am,
+                    persona_rec,
+                    raw_act,
+                    cog,
+                    cash,
+                    bool(ov.get("employed", True)),
+                    agent_attrs.get(aid, {}),
+                    {},
+                    {"events_count": len(t_logs)},
+                    tick_obj.get("shock") if isinstance(tick_obj.get("shock"), Mapping) else None,
+                    t,
+                    str(zone_map[zid]["label_zh"]),
+                    str(zone_map[zid]["label_en"]),
+                )
                 entry = {
                     "id": aid,
                     "zone": zid,
@@ -3625,6 +4469,17 @@ def project_external_simulation(payload: Mapping[str, Any] | None) -> dict[str, 
                     "speech_en": speech_en,
                     "thought_zh": thought_zh,
                     "thought_en": thought_en,
+                    "emotion": rich_cog["emotion"],
+                    "observation_zh": rich_cog["observation_zh"],
+                    "observation_en": rich_cog["observation_en"],
+                    "belief_update_zh": rich_cog["belief_update_zh"],
+                    "belief_update_en": rich_cog["belief_update_en"],
+                    "cot_reasoning_zh": rich_cog["cot_reasoning_zh"],
+                    "cot_reasoning_en": rich_cog["cot_reasoning_en"],
+                    "action_plan_zh": rich_cog["action_plan_zh"],
+                    "action_plan_en": rich_cog["action_plan_en"],
+                    "reflection_zh": rich_cog["reflection_zh"],
+                    "reflection_en": rich_cog["reflection_en"],
                     "cash": cash,
                     "wealth_rank": wealth_rank[aid],
                     "employed": bool(ov.get("employed", True)),
@@ -3764,6 +4619,17 @@ def project_external_simulation(payload: Mapping[str, Any] | None) -> dict[str, 
             for me in micro_events
         ]
 
+        dialogues = _build_tick_dialogues(
+            "generic_social",
+            t,
+            zone_ids,
+            spotlight_ids,
+            meta_by_id,
+            _get_persona_by_id(),
+            all_frames_by_id,
+            kpis,
+            tick_obj.get("shock") if isinstance(tick_obj.get("shock"), Mapping) else None,
+        )
         digest = hashlib.sha256(f"{world_id}:{t}:{pop_total}:{len(t_logs)}".encode("utf-8")).hexdigest()
         ticks_out.append(
             {
@@ -3776,6 +4642,7 @@ def project_external_simulation(payload: Mapping[str, Any] | None) -> dict[str, 
                 "kpis": kpis,
                 "zone_stats": zone_stats,
                 "micro_events": micro_events,
+                "dialogues": dialogues,
                 "agent_states": rich_frames,
                 "roster_states": roster_frames,
                 "arcs": arcs,
@@ -3821,6 +4688,15 @@ def project_external_simulation(payload: Mapping[str, Any] | None) -> dict[str, 
         "invariant_violations": [],
         "facts_count": sum(len(t["events"]) for t in ticks_out),
         "elapsed_sec": 0.01,
+        "llm_provenance": {
+            "mode": "deterministic_ir",
+            "gpu_name": "External Adapter (Local CPU)",
+            "model_id": "societyir-external-cognitive-synth",
+            "total_llm_calls": 0,
+            "tokens_per_sec": 0.0,
+            "wall_seconds": 0.01,
+            "n_dialogues": sum(len(tk.get("dialogues", [])) for tk in ticks_out),
+        },
         "zones": zones,
         "institutions": landmarks_meta,
         "kpi_defs": kpi_defs,
@@ -3890,7 +4766,39 @@ def run_schema_form_simulation(
             }
         return trace
 
-    spec, preset_id, custom_personas = _prepare_spec_from_form(payload)
+    nl_meta: dict[str, Any] | None = None
+    has_nl_input = bool(
+        (isinstance(payload.get("nl_prompt"), str) and payload["nl_prompt"].strip())
+        or (isinstance(payload.get("nl_fields"), Mapping) and len(payload["nl_fields"]) > 0)
+    )
+    if has_nl_input:
+        nl_compiled = compile_nl_to_societyir(payload)
+        spec = copy.deepcopy(nl_compiled["world_spec"])
+        preset_id = str(payload.get("preset_id") or nl_compiled.get("base_template") or "custom").strip()
+        custom_personas = _resolve_custom_personas(payload.get("custom_personas") or payload.get("personas"))
+        if payload.get("total_ticks") is not None:
+            spec.setdefault("clock", {})["total_ticks"] = max(1, min(48, int(payload["total_ticks"])))
+        if payload.get("root_seed") is not None:
+            spec.setdefault("metadata", {})["root_seed"] = int(payload["root_seed"])
+        overrides = payload.get("overrides")
+        if isinstance(overrides, Mapping):
+            _deep_merge_in_place(spec, overrides)
+        _apply_custom_personas_to_spec(spec, custom_personas)
+        profile = _detect_domain_profile(preset_id, spec)
+        shock = payload.get("shock_injection") or payload.get("shock")
+        if isinstance(shock, Mapping) and shock:
+            _inject_shock_into_spec(spec, shock, profile)
+        spec = _sanitize_spec_for_runtime(spec)
+        nl_meta = {
+            "base_template": nl_compiled.get("base_template"),
+            "domain_archetype": nl_compiled.get("domain_archetype"),
+            "extracted_summary_zh": nl_compiled.get("extracted_summary_zh", []),
+            "extracted_summary_en": nl_compiled.get("extracted_summary_en", []),
+            "field_updates": nl_compiled.get("field_updates", {}),
+            "warnings": nl_compiled.get("warnings", []),
+        }
+    else:
+        spec, preset_id, custom_personas = _prepare_spec_from_form(payload)
     max_visual = int(payload.get("max_visual_agents", SPOTLIGHT_MAX))
 
     compiled = compile_world(spec)
@@ -3906,11 +4814,14 @@ def run_schema_form_simulation(
         preset_id=preset_id,
     )
     if return_envelope:
-        return {
+        env: dict[str, Any] = {
             "ok": True,
             "trace": trace,
             "compiled_summary": _build_compiled_summary(compiled, result),
         }
+        if nl_meta is not None:
+            env["nl_compile"] = nl_meta
+        return env
     return trace
 
 

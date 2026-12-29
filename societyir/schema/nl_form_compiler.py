@@ -1,0 +1,1517 @@
+"""Natural-Language-to-SocietyIR Auto-Compiler for Zero-JSON Experiment Authoring.
+
+Translates free-form Chinese/English experiment descriptions (`nl_prompt`) AND
+per-field natural-language inputs (`nl_fields`) directly into schema-validated
+SocietyIR v1.2 / v1.0 JSON specifications without requiring researchers to edit
+raw JSON.
+
+Public API:
+  - ``compile_nl_to_societyir(payload: dict) -> dict``
+  - ``translate_nl_field_value(field_path: str, nl_text: str) -> dict``
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import re
+from typing import Any, Mapping
+
+from societyir.benchmarks import BENCHMARKS_DIR, load_benchmark_spec
+from societyir.compiler.nl_compiler import (
+    _NUMBER_TOKEN_PATTERN,
+    _parse_number_token,
+    compile_from_nl,
+)
+from societyir.compiler.validator import compile_world
+
+# ---------------------------------------------------------------------------
+# Domain Routing Keywords
+# ---------------------------------------------------------------------------
+
+_MACRO_KEYWORDS: tuple[str, ...] = (
+    "加息",
+    "降息",
+    "央行",
+    "人行",
+    "基准利率",
+    "政策利率",
+    "利率",
+    "宏观",
+    "个税",
+    "个人所得税",
+    "消费税",
+    "增值税",
+    "企业所得税",
+    "通胀",
+    "通货膨胀",
+    "gdp",
+    "wonderecon",
+    "bp",
+    "基点",
+    "普通家庭",
+    "商业银行",
+    "必需品",
+    "奢侈品",
+    "财政",
+    "货币政策",
+    "rate hike",
+    "rate cut",
+    "interest rate",
+    "policy rate",
+    "central bank",
+    "pboc",
+    "macro",
+    "inflation",
+    "pit",
+    "vat",
+    "cit",
+    "households",
+    "monetary",
+    "fiscal",
+    "basis point",
+)
+
+_NON_MACRO_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "medical_insurance": (
+        "医院",
+        "门诊",
+        "医保",
+        "患者",
+        "就医",
+        "看病",
+        "分级诊疗",
+        "排队分流",
+        "报销",
+        "三甲",
+        "诊所",
+        "hospital",
+        "clinic",
+        "patient",
+        "medical",
+        "healthcare",
+        "triage",
+        "reimbursement",
+        "copay",
+    ),
+    "xiaohongshu_media": (
+        "小红书",
+        "微博",
+        "种草",
+        "信息流",
+        "算法推荐",
+        "博主",
+        "笔记",
+        "爆款",
+        "流量池",
+        "社交平台",
+        "xiaohongshu",
+        "social media",
+        "algo feed",
+        "feed ranking",
+        "influencer",
+        "kol",
+    ),
+    "collective_governance": (
+        "公地",
+        "奥斯特罗姆",
+        "公投",
+        "算力池",
+        "集体治理",
+        "开源治理",
+        "搭便车",
+        "罚金",
+        "commons",
+        "ostrom",
+        "governance",
+        "referendum",
+        "collective action",
+        "sanctions",
+    ),
+    "labor_matching": (
+        "租房",
+        "双边匹配",
+        "求职匹配",
+        "招聘匹配",
+        "stable matching",
+        "deferred acceptance",
+        "housing match",
+    ),
+    "opinion_contagion": (
+        "谣言",
+        "辟谣",
+        "舆情",
+        "观点传播",
+        "复杂传染",
+        "rumor",
+        "debunk",
+        "misinformation",
+        "opinion contagion",
+    ),
+}
+
+_TEMPLATE_BENCHMARK_FILES: dict[str, str] = {
+    "wonderecon_macro": "wonderecon_macroeconomy.societyir.json",
+    "custom_macro": "wonderecon_macroeconomy.societyir.json",
+    "wonderecon_macroeconomy": "wonderecon_macroeconomy.societyir.json",
+    "medical_insurance": "medical_insurance_reform.societyir.json",
+    "xiaohongshu_feed": "xiaohongshu_media_feed.societyir.json",
+    "collective_governance": "collective_governance_ostrom.societyir.json",
+}
+
+_RESOURCE_CATALOG: dict[str, dict[str, Any]] = {
+    "cash": {
+        "aliases": ("现金", "货币", "资金", "人民币", "cash", "money", "currency", "cny"),
+        "spec": {
+            "name": "cash",
+            "asset": "cash",
+            "kind": "CONSERVED",
+            "unit": "CNY_cent",
+            "scale": 2,
+            "allow_negative": False,
+            "system_accounts": {"@treasury": 0, "@tax_pool": 0, "@sink": 0},
+        },
+        "label_zh": "现金",
+        "label_en": "Cash",
+    },
+    "goods_necessity": {
+        "aliases": ("必需品", "日用品", "生活用品", "民生商品", "necessity", "staples", "necessities"),
+        "spec": {
+            "name": "goods_necessity",
+            "asset": "goods_necessity",
+            "kind": "CONSERVED",
+            "unit": "unit",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@production_mint": 0},
+        },
+        "label_zh": "必需品",
+        "label_en": "Necessity Goods",
+    },
+    "goods_luxury": {
+        "aliases": ("奢侈品", "高端消费品", "可选消费", "高端商品", "luxury", "discretionary"),
+        "spec": {
+            "name": "goods_luxury",
+            "asset": "goods_luxury",
+            "kind": "CONSERVED",
+            "unit": "unit",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@production_mint": 0},
+        },
+        "label_zh": "奢侈品",
+        "label_en": "Luxury Goods",
+    },
+    "stock_necessity": {
+        "aliases": ("股票", "权益", "股份", "必需品股票", "stock", "stocks", "equity", "equities", "shares"),
+        "spec": {
+            "name": "stock_necessity",
+            "asset": "stock_necessity",
+            "kind": "CONSERVED",
+            "unit": "share",
+            "scale": 0,
+            "allow_negative": False,
+        },
+        "label_zh": "必需品股票",
+        "label_en": "Necessity Equity",
+    },
+    "stock_luxury": {
+        "aliases": ("股票", "权益", "高端股票", "奢侈品股票", "stock", "stocks", "equity", "equities", "shares"),
+        "spec": {
+            "name": "stock_luxury",
+            "asset": "stock_luxury",
+            "kind": "CONSERVED",
+            "unit": "share",
+            "scale": 0,
+            "allow_negative": False,
+        },
+        "label_zh": "高端消费股票",
+        "label_en": "Luxury Equity",
+    },
+    "gov_bond": {
+        "aliases": ("国债", "债券", "公债", "bond", "bonds", "treasury bond"),
+        "spec": {
+            "name": "gov_bond",
+            "asset": "gov_bond",
+            "kind": "CONSERVED",
+            "unit": "unit",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@treasury": 0},
+        },
+        "label_zh": "国债/债券",
+        "label_en": "Government Bonds",
+    },
+    "carbon_credit": {
+        "aliases": ("碳配额", "碳积分", "碳排放权", "carbon", "carbon credit"),
+        "spec": {
+            "name": "carbon_credit",
+            "asset": "carbon_credit",
+            "kind": "CONSERVED",
+            "unit": "unit",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@treasury": 0},
+        },
+        "label_zh": "碳配额",
+        "label_en": "Carbon Credits",
+    },
+    "compute_gpu": {
+        "aliases": ("算力", "gpu", "算力配额", "compute"),
+        "spec": {
+            "name": "compute_gpu",
+            "asset": "compute_gpu",
+            "kind": "CONSERVED",
+            "unit": "unit",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@treasury": 0},
+        },
+        "label_zh": "公共算力",
+        "label_en": "Compute GPU",
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Low-Level Extraction Helpers
+# ---------------------------------------------------------------------------
+
+
+def _clamp_int(val: int, lo: int, hi: int) -> int:
+    return max(lo, min(hi, int(val)))
+
+
+def _num_from_str(token: str) -> int | None:
+    if not token:
+        return None
+    return _parse_number_token(token)
+
+
+def _float_from_str(token: str) -> float | None:
+    cleaned = token.strip().replace(",", "")
+    if not cleaned:
+        return None
+    try:
+        return float(cleaned)
+    except ValueError:
+        ival = _parse_number_token(cleaned)
+        return float(ival) if ival is not None else None
+
+
+def _parse_ticks_and_unit(text: str) -> tuple[int | None, str | None]:
+    """Extract (total_ticks, clock_unit) from Chinese or English NL text."""
+    s = str(text or "").strip()
+    if not s:
+        return None, None
+
+    # Direct integer input (e.g., from single field "16")
+    if re.fullmatch(r"\d+", s):
+        return _clamp_int(int(s), 1, 48), None
+
+    patterns: tuple[tuple[str, str | None], ...] = (
+        (rf"(?:连续|共|总计|模拟|运行|跑|仿真|持续)?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个)?月", "month"),
+        (rf"(?:连续|共|总计|模拟|运行|跑|仿真|持续)?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:天|日|个交易日)", "day"),
+        (rf"(?:连续|共|总计|模拟|运行|跑|仿真|持续)?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:周|星期)", "week"),
+        (rf"(?:连续|共|总计|模拟|运行|跑|仿真|持续)?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:期|步|轮|回合)", None),
+        (rf"(?:for|run|simulate|over|total)?\s*({_NUMBER_TOKEN_PATTERN})\s*months?\b", "month"),
+        (rf"(?:for|run|simulate|over|total)?\s*({_NUMBER_TOKEN_PATTERN})\s*days?\b", "day"),
+        (rf"(?:for|run|simulate|over|total)?\s*({_NUMBER_TOKEN_PATTERN})\s*weeks?\b", "week"),
+        (rf"(?:for|run|simulate|over|total)?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:ticks?|steps?|periods?|rounds?|cycles?)\b", None),
+    )
+
+    # Guard against matching shock timings like "第5个月" or "month 4"
+    cleaned = re.sub(r"第\s*(?:\d+|[一二两三四五六七八九十百]+)\s*(?:个)?(?:月|天|日|期|步|轮|周)", " ", s)
+    cleaned = re.sub(r"\b(?:in|at|on)\s+(?:month|day|tick|step|period)\s+\d+\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b(?:month|day|tick|step|period)\s+\d+\b", " ", cleaned, flags=re.IGNORECASE)
+
+    for pat, unit in patterns:
+        m = re.search(pat, cleaned, flags=re.IGNORECASE)
+        if m:
+            n = _num_from_str(m.group(1))
+            if n is not None and n >= 1:
+                return _clamp_int(n, 1, 48), unit
+    return None, None
+
+
+def _parse_seed(text: str) -> int | None:
+    s = str(text or "").strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+", s):
+        return int(s)
+    m = re.search(r"(?:随机种子|种子|seed)\s*[=:：为]?\s*(\d+)", s, flags=re.IGNORECASE)
+    if m:
+        return int(m.group(1))
+    return None
+
+
+def _parse_role_counts(text: str) -> dict[str, int]:
+    """Extract macro role counts from natural language (e.g., '120个普通家庭、15家企业、2家银行和1家央行')."""
+    s = str(text or "").strip()
+    if not s:
+        return {}
+
+    counts: dict[str, int] = {}
+
+    def _find_first(patterns: tuple[str, ...]) -> int | None:
+        for pat in patterns:
+            m = re.search(pat, s, flags=re.IGNORECASE)
+            if m:
+                v = _num_from_str(m.group(1))
+                if v is not None and v > 0:
+                    return v
+        return None
+
+    hh_lf = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:个|户|名|位)?\s*(?:在职家庭|劳动力家庭|工薪家庭|上班族家庭|labor[- ]?force\s+households?)",
+            rf"hh_lf\s*[=:：]\s*(\d+)",
+        )
+    )
+    hh_nlf = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:个|户|名|位)?\s*(?:非劳动力家庭|退休家庭|非劳动家庭|non[- ]?labor[- ]?force\s+households?)",
+            rf"hh_nlf\s*[=:：]\s*(\d+)",
+        )
+    )
+    hh_all = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:个|户|名|位)?\s*(?:普通家庭|居民家庭|家庭|居民户|households?|families)",
+        )
+    )
+
+    firm_nec = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:必需品企业|民生企业|日用品企业|基础消费企业|necessity\s+firms?|staples?\s+firms?)",
+            rf"firm_nec\s*[=:：]\s*(\d+)",
+        )
+    )
+    firm_lux = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:奢侈品企业|高端企业|高端消费企业|luxury\s+firms?)",
+            rf"firm_lux\s*[=:：]\s*(\d+)",
+        )
+    )
+    firm_all = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:企业|公司|厂商|工厂|firms?|companies|manufacturers?)",
+        )
+    )
+
+    banks = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:商业银行|银行|commercial\s+banks?|banks?)",
+            rf"\bbank\s*[=:：]\s*(\d+)",
+        )
+    )
+    cb = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:央行|中央银行|人民银行|central\s+banks?|pboc)",
+            rf"central_bank\s*[=:：]\s*(\d+)",
+        )
+    )
+    gov = _find_first(
+        (
+            rf"({_NUMBER_TOKEN_PATTERN})\s*(?:家|个)?\s*(?:政府|财政署|财政部|税务局|governments?|treasury)",
+            rf"government\s*[=:：]\s*(\d+)",
+        )
+    )
+
+    if hh_lf is not None:
+        counts["hh_lf"] = hh_lf
+    if hh_nlf is not None:
+        counts["hh_nlf"] = hh_nlf
+    if hh_all is not None and hh_lf is None and hh_nlf is None:
+        lf_n = max(1, int(round(hh_all * 0.72)))
+        nlf_n = max(1, hh_all - lf_n) if hh_all >= 2 else 0
+        if lf_n + nlf_n > hh_all and hh_all >= 2:
+            lf_n = hh_all - nlf_n
+        counts["hh_lf"] = lf_n
+        if nlf_n > 0:
+            counts["hh_nlf"] = nlf_n
+
+    if firm_nec is not None:
+        counts["firm_nec"] = firm_nec
+    if firm_lux is not None:
+        counts["firm_lux"] = firm_lux
+    if firm_all is not None and firm_nec is None and firm_lux is None:
+        if firm_all >= 2:
+            lux_n = max(1, int(round(firm_all * 0.2)))
+            nec_n = max(1, firm_all - lux_n)
+            counts["firm_nec"] = nec_n
+            counts["firm_lux"] = lux_n
+        else:
+            counts["firm_nec"] = firm_all
+
+    if banks is not None:
+        counts["bank"] = banks
+    if cb is not None:
+        counts["central_bank"] = cb
+    if gov is not None:
+        counts["government"] = gov
+
+    return counts
+
+
+def _parse_total_population(text: str) -> int | None:
+    """Extract total population size N from Chinese or English NL text."""
+    s = str(text or "").strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+", s):
+        return _clamp_int(int(s), 16, 1000)
+
+    patterns = (
+        rf"(?:模拟|仿真|包含|共|总计|规模为?|人口|总人数)\s*({_NUMBER_TOKEN_PATTERN})\s*(?:名|个|位)?\s*(?:人|主体|居民|市民|参与者|代理|agents?|citizens?|residents?|people|participants?)?",
+        rf"({_NUMBER_TOKEN_PATTERN})\s*(?:名|个|位)?\s*(?:人|主体|居民|市民|参与者|agents?|citizens?|residents?|people|participants?)",
+        r"\b[nN]\s*=\s*(\d[\d,]*)",
+    )
+    for pat in patterns:
+        m = re.search(pat, s, flags=re.IGNORECASE)
+        if m:
+            val = _num_from_str(m.group(1))
+            if val is not None and val >= 10:
+                return _clamp_int(val, 16, 1000)
+    return None
+
+
+def _parse_initial_rate_bp(text: str) -> int | None:
+    """Extract baseline/initial policy rate in basis points."""
+    s = str(text or "").strip()
+    if not s:
+        return None
+    # Single-field percentage or bp value like "4.5%" or "450bp" or "450"
+    m_single_pct = re.fullmatch(r"(\d+(?:\.\d+)?)\s*%", s)
+    if m_single_pct:
+        return _clamp_int(int(round(float(m_single_pct.group(1)) * 100)), 50, 2000)
+    m_single_bp = re.fullmatch(r"(\d+)\s*(?:bp|bps|基点|个基点)?", s, flags=re.IGNORECASE)
+    if m_single_bp:
+        val = int(m_single_bp.group(1))
+        return _clamp_int(val if val >= 25 else val * 100, 50, 2000)
+
+    patterns_pct = (
+        r"(?:初始|基准|政策|起始)(?:利率|贷款利率)(?:为|设为|调至|是|=|:|：)?\s*(\d+(?:\.\d+)?)\s*%",
+        r"(?:initial|baseline|policy|starting)\s+(?:interest\s+)?rate(?:\s+of|\s+at|\s*=)?\s*(\d+(?:\.\d+)?)\s*%",
+    )
+    for pat in patterns_pct:
+        m = re.search(pat, s, flags=re.IGNORECASE)
+        if m:
+            return _clamp_int(int(round(float(m.group(1)) * 100)), 50, 2000)
+
+    patterns_bp = (
+        r"(?:初始|基准|政策)(?:利率)(?:为|设为|=|:|：)?\s*(\d+)\s*(?:bp|bps|个?基点)",
+        r"(?:initial|baseline|policy)\s+rate(?:\s+of|\s+at|\s*=)?\s*(\d+)\s*(?:bp|bps)",
+    )
+    for pat in patterns_bp:
+        m = re.search(pat, s, flags=re.IGNORECASE)
+        if m:
+            return _clamp_int(int(m.group(1)), 50, 2000)
+    return None
+
+
+def _parse_rate_shocks(text: str) -> list[dict[str, Any]]:
+    """Extract all monetary rate hike/cut shocks with (tick, delta_bp, direction)."""
+    s = str(text or "").strip()
+    if not s:
+        return []
+
+    shocks: list[dict[str, Any]] = []
+    seen_spans: set[tuple[int, int]] = set()
+
+    def _add_shock(tick_val: int | None, dir_sign: int, mag_raw: str, unit: str, span: tuple[int, int]) -> None:
+        if tick_val is None or tick_val < 0:
+            return
+        if any(not (span[1] <= a or span[0] >= b) for a, b in seen_spans):
+            return
+        mag_f = _float_from_str(mag_raw)
+        if mag_f is None or mag_f <= 0:
+            return
+        u = (unit or "").lower()
+        if "%" in u or "百分" in u or "pct" in u or "percent" in u:
+            bp = int(round(mag_f * 100))
+        else:
+            bp = int(round(mag_f)) if mag_f >= 5 else int(round(mag_f * 100))
+        bp = _clamp_int(bp, 5, 1000)
+        delta_bp = dir_sign * bp
+        seen_spans.add(span)
+        shocks.append(
+            {
+                "tick": tick_val,
+                "delta_bp": delta_bp,
+                "direction": "hike" if delta_bp >= 0 else "cut",
+                "magnitude_bp": abs(delta_bp),
+            }
+        )
+
+    # Pattern 1 (Chinese): 第4个月央行加息75个基点 / 第8个月再加息50bp / 第5个月降息0.5%
+    zh_pat = re.compile(
+        rf"第\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个)?(?:月|期|步|天|日|轮)\s*"
+        r"(?:央行|人行|政策|再|继续|紧急|再次|又|将|突然)?\s*"
+        r"(?:央行|人行|政策|再|继续|紧急|再次|又|将|突然)?\s*"
+        r"(加息|升息|上调利率|提息|降息|减息|下调利率)\s*"
+        r"(?:了|约|至多)?\s*(\d+(?:\.\d+)?)\s*(?:个)?(bp|bps|基点|%|百分点)",
+        flags=re.IGNORECASE,
+    )
+    for m in zh_pat.finditer(s):
+        tk = _num_from_str(m.group(1))
+        verb = m.group(2)
+        sign = -1 if any(k in verb for k in ("降", "减", "下调")) else 1
+        _add_shock(tk, sign, m.group(3), m.group(4), m.span())
+
+    # Pattern 2 (Chinese): 第5个月加息 (without explicit magnitude -> default 50bp)
+    zh_no_mag_pat = re.compile(
+        rf"第\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个)?(?:月|期|步|天|日|轮)\s*"
+        r"(?:央行|人行|再|继续|紧急|再次)?\s*(加息|升息|降息|减息)(?!\s*\d)",
+        flags=re.IGNORECASE,
+    )
+    for m in zh_no_mag_pat.finditer(s):
+        tk = _num_from_str(m.group(1))
+        verb = m.group(2)
+        sign = -1 if any(k in verb for k in ("降", "减")) else 1
+        _add_shock(tk, sign, "50", "bp", m.span())
+
+    # Pattern 3 (English): "75bp rate hike in month 4" / "hike 50bp at month 8" / "cut 0.5% in tick 6"
+    en_pat_a = re.compile(
+        r"(\d+(?:\.\d+)?)\s*(bp|bps|%|percent(?:age)?\s*points?)\s*"
+        r"(?:rate\s+)?(hike|raise|increase|tightening|cut|reduction|decrease)\s*"
+        r"(?:in|at|on)\s+(?:month|tick|step|period|day)\s*(\d+)",
+        flags=re.IGNORECASE,
+    )
+    for m in en_pat_a.finditer(s):
+        verb = m.group(3).lower()
+        sign = -1 if verb in ("cut", "reduction", "decrease") else 1
+        _add_shock(int(m.group(4)), sign, m.group(1), m.group(2), m.span())
+
+    # Pattern 4 (English): "month 4 rate hike 75bp" / "at tick 8 hike rates by 50 bps"
+    en_pat_b = re.compile(
+        r"(?:in|at|on)?\s*(?:month|tick|step|period|day)\s*(\d+)\s*[,:]?\s*"
+        r"(?:central\s+bank\s+|pboc\s+)?(?:rate\s+)?(hike|raise|raises|increase|cut|cuts|lower|decrease)s?\s*"
+        r"(?:rates?\s*)?(?:by\s+)?(\d+(?:\.\d+)?)\s*(bp|bps|%|percent(?:age)?\s*points?)",
+        flags=re.IGNORECASE,
+    )
+    for m in en_pat_b.finditer(s):
+        verb = m.group(2).lower()
+        sign = -1 if any(k in verb for k in ("cut", "lower", "decrease")) else 1
+        _add_shock(int(m.group(1)), sign, m.group(3), m.group(4), m.span())
+
+    # Pattern 5 (English): "hike 75bp at month 4" / "rate cut 50 bps in tick 6"
+    en_pat_c = re.compile(
+        r"(?:rate\s+)?(hike|raise|increase|cut|lower|decrease)s?\s*(?:rates?\s*)?(?:by\s+)?"
+        r"(\d+(?:\.\d+)?)\s*(bp|bps|%|percent(?:age)?\s*points?)\s*"
+        r"(?:in|at|on)\s+(?:month|tick|step|period|day)\s*(\d+)",
+        flags=re.IGNORECASE,
+    )
+    for m in en_pat_c.finditer(s):
+        verb = m.group(1).lower()
+        sign = -1 if any(k in verb for k in ("cut", "lower", "decrease")) else 1
+        _add_shock(int(m.group(4)), sign, m.group(2), m.group(3), m.span())
+
+    shocks.sort(key=lambda x: x["tick"])
+    return shocks
+
+
+def _parse_tax_and_constraints(text: str) -> dict[str, int]:
+    """Extract tax rates (PIT, VAT, CIT) and policy clamp limits in bp."""
+    s = str(text or "").strip()
+    if not s:
+        return {}
+
+    out: dict[str, int] = {}
+
+    def _extract_pct_bp(patterns: tuple[str, ...], lo: int = 0, hi: int = 6000) -> int | None:
+        for pat in patterns:
+            m = re.search(pat, s, flags=re.IGNORECASE)
+            if m:
+                val = _float_from_str(m.group(1))
+                if val is not None:
+                    return _clamp_int(int(round(val * 100)), lo, hi)
+        return None
+
+    pit_bp = _extract_pct_bp(
+        (
+            r"(?:个税|个人所得税)(?:降到|降至|调至|调到|提高到|升至|设为|为|率)?\s*(\d+(?:\.\d+)?)\s*%",
+            r"\b(?:pit|personal\s+income\s+tax|income\s+tax)\s*(?:to|at|of|=|:)?\s*(\d+(?:\.\d+)?)\s*%",
+        )
+    )
+    if pit_bp is not None:
+        out["pit_bp"] = pit_bp
+
+    vat_bp = _extract_pct_bp(
+        (
+            r"(?:消费税|增值税|流转税)(?:降到|降至|调至|调到|提高到|升至|设为|为|率)?\s*(\d+(?:\.\d+)?)\s*%",
+            r"\b(?:vat|consumption\s+tax|sales\s+tax)\s*(?:to|at|of|=|:)?\s*(\d+(?:\.\d+)?)\s*%",
+        )
+    )
+    if vat_bp is not None:
+        out["vat_bp"] = vat_bp
+
+    cit_bp = _extract_pct_bp(
+        (
+            r"(?:企业所得税|公司税)(?:降到|降至|调至|调到|提高到|升至|设为|为|率)?\s*(\d+(?:\.\d+)?)\s*%",
+            r"\b(?:cit|corporate\s+(?:income\s+)?tax)\s*(?:to|at|of|=|:)?\s*(\d+(?:\.\d+)?)\s*%",
+        )
+    )
+    if cit_bp is not None:
+        out["cit_bp"] = cit_bp
+
+    m_liq = re.search(
+        r"(?:流动性上限|流动性限额|liquidity\s*(?:clamp|limit|cap))\s*[=:：为至到]?\s*(\d+)\s*(?:bp|bps|基点)?",
+        s,
+        flags=re.IGNORECASE,
+    )
+    if m_liq:
+        out["cb_liquidity_clamp_bp"] = _clamp_int(int(m_liq.group(1)), 50, 1000)
+
+    return out
+
+
+def _parse_resources_list(text: str) -> dict[str, dict[str, Any]]:
+    """Parse NL resource list like '现金、必需品、奢侈品、股票' into conserved SocietyIR resources."""
+    s = str(text or "").strip().lower()
+    if not s:
+        return {}
+
+    matched: dict[str, dict[str, Any]] = {}
+    for res_id, info in _RESOURCE_CATALOG.items():
+        if any(alias.lower() in s for alias in info["aliases"]):
+            matched[res_id] = copy.deepcopy(info["spec"])
+    return matched
+
+
+def _build_macro_rate_events(
+    shocks: list[dict[str, Any]],
+    *,
+    base_rate_bp: int = 510,
+    total_ticks: int = 13,
+) -> list[dict[str, Any]]:
+    """Convert extracted rate shocks into canonical SocietyIR `public_patch` events."""
+    events: list[dict[str, Any]] = []
+    cur_rate = _clamp_int(base_rate_bp, 50, 1500)
+    has_tick0 = any(sh["tick"] == 0 for sh in shocks)
+
+    if not has_tick0:
+        cur_dep = max(25, cur_rate - 275)
+        events.append(
+            {
+                "event_id": "nl_policy_baseline_tick_0",
+                "kind": "emit",
+                "topic": "public_patch",
+                "tick": 0,
+                "payload": {
+                    "public_state": {
+                        "policy_rate_bp": cur_rate,
+                        "loan_rate_bp": cur_rate,
+                        "deposit_rate_bp": cur_dep,
+                        "mortgage_rate_bp": cur_rate + 20,
+                    },
+                    "label_zh": f"初始基准利率设定 {cur_rate / 100:.2f}%",
+                    "label_en": f"Baseline Policy Rate {cur_rate / 100:.2f}%",
+                },
+            }
+        )
+
+    for idx, sh in enumerate(shocks):
+        tk = _clamp_int(int(sh["tick"]), 0, max(0, total_ticks - 1))
+        delta = int(sh["delta_bp"])
+        cur_rate = _clamp_int(cur_rate + delta, 50, 1500)
+        cur_dep = max(25, cur_rate - 275)
+        cur_mort = cur_rate + 20
+        act_zh = f"加息{abs(delta)}bp" if delta >= 0 else f"降息{abs(delta)}bp"
+        act_en = f"Rate Hike +{abs(delta)}bp" if delta >= 0 else f"Rate Cut -{abs(delta)}bp"
+        events.append(
+            {
+                "event_id": f"nl_rate_shock_{idx}_tick_{tk}",
+                "kind": "emit",
+                "topic": "public_patch",
+                "tick": tk,
+                "payload": {
+                    "public_state": {
+                        "policy_rate_bp": cur_rate,
+                        "loan_rate_bp": cur_rate,
+                        "deposit_rate_bp": cur_dep,
+                        "mortgage_rate_bp": cur_mort,
+                    },
+                    "label_zh": f"第{tk}月央行{act_zh}至 {cur_rate / 100:.2f}%",
+                    "label_en": f"Month {tk} {act_en} to {cur_rate / 100:.2f}%",
+                },
+            }
+        )
+    return events
+
+
+def _scale_wonderecon_strata(
+    spec: dict[str, Any],
+    *,
+    role_counts: dict[str, int] | None = None,
+    total_agents_target: int | None = None,
+) -> dict[str, int]:
+    """Safely update WonderEcon strata weights while keeping exact quota balance and all core roles."""
+    pop = spec.setdefault("population", {})
+    strata = pop.get("strata") or []
+    by_role: dict[str, dict[str, Any]] = {
+        str(st.get("role")): st for st in strata if isinstance(st, dict) and st.get("role")
+    }
+
+    current_weights = {r: int(st.get("weight", 1)) for r, st in by_role.items()}
+    new_weights = dict(current_weights)
+
+    if role_counts:
+        for role_id, cnt in role_counts.items():
+            if role_id in new_weights:
+                new_weights[role_id] = max(1, int(cnt))
+        # Ensure institutional nodes stay >= 1 so all 10 WonderEcon stages execute cleanly
+        for req_role in ("central_bank", "government", "bank", "firm_nec", "hh_lf"):
+            if req_role in new_weights:
+                new_weights[req_role] = max(1, new_weights[req_role])
+    elif total_agents_target is not None:
+        target = _clamp_int(total_agents_target, 16, 1000)
+        fixed_inst = {
+            "central_bank": 1,
+            "government": 1,
+            "bank": max(2, int(round(target * 2 / 156))) if target >= 40 else 1,
+            "firm_lux": max(2, int(round(target * 2 / 156))) if target >= 40 else 1,
+            "firm_nec": max(4, int(round(target * 10 / 156))) if target >= 30 else 2,
+        }
+        inst_sum = sum(v for k, v in fixed_inst.items() if k in new_weights)
+        hh_budget = max(4, target - inst_sum)
+        lf_n = max(2, int(round(hh_budget * 100 / 140)))
+        nlf_n = max(1, hh_budget - lf_n)
+        # Reconcile exact total
+        diff = target - (inst_sum + lf_n + nlf_n)
+        lf_n = max(1, lf_n + diff)
+        for k, v in fixed_inst.items():
+            if k in new_weights:
+                new_weights[k] = v
+        if "hh_lf" in new_weights:
+            new_weights["hh_lf"] = lf_n
+        if "hh_nlf" in new_weights:
+            new_weights["hh_nlf"] = nlf_n
+
+    total = 0
+    for r, st in by_role.items():
+        w = max(1, int(new_weights.get(r, 1)))
+        st["weight"] = w
+        total += w
+
+    pop["size"] = total
+    pop["total_agents"] = total
+    return {r: int(st["weight"]) for r, st in by_role.items()}
+
+
+def _should_use_macro_template(
+    nl_prompt: str,
+    base_template: str,
+    nl_fields: Mapping[str, Any],
+) -> tuple[bool, str]:
+    """Decide whether to build atop WonderEcon macro template or route to non-macro compile_from_nl."""
+    tpl = (base_template or "").strip().lower()
+    prompt_low = (nl_prompt or "").lower()
+
+    # Explicit non-macro benchmark template
+    if tpl in ("medical_insurance", "xiaohongshu_feed", "collective_governance"):
+        return False, tpl
+
+    macro_hits = sum(1 for kw in _MACRO_KEYWORDS if kw in prompt_low)
+    non_macro_scores: dict[str, int] = {
+        arch: sum(1 for kw in kws if kw in prompt_low)
+        for arch, kws in _NON_MACRO_DOMAIN_KEYWORDS.items()
+    }
+    best_non_macro = max(non_macro_scores, key=lambda k: non_macro_scores[k])
+    best_non_macro_score = non_macro_scores[best_non_macro]
+
+    # If the prompt strongly names a non-macro domain (e.g., hospital triage, xiaohongshu feed,
+    # ostrom commons, rumor debunking) and has NO macro signals, route to compile_from_nl!
+    if best_non_macro_score >= 1 and macro_hits == 0 and tpl != "custom_macro":
+        return False, best_non_macro
+
+    # If user explicitly asked for macro template or provided macro signals / macro nl_fields
+    if tpl in ("wonderecon_macro", "custom_macro", "wonderecon_macroeconomy") or macro_hits > 0:
+        return True, "wonderecon_macro"
+
+    # If prompt is empty and nl_fields exist, default to universal macro template
+    if not prompt_low.strip():
+        return True, "wonderecon_macro"
+
+    return False, best_non_macro if best_non_macro_score > 0 else "auto"
+
+
+def _apply_custom_personas(spec: dict[str, Any], custom_personas: Any) -> int:
+    if not isinstance(custom_personas, list) or not custom_personas:
+        return 0
+    valid = [p for p in custom_personas if isinstance(p, Mapping)]
+    if not valid:
+        return 0
+    pop = spec.get("population")
+    if not isinstance(pop, dict):
+        return 0
+    avg_s2 = sum(float(p.get("s2_deliberation_rate", 0.52)) for p in valid) / len(valid)
+    avg_ra = sum(float(p.get("risk_aversion", 0.55)) for p in valid) / len(valid)
+    inst_roles = {"central_bank", "government", "bank", "hospital", "regulator", "platform", "platform_algo", "official_media"}
+    strata = pop.get("strata")
+    if isinstance(strata, list):
+        for st in strata:
+            if isinstance(st, dict) and str(st.get("role", "")) not in inst_roles:
+                attrs = st.setdefault("attributes", {})
+                attrs["cohort_s2_rate"] = round(avg_s2, 3)
+                attrs["cohort_risk_aversion"] = round(avg_ra, 3)
+                attrs["custom_persona_count"] = len(valid)
+    return len(valid)
+
+
+def _derive_title(nl_prompt: str, default_title: str) -> str:
+    text = re.sub(r"\s+", " ", (nl_prompt or "").strip())
+    if not text:
+        return default_title
+    # Strip trailing punctuation and keep concise human title
+    title = text[:64].rstrip("，。,.；; ")
+    return title if len(title) >= 4 else default_title
+
+
+# ---------------------------------------------------------------------------
+# Public API 1: Single-Field Live NL-to-JSON Translation
+# ---------------------------------------------------------------------------
+
+
+def translate_nl_field_value(field_path: str, nl_text: str) -> dict[str, Any]:
+    """Translate a single natural-language field input into structured SocietyIR JSON."""
+    path = str(field_path or "").strip()
+    raw = str(nl_text or "").strip()
+    warnings: list[str] = []
+
+    if not path:
+        return {
+            "ok": False,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": None,
+            "summary_zh": "缺少字段路径 field_path",
+            "summary_en": "Missing field_path",
+            "warnings": ["Empty field_path"],
+        }
+
+    # 1. clock.total_ticks
+    if path in ("clock.total_ticks", "total_ticks", "clock"):
+        ticks, unit = _parse_ticks_and_unit(raw)
+        if ticks is None:
+            ticks = 13
+            warnings.append("未能解析步数，已回退默认值 13")
+        unit_zh = {"month": "个月", "day": "天", "week": "周"}.get(unit or "", "期")
+        val: Any = ticks if path != "clock" else {"unit": unit or "month", "total_ticks": ticks}
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": val,
+            "unit": unit,
+            "summary_zh": f"识别期数: {ticks}{unit_zh}",
+            "summary_en": f"Parsed horizon: {ticks} {unit or 'ticks'}",
+            "warnings": warnings,
+        }
+
+    # 2. metadata.root_seed
+    if path in ("metadata.root_seed", "root_seed"):
+        seed = _parse_seed(raw)
+        if seed is None:
+            seed = 100000 + int(hashlib.sha256(raw.encode("utf-8")).hexdigest()[:6], 16) % 899999
+            warnings.append("未找到显式数字种子，已按文本哈希生成确定性种子")
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": seed,
+            "summary_zh": f"识别随机种子: {seed}",
+            "summary_en": f"Parsed root seed: {seed}",
+            "warnings": warnings,
+        }
+
+    # 3. metadata.title / metadata.description
+    if path in ("metadata.title", "metadata.description", "title"):
+        val_str = raw or "Custom SocietyIR World"
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": val_str,
+            "summary_zh": f"识别标题/说明: {val_str[:32]}",
+            "summary_en": f"Parsed title/description: {val_str[:48]}",
+            "warnings": warnings,
+        }
+
+    # 4. population.roles / population.total_agents / population.strata
+    if path in ("population.roles", "population.strata", "population", "population.total_agents"):
+        role_counts = _parse_role_counts(raw)
+        total_n = _parse_total_population(raw)
+        if path == "population.total_agents" and total_n is not None and not role_counts:
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": total_n,
+                "summary_zh": f"识别总人口: {total_n}人",
+                "summary_en": f"Parsed total population: {total_n} agents",
+                "warnings": warnings,
+            }
+        if role_counts:
+            role_names = {
+                "hh_lf": "Labor-Force Household",
+                "hh_nlf": "Non-Labor-Force Household",
+                "firm_nec": "Necessity Firm",
+                "firm_lux": "Luxury Firm",
+                "bank": "Commercial Bank",
+                "central_bank": "Central Bank",
+                "government": "Government",
+            }
+            roles_spec = {
+                r: {
+                    "role_id": r,
+                    "name": role_names.get(r, r),
+                    **({"is_hub": True} if r in ("bank", "central_bank", "government") else {}),
+                    "count": cnt,
+                }
+                for r, cnt in role_counts.items()
+            }
+            tot = sum(role_counts.values())
+            zh_parts = [f"{r}={cnt}" for r, cnt in role_counts.items()]
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": roles_spec,
+                "strata_weights": role_counts,
+                "total_agents": tot,
+                "summary_zh": f"识别角色结构: 共{tot}人 ({', '.join(zh_parts)})",
+                "summary_en": f"Parsed role roster: {tot} agents ({', '.join(zh_parts)})",
+                "warnings": warnings,
+            }
+        if total_n is not None:
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": {"total_agents": total_n},
+                "total_agents": total_n,
+                "summary_zh": f"识别人口规模: {total_n}人",
+                "summary_en": f"Parsed population size: {total_n} agents",
+                "warnings": warnings,
+            }
+        warnings.append("未识别出具体人数或角色，保持默认人口配置")
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": {},
+            "summary_zh": "沿用默认人口结构",
+            "summary_en": "Keeping default population structure",
+            "warnings": warnings,
+        }
+
+    # 5. events / events.emit
+    if path in ("events", "events.emit", "shocks"):
+        base_r = _parse_initial_rate_bp(raw) or 510
+        shocks = _parse_rate_shocks(raw)
+        if shocks:
+            max_t = max(sh["tick"] for sh in shocks)
+            ev_list = _build_macro_rate_events(shocks, base_rate_bp=base_r, total_ticks=max(13, max_t + 2))
+            ticks_str = "/".join(str(sh["tick"]) for sh in shocks)
+            details_zh = "、".join(
+                f"第{sh['tick']}月{'加息' if sh['delta_bp'] >= 0 else '降息'}{abs(sh['delta_bp'])}bp"
+                for sh in shocks
+            )
+            details_en = ", ".join(
+                f"M{sh['tick']} {'+' if sh['delta_bp'] >= 0 else '-'}{abs(sh['delta_bp'])}bp"
+                for sh in shocks
+            )
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": ev_list,
+                "shocks": shocks,
+                "summary_zh": f"识别冲击 ({ticks_str}月): {details_zh}",
+                "summary_en": f"Parsed shocks: {details_en}",
+                "warnings": warnings,
+            }
+        warnings.append("未识别出具体利率冲击条款，保留基准冲击日程")
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": [],
+            "shocks": [],
+            "summary_zh": "未检测到自定义冲击，使用默认日程",
+            "summary_en": "No custom shocks detected; keeping default schedule",
+            "warnings": warnings,
+        }
+
+    # 6. resources
+    if path == "resources" or path.startswith("resources."):
+        res_map = _parse_resources_list(raw)
+        if not res_map:
+            warnings.append("未识别出已知守恒资产，保留默认资产账本")
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": {},
+                "summary_zh": "沿用默认守恒资源",
+                "summary_en": "Keeping default conserved resources",
+                "warnings": warnings,
+            }
+        zh_names = [_RESOURCE_CATALOG[k]["label_zh"] for k in res_map if k in _RESOURCE_CATALOG]
+        en_names = [_RESOURCE_CATALOG[k]["label_en"] for k in res_map if k in _RESOURCE_CATALOG]
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": res_map,
+            "summary_zh": f"识别守恒资源: {'、'.join(zh_names)}",
+            "summary_en": f"Parsed conserved resources: {', '.join(en_names)}",
+            "warnings": warnings,
+        }
+
+    # 7. constraints / taxes
+    if path in ("constraints", "constraints.hard", "taxes") or "pit_bp" in path or "vat_bp" in path or "cit_bp" in path:
+        parsed_tax = _parse_tax_and_constraints(raw)
+        if not parsed_tax and re.fullmatch(r"\d+(?:\.\d+)?\s*%?", raw):
+            v = _float_from_str(raw.rstrip("%"))
+            if v is not None:
+                bp_v = _clamp_int(int(round(v * 100)) if "%" in raw or v <= 60 else int(round(v)), 0, 6000)
+                if "pit" in path:
+                    parsed_tax["pit_bp"] = bp_v
+                elif "vat" in path:
+                    parsed_tax["vat_bp"] = bp_v
+                elif "cit" in path:
+                    parsed_tax["cit_bp"] = bp_v
+        parts_zh = []
+        parts_en = []
+        if "pit_bp" in parsed_tax:
+            parts_zh.append(f"个税 {parsed_tax['pit_bp'] / 100:.1f}%")
+            parts_en.append(f"PIT {parsed_tax['pit_bp'] / 100:.1f}%")
+        if "vat_bp" in parsed_tax:
+            parts_zh.append(f"消费/增值税 {parsed_tax['vat_bp'] / 100:.1f}%")
+            parts_en.append(f"VAT {parsed_tax['vat_bp'] / 100:.1f}%")
+        if "cit_bp" in parsed_tax:
+            parts_zh.append(f"企业所得税 {parsed_tax['cit_bp'] / 100:.1f}%")
+            parts_en.append(f"CIT {parsed_tax['cit_bp'] / 100:.1f}%")
+        if "cb_liquidity_clamp_bp" in parsed_tax:
+            parts_zh.append(f"流动性限额 ±{parsed_tax['cb_liquidity_clamp_bp']}bp")
+            parts_en.append(f"Liquidity clamp ±{parsed_tax['cb_liquidity_clamp_bp']}bp")
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": parsed_tax,
+            "summary_zh": f"识别税制/约束: {'，'.join(parts_zh)}" if parts_zh else "保持默认约束与税率",
+            "summary_en": f"Parsed tax/constraints: {', '.join(parts_en)}" if parts_en else "Keeping default constraints",
+            "warnings": warnings,
+        }
+
+    # 8. public_state / policy_rate_bp
+    if path.startswith("public_state") or "policy_rate" in path:
+        rate_bp = _parse_initial_rate_bp(raw)
+        if rate_bp is not None:
+            ps_patch = {
+                "policy_rate_bp": rate_bp,
+                "loan_rate_bp": rate_bp,
+                "deposit_rate_bp": max(25, rate_bp - 275),
+                "mortgage_rate_bp": rate_bp + 20,
+            }
+            val_out: Any = rate_bp if path.endswith("policy_rate_bp") else ps_patch
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": val_out,
+                "summary_zh": f"识别初始利率: {rate_bp / 100:.2f}%",
+                "summary_en": f"Parsed initial policy rate: {rate_bp / 100:.2f}%",
+                "warnings": warnings,
+            }
+
+    # Generic fallback: numeric or literal string
+    if re.fullmatch(r"-?\d+", raw):
+        num_v = int(raw)
+        return {
+            "ok": True,
+            "field_path": path,
+            "nl_text": raw,
+            "parsed_value": num_v,
+            "summary_zh": f"设置 {path} = {num_v}",
+            "summary_en": f"Set {path} = {num_v}",
+            "warnings": warnings,
+        }
+
+    return {
+        "ok": True,
+        "field_path": path,
+        "nl_text": raw,
+        "parsed_value": raw,
+        "summary_zh": f"设置 {path} = {raw[:40]}",
+        "summary_en": f"Set {path} = {raw[:40]}",
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Public API 2: Full NL-to-SocietyIR Compilation
+# ---------------------------------------------------------------------------
+
+
+def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str, Any]:
+    """Compile natural-language prompt & field inputs into a validated SocietyIR JSON spec."""
+    if isinstance(payload, str):
+        data: dict[str, Any] = {"nl_prompt": payload}
+    else:
+        data = dict(payload or {})
+
+    nl_prompt = str(data.get("nl_prompt") or data.get("prompt") or "").strip()
+    base_template = str(data.get("base_template") or data.get("preset_id") or "").strip()
+    raw_nl_fields = data.get("nl_fields")
+    nl_fields: dict[str, Any] = dict(raw_nl_fields) if isinstance(raw_nl_fields, Mapping) else {}
+    custom_personas = data.get("custom_personas") or data.get("personas") or []
+
+    warnings: list[str] = []
+    summary_zh: list[str] = []
+    summary_en: list[str] = []
+    field_updates: dict[str, Any] = {}
+
+    use_macro, routed_domain = _should_use_macro_template(nl_prompt, base_template, nl_fields)
+
+    # ------------------------------------------------------------------
+    # Branch A: Non-Macro Custom Prompt -> societyir.compiler.nl_compiler
+    # ------------------------------------------------------------------
+    if not use_macro:
+        effective_prompt = nl_prompt or " ".join(str(v) for v in nl_fields.values() if v)
+        if not effective_prompt.strip():
+            effective_prompt = "模拟医院门诊改革与患者排队分流"
+
+        nl_res = compile_from_nl(effective_prompt, dry_run_ticks=0)
+        if nl_res.compiled_world is not None:
+            spec = copy.deepcopy(nl_res.compiled_world.raw_spec)
+        else:
+            # Fallback to canonical benchmark matching domain
+            bench = _TEMPLATE_BENCHMARK_FILES.get(routed_domain, "medical_insurance_reform.societyir.json")
+            spec = load_benchmark_spec(bench)
+            warnings.append("已回退至最匹配的领域标准基准模板")
+
+        archetype = nl_res.domain_archetype
+        extracted_params = dict(nl_res.extracted_params)
+
+        # Apply explicit nl_fields overrides on non-macro spec
+        if "metadata.title" in nl_fields and str(nl_fields["metadata.title"]).strip():
+            title_val = str(nl_fields["metadata.title"]).strip()
+            spec.setdefault("metadata", {})["title"] = title_val
+            field_updates["metadata.title"] = title_val
+        elif nl_prompt:
+            derived_t = _derive_title(nl_prompt, str(spec.get("metadata", {}).get("title", archetype)))
+            spec.setdefault("metadata", {})["title"] = derived_t
+            field_updates["metadata.title"] = derived_t
+
+        if "clock.total_ticks" in nl_fields:
+            t_res = translate_nl_field_value("clock.total_ticks", str(nl_fields["clock.total_ticks"]))
+            if isinstance(t_res.get("parsed_value"), int):
+                spec.setdefault("clock", {})["total_ticks"] = t_res["parsed_value"]
+                field_updates["clock.total_ticks"] = t_res["parsed_value"]
+        elif data.get("total_ticks") is not None:
+            tk = _clamp_int(int(data["total_ticks"]), 1, 48)
+            spec.setdefault("clock", {})["total_ticks"] = tk
+            field_updates["clock.total_ticks"] = tk
+
+        if "metadata.root_seed" in nl_fields:
+            s_res = translate_nl_field_value("metadata.root_seed", str(nl_fields["metadata.root_seed"]))
+            if isinstance(s_res.get("parsed_value"), int):
+                spec.setdefault("metadata", {})["root_seed"] = s_res["parsed_value"]
+                field_updates["metadata.root_seed"] = s_res["parsed_value"]
+        elif data.get("root_seed") is not None:
+            sd = int(data["root_seed"])
+            spec.setdefault("metadata", {})["root_seed"] = sd
+            field_updates["metadata.root_seed"] = sd
+
+        n_pers = _apply_custom_personas(spec, custom_personas)
+        compiled = compile_world(spec)
+
+        pop_n = int((spec.get("population") or {}).get("total_agents", (spec.get("population") or {}).get("size", 0)))
+        ticks_n = int((spec.get("clock") or {}).get("total_ticks", 10))
+        field_updates.setdefault("clock.total_ticks", ticks_n)
+        field_updates.setdefault("population.total_agents", pop_n)
+        field_updates["domain_archetype"] = archetype
+
+        arch_zh_map = {
+            "medical_insurance": "医疗保险与门诊分流",
+            "xiaohongshu_media": "社交平台算法信息流",
+            "collective_governance": "公共资源与集体治理",
+            "labor_matching": "劳动力/住房双边匹配",
+            "opinion_contagion": "舆论扩散与辟谣机制",
+            "stock_exchange": "证券撮合交易市场",
+        }
+        summary_zh.append(f"识别领域: {arch_zh_map.get(archetype, archetype)}")
+        summary_en.append(f"Detected domain: {archetype}")
+        if pop_n > 0:
+            summary_zh.append(f"识别人口: {pop_n}人")
+            summary_en.append(f"Population: {pop_n} agents")
+        summary_zh.append(f"识别期数: {ticks_n}期")
+        summary_en.append(f"Horizon: {ticks_n} ticks")
+        if extracted_params.get("event_day") is not None:
+            ed = extracted_params["event_day"]
+            summary_zh.append(f"识别政策/冲击节点: 第{ed}期")
+            summary_en.append(f"Policy/event trigger: tick {ed}")
+        if n_pers > 0:
+            summary_zh.append(f"注入自定义人格: {n_pers}位")
+            summary_en.append(f"Injected custom personas: {n_pers}")
+
+        return {
+            "ok": True,
+            "world_spec": compiled.raw_spec,
+            "base_template": archetype,
+            "domain_archetype": archetype,
+            "extracted_summary_zh": summary_zh,
+            "extracted_summary_en": summary_en,
+            "field_updates": field_updates,
+            "valid": True,
+            "ir_digest": compiled.ir_digest,
+            "warnings": warnings,
+        }
+
+    # ------------------------------------------------------------------
+    # Branch B: Universal Macro Template (WonderEcon SocietyIR v1.2)
+    # ------------------------------------------------------------------
+    spec = load_benchmark_spec("wonderecon_macroeconomy.societyir.json")
+    resolved_template = "custom_macro" if base_template == "custom_macro" else "wonderecon_macro"
+
+    # 1. Title & description
+    title_raw = str(nl_fields.get("metadata.title") or "").strip()
+    if title_raw:
+        spec["metadata"]["title"] = title_raw
+        field_updates["metadata.title"] = title_raw
+        summary_zh.append(f"实验名称: {title_raw}")
+        summary_en.append(f"Title: {title_raw}")
+    elif nl_prompt:
+        derived_title = _derive_title(nl_prompt, spec["metadata"]["title"])
+        spec["metadata"]["title"] = derived_title
+        spec["metadata"]["description"] = f"NL-compiled SocietyIR v1.2 macro world: {nl_prompt}"
+        field_updates["metadata.title"] = derived_title
+
+    # 2. Seed
+    seed_val = _parse_seed(str(nl_fields.get("metadata.root_seed") or "")) or _parse_seed(nl_prompt)
+    if data.get("root_seed") is not None:
+        seed_val = int(data["root_seed"])
+    if seed_val is not None:
+        spec["metadata"]["root_seed"] = seed_val
+        field_updates["metadata.root_seed"] = seed_val
+
+    # 3. Clock (total_ticks & unit)
+    ticks_from_field, unit_from_field = _parse_ticks_and_unit(str(nl_fields.get("clock.total_ticks") or ""))
+    ticks_from_prompt, unit_from_prompt = _parse_ticks_and_unit(nl_prompt)
+    explicit_ticks = (
+        _clamp_int(int(data["total_ticks"]), 1, 48)
+        if data.get("total_ticks") is not None
+        else (ticks_from_field or ticks_from_prompt)
+    )
+    clock_unit = unit_from_field or unit_from_prompt or str(spec["clock"].get("unit", "month"))
+    total_ticks = explicit_ticks if explicit_ticks is not None else int(spec["clock"]["total_ticks"])
+    spec["clock"]["unit"] = clock_unit
+    spec["clock"]["total_ticks"] = total_ticks
+    field_updates["clock.total_ticks"] = total_ticks
+    if clock_unit != "month":
+        field_updates["clock.unit"] = clock_unit
+
+    # 4. Population (roles breakdown OR total population scaling)
+    roles_field_text = str(nl_fields.get("population.roles") or nl_fields.get("population.strata") or "")
+    pop_field_text = str(nl_fields.get("population.total_agents") or nl_fields.get("population") or "")
+
+    role_counts = _parse_role_counts(roles_field_text) or _parse_role_counts(nl_prompt)
+    total_pop_req = (
+        _parse_total_population(pop_field_text)
+        or (int(data["population_size"]) if data.get("population_size") is not None else None)
+        or (_parse_total_population(nl_prompt) if not role_counts else None)
+    )
+
+    if role_counts:
+        final_weights = _scale_wonderecon_strata(spec, role_counts=role_counts)
+        field_updates["population.roles"] = final_weights
+        field_updates["population.total_agents"] = spec["population"]["total_agents"]
+    elif total_pop_req is not None:
+        final_weights = _scale_wonderecon_strata(spec, total_agents_target=total_pop_req)
+        field_updates["population.total_agents"] = spec["population"]["total_agents"]
+        field_updates["population.roles"] = final_weights
+    else:
+        final_weights = {
+            str(st["role"]): int(st["weight"])
+            for st in spec["population"]["strata"]
+            if isinstance(st, Mapping)
+        }
+
+    pop_total = int(spec["population"]["total_agents"])
+    hh_sum = final_weights.get("hh_lf", 0) + final_weights.get("hh_nlf", 0)
+    firm_sum = final_weights.get("firm_nec", 0) + final_weights.get("firm_lux", 0)
+    bank_sum = final_weights.get("bank", 0)
+    summary_zh.append(f"识别人口: {pop_total}人 ({hh_sum}家庭 / {firm_sum}企业 / {bank_sum}银行 / 央行+财政)")
+    summary_en.append(f"Population: {pop_total} agents ({hh_sum} HH / {firm_sum} firms / {bank_sum} banks / CB+Gov)")
+
+    unit_zh = {"month": "个月", "day": "天", "week": "周"}.get(clock_unit, "期")
+    summary_zh.append(f"识别期数: {total_ticks}{unit_zh}")
+    summary_en.append(f"Horizon: {total_ticks} {clock_unit}s")
+
+    # 5. Initial policy rate & public_state
+    rate_field_text = str(nl_fields.get("public_state.policy_rate_bp") or nl_fields.get("public_state") or "")
+    init_rate_bp = _parse_initial_rate_bp(rate_field_text) or _parse_initial_rate_bp(nl_prompt)
+    base_rate_bp = init_rate_bp if init_rate_bp is not None else 510
+    if init_rate_bp is not None:
+        spec["public_state"]["policy_rate_bp"] = init_rate_bp
+        spec["public_state"]["loan_rate_bp"] = init_rate_bp
+        spec["public_state"]["deposit_rate_bp"] = max(25, init_rate_bp - 275)
+        spec["public_state"]["mortgage_rate_bp"] = init_rate_bp + 20
+        field_updates["public_state.policy_rate_bp"] = init_rate_bp
+        summary_zh.append(f"识别初始利率: {init_rate_bp / 100:.2f}%")
+        summary_en.append(f"Initial policy rate: {init_rate_bp / 100:.2f}%")
+
+    # 6. Events / Rate shocks
+    events_field_text = str(nl_fields.get("events.emit") or nl_fields.get("events") or "")
+    shocks = _parse_rate_shocks(events_field_text) or _parse_rate_shocks(nl_prompt)
+    if shocks:
+        max_shock_tick = max(sh["tick"] for sh in shocks)
+        if explicit_ticks is None and max_shock_tick >= total_ticks:
+            total_ticks = _clamp_int(max_shock_tick + 3, 1, 48)
+            spec["clock"]["total_ticks"] = total_ticks
+            field_updates["clock.total_ticks"] = total_ticks
+        ev_list = _build_macro_rate_events(shocks, base_rate_bp=base_rate_bp, total_ticks=total_ticks)
+        spec["events"] = ev_list
+        field_updates["events"] = ev_list
+        shock_desc_zh = "、".join(
+            f"第{sh['tick']}月{'加息' if sh['delta_bp'] >= 0 else '降息'}{abs(sh['delta_bp'])}bp"
+            for sh in shocks
+        )
+        shock_desc_en = ", ".join(
+            f"M{sh['tick']} {'+' if sh['delta_bp'] >= 0 else '-'}{abs(sh['delta_bp'])}bp"
+            for sh in shocks
+        )
+        summary_zh.append(f"识别冲击: {shock_desc_zh}")
+        summary_en.append(f"Rate shocks: {shock_desc_en}")
+    else:
+        # Keep default PBOC schedule (trim events beyond total_ticks)
+        kept = [ev for ev in spec.get("events", []) if int(ev.get("tick", 0)) < total_ticks]
+        if init_rate_bp is not None and kept and int(kept[0].get("tick", -1)) == 0:
+            ps0 = kept[0].setdefault("payload", {}).setdefault("public_state", {})
+            ps0["policy_rate_bp"] = init_rate_bp
+            ps0["loan_rate_bp"] = init_rate_bp
+            ps0["deposit_rate_bp"] = max(25, init_rate_bp - 275)
+            ps0["mortgage_rate_bp"] = init_rate_bp + 20
+        spec["events"] = kept
+        hike_ticks = [str(ev["tick"]) for ev in kept if int(ev.get("tick", 0)) > 0]
+        if hike_ticks:
+            summary_zh.append(f"沿用基准冲击: 第{'/'.join(hike_ticks)}月加息")
+            summary_en.append(f"Default PBOC hikes at months {'/'.join(hike_ticks)}")
+
+    # 7. Constraints & taxes (PIT, VAT, CIT, liquidity clamp)
+    constraints_text = " ".join(
+        str(x)
+        for x in (
+            nl_fields.get("constraints"),
+            nl_fields.get("constraints.hard"),
+            nl_fields.get("taxes"),
+            nl_prompt,
+        )
+        if x
+    )
+    tax_updates = _parse_tax_and_constraints(constraints_text)
+    if tax_updates:
+        insts = spec.get("institutions") or {}
+        bs_params = (insts.get("inst_balance_sheet") or {}).get("params")
+        if isinstance(bs_params, dict):
+            if "pit_bp" in tax_updates:
+                bs_params["pit_bp"] = tax_updates["pit_bp"]
+                field_updates["institutions.inst_balance_sheet.params.pit_bp"] = tax_updates["pit_bp"]
+            if "cit_bp" in tax_updates:
+                bs_params["cit_bp"] = tax_updates["cit_bp"]
+                field_updates["institutions.inst_balance_sheet.params.cit_bp"] = tax_updates["cit_bp"]
+        if "vat_bp" in tax_updates:
+            for g_inst in ("inst_goods_necessity", "inst_goods_luxury"):
+                gp = (insts.get(g_inst) or {}).get("params")
+                if isinstance(gp, dict):
+                    gp["vat_bp"] = tax_updates["vat_bp"]
+            field_updates["institutions.inst_goods_necessity.params.vat_bp"] = tax_updates["vat_bp"]
+            field_updates["institutions.inst_goods_luxury.params.vat_bp"] = tax_updates["vat_bp"]
+        if "cb_liquidity_clamp_bp" in tax_updates:
+            lim = tax_updates["cb_liquidity_clamp_bp"]
+            for hc in (spec.get("constraints") or {}).get("hard", []):
+                if isinstance(hc, dict) and hc.get("id") == "cb_liquidity_clamp":
+                    hc["expr"] = f"intent.liquidity_bp >= -{lim} and intent.liquidity_bp <= {lim}"
+                    hc["min_expr"] = str(-lim)
+                    hc["max_expr"] = str(lim)
+            field_updates["constraints.cb_liquidity_clamp_bp"] = lim
+
+        tx_zh: list[str] = []
+        tx_en: list[str] = []
+        if "pit_bp" in tax_updates:
+            tx_zh.append(f"个税 {tax_updates['pit_bp'] / 100:.1f}%")
+            tx_en.append(f"PIT {tax_updates['pit_bp'] / 100:.1f}%")
+        if "vat_bp" in tax_updates:
+            tx_zh.append(f"消费/增值税 {tax_updates['vat_bp'] / 100:.1f}%")
+            tx_en.append(f"VAT {tax_updates['vat_bp'] / 100:.1f}%")
+        if "cit_bp" in tax_updates:
+            tx_zh.append(f"企业税 {tax_updates['cit_bp'] / 100:.1f}%")
+            tx_en.append(f"CIT {tax_updates['cit_bp'] / 100:.1f}%")
+        if "cb_liquidity_clamp_bp" in tax_updates:
+            tx_zh.append(f"流动性限额 ±{tax_updates['cb_liquidity_clamp_bp']}bp")
+            tx_en.append(f"Liquidity clamp ±{tax_updates['cb_liquidity_clamp_bp']}bp")
+        summary_zh.append(f"识别税制/约束: {'，'.join(tx_zh)}")
+        summary_en.append(f"Tax/constraints: {', '.join(tx_en)}")
+
+    # 8. Resources (conserved assets)
+    res_field_text = str(nl_fields.get("resources") or "")
+    if res_field_text.strip():
+        parsed_res = _parse_resources_list(res_field_text)
+        if parsed_res:
+            existing_res = spec.setdefault("resources", {})
+            fp_scale = spec.setdefault("metadata", {}).setdefault("fixed_point_scale", {})
+            invariants = spec.setdefault("invariants", [])
+            inv_assets = {str(inv.get("asset")) for inv in invariants if isinstance(inv, Mapping)}
+            added_extra: list[str] = []
+            for r_id, r_spec in parsed_res.items():
+                if r_id not in existing_res:
+                    existing_res[r_id] = copy.deepcopy(r_spec)
+                    fp_scale[r_id] = int(r_spec.get("scale", 0))
+                    if r_id not in inv_assets:
+                        invariants.append({"invariant_id": f"bal_{r_id}", "kind": "balanced_journal", "asset": r_id})
+                        inv_assets.add(r_id)
+                    # Ensure every stratum ledger initializes the new conserved asset to 0
+                    for st in spec["population"]["strata"]:
+                        if isinstance(st, dict):
+                            st.setdefault("ledgers", {}).setdefault(r_id, 0)
+                    added_extra.append(r_id)
+            field_updates["resources"] = list(parsed_res.keys())
+            res_zh = [_RESOURCE_CATALOG[k]["label_zh"] for k in parsed_res if k in _RESOURCE_CATALOG]
+            res_en = [_RESOURCE_CATALOG[k]["label_en"] for k in parsed_res if k in _RESOURCE_CATALOG]
+            summary_zh.append(f"识别守恒资源: {'、'.join(res_zh)}")
+            summary_en.append(f"Conserved resources: {', '.join(res_en)}")
+            if added_extra:
+                summary_zh.append(f"扩展账本资产: {', '.join(added_extra)}")
+                summary_en.append(f"Extended ledger assets: {', '.join(added_extra)}")
+
+    # 9. Custom personas
+    n_pers = _apply_custom_personas(spec, custom_personas)
+    if n_pers > 0:
+        summary_zh.append(f"注入自定义人格: {n_pers}位")
+        summary_en.append(f"Injected custom personas: {n_pers}")
+
+    # 10. Validate through real SocietyIR v1.2 compiler!
+    compiled = compile_world(spec)
+
+    return {
+        "ok": True,
+        "world_spec": compiled.raw_spec,
+        "base_template": resolved_template,
+        "domain_archetype": "wonderecon_macro",
+        "extracted_summary_zh": summary_zh,
+        "extracted_summary_en": summary_en,
+        "field_updates": field_updates,
+        "valid": True,
+        "ir_digest": compiled.ir_digest,
+        "warnings": warnings,
+    }
+
+
+__all__ = [
+    "compile_nl_to_societyir",
+    "translate_nl_field_value",
+]
