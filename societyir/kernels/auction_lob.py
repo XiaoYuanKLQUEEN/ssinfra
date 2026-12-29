@@ -58,6 +58,8 @@ class _CallOrder:
     qty: int
     logical_time: tuple[int, int, int]
     logical_seq: int
+    budget: int = 0
+    score: int = 0
 
 
 def _quantize_open_interval(lo: int, hi: int, p_ref: int, tick_size: int) -> int | None:
@@ -116,9 +118,29 @@ class UniformCallAuctionKernel:
             raise ValueError(f"Invalid tick_size: must be > 0, got {tick_size}")
 
         policy = str(params.get("allocation_policy", params.get("policy", "PRO_RATA"))).upper()
-        if policy not in ("PRO_RATA", "PRICE_TIME"):
+        if policy not in ("PRO_RATA", "PRICE_TIME", "PRICE_SCORE"):
             raise ValueError(f"Unsupported allocation_policy: {policy!r}")
+        score_field = str(params.get("score_field", "beta"))
+        budget_denominated = bool(params.get("budget_denominated", False))
         enforce_balances = bool(params.get("enforce_balances", False))
+
+        def _order_score(agent_id: str, payload: Mapping[str, Any]) -> int:
+            raw_s = payload.get(score_field)
+            if raw_s is None:
+                a_attrs = view.agent_attrs.get(agent_id, {})
+                raw_s = a_attrs.get(score_field)
+                if raw_s is None and score_field == "beta":
+                    raw_s = a_attrs.get("beta_bp", 0)
+                elif raw_s is None and score_field == "beta_bp":
+                    b_alt = a_attrs.get("beta", 0)
+                    raw_s = int(round(b_alt * 10_000)) if isinstance(b_alt, float) else b_alt
+            if isinstance(raw_s, bool) or raw_s is None:
+                return 0
+            if isinstance(raw_s, int):
+                return raw_s
+            if isinstance(raw_s, float):
+                return int(round(raw_s * 10_000))
+            return 0
 
         # Canonicalize order validation independently of input list ordering.
         ordered_intents = sorted(intents, key=lambda x: x.intent_id)
@@ -135,35 +157,56 @@ class UniformCallAuctionKernel:
             raw_side = str(payload.get("side", "")).upper()
             raw_price = payload.get("price_tick", payload.get("price"))
             raw_qty = payload.get("qty")
+            raw_budget = payload.get("budget")
+            is_budget_buy = (
+                budget_denominated
+                and raw_side == "BUY"
+                and type(raw_budget) is int
+                and raw_budget > 0
+            )
 
             if raw_side not in ("BUY", "SELL"):
                 rejected[intent.intent_id] = (intent, f"invalid_side:{raw_side}")
                 continue
-            if type(raw_price) is not int or type(raw_qty) is not int:
+            if type(raw_price) is not int:
                 rejected[intent.intent_id] = (intent, "non_integer_price_or_qty")
-                continue
-            if raw_qty <= 0:
-                rejected[intent.intent_id] = (intent, "non_positive_qty")
                 continue
             if raw_price < p_min or raw_price > p_max:
                 rejected[intent.intent_id] = (intent, "price_out_of_bounds")
                 continue
+            if is_budget_buy:
+                eff_qty = raw_budget // raw_price if raw_price > 0 else 0
+                if eff_qty <= 0:
+                    rejected[intent.intent_id] = (intent, "insufficient_budget_for_unit")
+                    continue
+                order_budget = raw_budget
+            else:
+                if type(raw_qty) is not int:
+                    rejected[intent.intent_id] = (intent, "non_integer_price_or_qty")
+                    continue
+                if raw_qty <= 0:
+                    rejected[intent.intent_id] = (intent, "non_positive_qty")
+                    continue
+                eff_qty = raw_qty
+                order_budget = 0
 
             order = _CallOrder(
                 intent_id=intent.intent_id,
                 agent_id=intent.agent_id,
                 side=raw_side,
                 price_tick=raw_price,
-                qty=raw_qty,
+                qty=eff_qty,
                 logical_time=intent.logical_time,
                 logical_seq=intent.logical_seq,
+                budget=order_budget,
+                score=_order_score(intent.agent_id, payload) if policy == "PRICE_SCORE" else 0,
             )
             if raw_side == "BUY":
                 buy_candidates.append((intent, order))
             else:
                 sell_candidates.append((intent, order))
 
-        # Pass 2: balance reservation (in price-time priority order for PRICE_TIME policy).
+        # Pass 2: balance reservation (in priority order for PRICE_TIME / PRICE_SCORE policies).
         if enforce_balances:
             if policy == "PRICE_TIME":
                 buy_candidates.sort(
@@ -182,10 +225,25 @@ class UniformCallAuctionKernel:
                         pair[1].intent_id,
                     )
                 )
+            elif policy == "PRICE_SCORE":
+                buy_candidates.sort(
+                    key=lambda pair: (
+                        -pair[1].price_tick,
+                        -pair[1].score,
+                        pair[1].intent_id,
+                    )
+                )
+                sell_candidates.sort(
+                    key=lambda pair: (
+                        pair[1].price_tick,
+                        -pair[1].score,
+                        pair[1].intent_id,
+                    )
+                )
             cash_committed: dict[str, int] = defaultdict(int)
             asset_committed: dict[str, int] = defaultdict(int)
             for intent, order in buy_candidates:
-                need_cash = order.price_tick * order.qty
+                need_cash = order.budget if order.budget > 0 else (order.price_tick * order.qty)
                 avail_cash = view.balance_of(intent.agent_id, cash_asset, 0)
                 if cash_committed[intent.agent_id] + need_cash > avail_cash:
                     rejected[intent.intent_id] = (intent, "insufficient_cash")
@@ -254,19 +312,63 @@ class UniformCallAuctionKernel:
                     best_price = p_cand
                     best_vol = vol
 
-            for i, p in enumerate(prices):
-                d_strict_i = demand[i + 1] if i + 1 < u_len else 0
-                s_strict_i = supply[i - 1] if i > 0 else 0
-                _evaluate(p, demand[i], supply[i], d_strict_i, s_strict_i)
-                # Open-interval projection quantized to tick_size: for every p in
-                # (prices[i], prices[i+1]), D(p) == D_strict(p) == demand[i+1]
-                # and S(p) == S_strict(p) == supply[i].
-                if i + 1 < u_len and prices[i] + 1 <= prices[i + 1] - 1:
-                    p_proj = _quantize_open_interval(
-                        prices[i] + 1, prices[i + 1] - 1, p_ref, tick_size
+            if budget_denominated and any(o.budget > 0 for o in buys):
+                prices = sorted({o.price_tick for o in buys} | {o.price_tick for o in sells})
+
+                def _demand_at(p_val: int, strict: bool) -> int:
+                    total_d = 0
+                    for o in buys:
+                        if (o.price_tick > p_val) if strict else (o.price_tick >= p_val):
+                            total_d += (o.budget // p_val) if o.budget > 0 else o.qty
+                    return total_d
+
+                def _supply_at(p_val: int, strict: bool) -> int:
+                    total_s = 0
+                    for o in sells:
+                        if (o.price_tick < p_val) if strict else (o.price_tick <= p_val):
+                            total_s += o.qty
+                    return total_s
+
+                u_len = len(prices)
+                for i, p in enumerate(prices):
+                    _evaluate(
+                        p,
+                        _demand_at(p, False),
+                        _supply_at(p, False),
+                        _demand_at(p, True),
+                        _supply_at(p, True),
                     )
-                    if p_proj is not None:
-                        _evaluate(p_proj, demand[i + 1], supply[i], demand[i + 1], supply[i])
+                    if i + 1 < u_len and prices[i] + 1 <= prices[i + 1] - 1:
+                        p_proj = _quantize_open_interval(
+                            prices[i] + 1, prices[i + 1] - 1, p_ref, tick_size
+                        )
+                        if p_proj is not None:
+                            _evaluate(
+                                p_proj,
+                                _demand_at(p_proj, False),
+                                _supply_at(p_proj, False),
+                                _demand_at(p_proj, True),
+                                _supply_at(p_proj, True),
+                            )
+
+                if best_price is not None and best_vol > 0:
+                    for o in buys:
+                        if o.budget > 0 and o.price_tick >= best_price:
+                            o.qty = o.budget // best_price
+            else:
+                for i, p in enumerate(prices):
+                    d_strict_i = demand[i + 1] if i + 1 < u_len else 0
+                    s_strict_i = supply[i - 1] if i > 0 else 0
+                    _evaluate(p, demand[i], supply[i], d_strict_i, s_strict_i)
+                    # Open-interval projection quantized to tick_size: for every p in
+                    # (prices[i], prices[i+1]), D(p) == D_strict(p) == demand[i+1]
+                    # and S(p) == S_strict(p) == supply[i].
+                    if i + 1 < u_len and prices[i] + 1 <= prices[i + 1] - 1:
+                        p_proj = _quantize_open_interval(
+                            prices[i] + 1, prices[i + 1] - 1, p_ref, tick_size
+                        )
+                        if p_proj is not None:
+                            _evaluate(p_proj, demand[i + 1], supply[i], demand[i + 1], supply[i])
 
             if best_price is not None and best_vol > 0:
                 for side_orders, is_buy in ((buys, True), (sells, False)):
@@ -288,6 +390,21 @@ class UniformCallAuctionKernel:
                                     o.logical_time,
                                     o.logical_seq,
                                     rng.u64("k3_pt_tie", view.tick, asset_id, o.intent_id),
+                                    o.intent_id,
+                                )
+                            )
+                            for o in marginal:
+                                if rem == 0:
+                                    break
+                                take = min(rem, o.qty)
+                                if take > 0:
+                                    fills[o.intent_id] = take
+                                    rem -= take
+                        elif policy == "PRICE_SCORE":
+                            marginal.sort(
+                                key=lambda o: (
+                                    -o.score,
+                                    rng.u64("k3_ps_tie", view.tick, asset_id, o.intent_id),
                                     o.intent_id,
                                 )
                             )

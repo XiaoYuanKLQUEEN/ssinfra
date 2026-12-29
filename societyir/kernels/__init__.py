@@ -1,4 +1,4 @@
-"""SocietyIR v1.1 Canonical Deterministic Resolution Kernels (K1..K11) & Combinators."""
+"""SocietyIR v1.2 Canonical Deterministic Resolution Kernels (K1..K14) & Combinators."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from societyir.kernels.auction_lob import (
     ContinuousLOBKernel,
     UniformCallAuctionKernel,
 )
+from societyir.kernels.balance_sheet import BalanceSheetKernel
+from societyir.kernels.cross_section import CrossSectionAggregateKernel
 from societyir.kernels.matching_rank_vote import (
     BilateralMatchingKernel,
     CollectiveChoiceKernel,
@@ -17,6 +19,7 @@ from societyir.kernels.matching_rank_vote import (
     FeedRankingExposureKernel,
 )
 from societyir.kernels.network_rewire import NetworkRewireKernel
+from societyir.kernels.posted_offer import PostedOfferKernel
 from societyir.kernels.protocol import (
     BoundedFixpointCombinator,
     FixpointOverflowError,
@@ -38,7 +41,7 @@ from societyir.kernels.sealed_bid import SealedBidAuctionKernel
 
 
 def create_default_registry() -> KernelRegistry:
-    """Create a fresh KernelRegistry pre-populated with all 11 canonical kernels (K1..K11)."""
+    """Create a fresh KernelRegistry pre-populated with all 14 canonical kernels (K1..K14)."""
     registry = KernelRegistry()
     for kernel in (
         FormulaBudgetedKernel(),       # K1:  std.formula_budgeted@1
@@ -52,6 +55,9 @@ def create_default_registry() -> KernelRegistry:
         SealedBidAuctionKernel(),      # K9:  std.auction.sealed_bid@1
         ProtocolFSMKernel(),           # K10: std.protocol.bargain@1
         NetworkRewireKernel(),         # K11: std.network.rewire@1
+        PostedOfferKernel(),           # K12: std.match.posted_offer@1
+        BalanceSheetKernel(),          # K13: std.finance.balance_sheet@1
+        CrossSectionAggregateKernel(), # K14: std.aggregate.cross_section@1
     ):
         registry.register(kernel)
     return registry
@@ -78,7 +84,7 @@ __all__ = [
     "ParallelCombinator",
     "GroupByCombinator",
     "BoundedFixpointCombinator",
-    # 11 Canonical Resolution Kernels (K1..K11)
+    # 14 Canonical Resolution Kernels (K1..K14)
     "FormulaBudgetedKernel",
     "CapacityAllocationKernel",
     "UniformCallAuctionKernel",
@@ -90,6 +96,9 @@ __all__ = [
     "SealedBidAuctionKernel",
     "ProtocolFSMKernel",
     "NetworkRewireKernel",
+    "PostedOfferKernel",
+    "BalanceSheetKernel",
+    "CrossSectionAggregateKernel",
     # Default Registry
     "DEFAULT_KERNEL_REGISTRY",
     "create_default_registry",

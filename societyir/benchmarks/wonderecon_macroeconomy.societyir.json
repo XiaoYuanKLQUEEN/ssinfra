@@ -1,0 +1,1268 @@
+{
+  "ir_version": "1.2",
+  "semantic_profile": {
+    "profile_id": "societyir.strict_conservation.v1.2",
+    "strict_conservation": true,
+    "allow_oracle": true,
+    "version": "1.2"
+  },
+  "metadata": {
+    "world_id": "wonderecon_macroeconomy_v12",
+    "title": "WonderEcon 156-Agent Monthly Macroeconomy (China 2010-2011 Rate-Hiking Cycle)",
+    "description": "Pure-JSON SocietyIR v1.2 port of WonderEcon: 156 agents (100 LF HH + 40 NLF HH + 10 necessity firms + 2 luxury firms + 2 commercial banks + 1 central bank + 1 government), 13 monthly ticks across China's 2010-2011 PBOC tightening cycle (ticks {0,6,9,10,12}), 6 sequential macroeconomic phases executed via intra-tick clock.stages, canonical kernels K3/K12/K13/K14, exact integer double-entry conservation, and Phase-3 declarative clamping.",
+    "domain": "A",
+    "version": "1.2.0",
+    "authors": ["SocietyIR Research Group"],
+    "tags": ["macroeconomics", "WonderEcon", "SocietyIR-v1.2", "K3", "K12", "K13", "K14", "rate-hiking-cycle"],
+    "root_seed": 201010,
+    "determinism_level": "R2_SEEDED_REEXEC",
+    "fixed_point_scale": {
+      "cash": 2,
+      "goods_necessity": 0,
+      "goods_luxury": 0,
+      "stock_necessity": 0,
+      "stock_luxury": 0
+    },
+    "system_accounts": [
+      "@treasury",
+      "@sink",
+      "@escrow",
+      "@tax_pool",
+      "@external_source",
+      "@external_sink",
+      "@production_mint"
+    ]
+  },
+  "types": {
+    "cash": {
+      "name": "cash",
+      "kind": "fixed",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "min_value": 0
+    },
+    "goods_unit": {
+      "name": "goods_unit",
+      "kind": "count",
+      "unit": "unit",
+      "scale": 0,
+      "min_value": 0
+    },
+    "share_unit": {
+      "name": "share_unit",
+      "kind": "count",
+      "unit": "share",
+      "scale": 0,
+      "min_value": 0
+    },
+    "bp": {
+      "name": "bp",
+      "kind": "bp",
+      "unit": "bp",
+      "scale": 0
+    }
+  },
+  "resources": {
+    "cash": {
+      "name": "cash",
+      "asset": "cash",
+      "kind": "CONSERVED",
+      "unit": "CNY_cent",
+      "scale": 2,
+      "allow_negative": false,
+      "system_accounts": {
+        "@treasury": 0,
+        "@tax_pool": 0,
+        "@sink": 0
+      }
+    },
+    "goods_necessity": {
+      "name": "goods_necessity",
+      "asset": "goods_necessity",
+      "kind": "CONSERVED",
+      "unit": "unit",
+      "scale": 0,
+      "allow_negative": false,
+      "system_accounts": {
+        "@production_mint": 0
+      }
+    },
+    "goods_luxury": {
+      "name": "goods_luxury",
+      "asset": "goods_luxury",
+      "kind": "CONSERVED",
+      "unit": "unit",
+      "scale": 0,
+      "allow_negative": false,
+      "system_accounts": {
+        "@production_mint": 0
+      }
+    },
+    "stock_necessity": {
+      "name": "stock_necessity",
+      "asset": "stock_necessity",
+      "kind": "CONSERVED",
+      "unit": "share",
+      "scale": 0,
+      "allow_negative": false
+    },
+    "stock_luxury": {
+      "name": "stock_luxury",
+      "asset": "stock_luxury",
+      "kind": "CONSERVED",
+      "unit": "share",
+      "scale": 0,
+      "allow_negative": false
+    }
+  },
+  "public_state": {
+    "policy_rate_bp": 500,
+    "loan_rate_bp": 500,
+    "deposit_rate_bp": 225,
+    "mortgage_rate_bp": 520,
+    "clearing_price:stock_necessity": 300,
+    "clearing_price:stock_luxury": 440,
+    "clearing_volume:stock_necessity": 0,
+    "clearing_volume:stock_luxury": 0,
+    "avg_price:goods_necessity": 100,
+    "avg_price:goods_luxury": 450,
+    "cpi_proxy": 205,
+    "inflation_bp": 0,
+    "employment_rate_bp": 9000,
+    "unemployment_rate_bp": 1000,
+    "gdp_proxy": 50000,
+    "real_output_total": 1000,
+    "goods_sales_total": 40000,
+    "total_loans": 0,
+    "total_deposits": 0,
+    "loan_volume_last": 0,
+    "deposit_flow_last": 0,
+    "avg_loan_rate_bp": 500,
+    "avg_deposit_rate_bp": 225,
+    "total_output:goods_necessity": 0,
+    "total_output:goods_luxury": 0,
+    "total_rnd_spend": 0,
+    "stock_price_index": 370,
+    "contracts_bootstrapped": false,
+    "vat_collected_total": 0
+  },
+  "population": {
+    "mode": "exact_quota_stratified",
+    "size": 156,
+    "total_agents": 156,
+    "roles": {
+      "hh_lf": { "role_id": "hh_lf", "name": "Labor-Force Household" },
+      "hh_nlf": { "role_id": "hh_nlf", "name": "Non-Labor-Force Household" },
+      "firm_nec": { "role_id": "firm_nec", "name": "Necessity Firm" },
+      "firm_lux": { "role_id": "firm_lux", "name": "Luxury Firm" },
+      "bank": { "role_id": "bank", "name": "Commercial Bank", "is_hub": true },
+      "central_bank": { "role_id": "central_bank", "name": "Central Bank", "is_hub": true },
+      "government": { "role_id": "government", "name": "Government", "is_hub": true }
+    },
+    "strata": [
+      {
+        "name": "hh_lf",
+        "role": "hh_lf",
+        "prefix": "hh_lf",
+        "weight": 100,
+        "attributes": {
+          "employed": false,
+          "employer_id": "",
+          "wage": 0,
+          "wealth_level": 3,
+          "period_income": 0,
+          "period_spending": 0,
+          "debt_total": 0,
+          "deposit_total": 0,
+          "initial_mortgage_principal": 120000,
+          "initial_mortgage_rate_bp": 520,
+          "initial_mortgage_ticks": 36,
+          "initial_deposit_principal": 10000,
+          "initial_deposit_rate_bp": 225
+        },
+        "ledgers": {
+          "cash": 85000,
+          "stock_necessity": 30,
+          "stock_luxury": 15,
+          "goods_necessity": 0,
+          "goods_luxury": 0
+        }
+      },
+      {
+        "name": "hh_nlf",
+        "role": "hh_nlf",
+        "prefix": "hh_nlf",
+        "weight": 40,
+        "attributes": {
+          "employed": false,
+          "employer_id": "",
+          "wage": 0,
+          "wealth_level": 3,
+          "period_income": 0,
+          "period_spending": 0,
+          "debt_total": 0,
+          "deposit_total": 0,
+          "initial_mortgage_principal": 60000,
+          "initial_mortgage_rate_bp": 520,
+          "initial_mortgage_ticks": 36,
+          "initial_deposit_principal": 18000,
+          "initial_deposit_rate_bp": 225
+        },
+        "ledgers": {
+          "cash": 95000,
+          "stock_necessity": 40,
+          "stock_luxury": 25,
+          "goods_necessity": 0,
+          "goods_luxury": 0
+        }
+      },
+      {
+        "name": "firm_nec",
+        "role": "firm_nec",
+        "prefix": "firm_nec",
+        "weight": 10,
+        "attributes": {
+          "sector": "necessity",
+          "goods_asset": "goods_necessity",
+          "ppw_scaled": 180000,
+          "posted_price": 100,
+          "base_price": 100,
+          "wage": 3200,
+          "scale_level": 3,
+          "profit_rank": 5,
+          "profit_rate_rank": 5,
+          "period_revenue": 0,
+          "period_cost": 0,
+          "period_profit": 0,
+          "profit_rate_bp": 0,
+          "last_rnd_tick": -10,
+          "last_output": 100,
+          "headcount": 0,
+          "initial_loan_principal": 50000,
+          "initial_loan_rate_bp": 500,
+          "initial_loan_ticks": 18
+        },
+        "ledgers": {
+          "cash": 600000,
+          "goods_necessity": 1200,
+          "goods_luxury": 0,
+          "stock_necessity": 0,
+          "stock_luxury": 0
+        }
+      },
+      {
+        "name": "firm_lux",
+        "role": "firm_lux",
+        "prefix": "firm_lux",
+        "weight": 2,
+        "attributes": {
+          "sector": "luxury",
+          "goods_asset": "goods_luxury",
+          "ppw_scaled": 120000,
+          "posted_price": 450,
+          "base_price": 450,
+          "wage": 4200,
+          "scale_level": 4,
+          "profit_rank": 3,
+          "profit_rate_rank": 3,
+          "period_revenue": 0,
+          "period_cost": 0,
+          "period_profit": 0,
+          "profit_rate_bp": 0,
+          "last_rnd_tick": -10,
+          "last_output": 60,
+          "headcount": 0,
+          "initial_loan_principal": 80000,
+          "initial_loan_rate_bp": 500,
+          "initial_loan_ticks": 18
+        },
+        "ledgers": {
+          "cash": 900000,
+          "goods_necessity": 0,
+          "goods_luxury": 400,
+          "stock_necessity": 0,
+          "stock_luxury": 0
+        }
+      },
+      {
+        "name": "bank",
+        "role": "bank",
+        "prefix": "bank",
+        "weight": 2,
+        "attributes": {
+          "loan_pool_limit": 2000000,
+          "term_ticks": 12
+        },
+        "ledgers": {
+          "cash": 25000000,
+          "goods_necessity": 0,
+          "goods_luxury": 0,
+          "stock_necessity": 0,
+          "stock_luxury": 0
+        }
+      },
+      {
+        "name": "central_bank",
+        "role": "central_bank",
+        "prefix": "cb",
+        "weight": 1,
+        "attributes": {
+          "role_tag": "pboc"
+        },
+        "ledgers": {
+          "cash": 1000000,
+          "goods_necessity": 0,
+          "goods_luxury": 0,
+          "stock_necessity": 0,
+          "stock_luxury": 0
+        }
+      },
+      {
+        "name": "government",
+        "role": "government",
+        "prefix": "gov",
+        "weight": 1,
+        "attributes": {
+          "role_tag": "fiscal"
+        },
+        "ledgers": {
+          "cash": 1000000,
+          "goods_necessity": 0,
+          "goods_luxury": 0,
+          "stock_necessity": 0,
+          "stock_luxury": 0
+        }
+      }
+    ],
+    "attribute_dag": [
+      {
+        "name": "beta_bp",
+        "parent": "role",
+        "kind": "fixed_bp",
+        "mean_bp": 10000,
+        "std_bp": 1800,
+        "min_bp": 6500,
+        "max_bp": 14000,
+        "by_parent": {
+          "hh_lf": { "mean_bp": 10000, "std_bp": 1800, "min_bp": 6500, "max_bp": 14000 },
+          "hh_nlf": { "mean_bp": 9500, "std_bp": 1500, "min_bp": 6500, "max_bp": 13500 },
+          "firm_nec": { "mean_bp": 11000, "std_bp": 1600, "min_bp": 7500, "max_bp": 14500 },
+          "firm_lux": { "mean_bp": 11500, "std_bp": 1600, "min_bp": 7500, "max_bp": 14500 },
+          "bank": { "mean_bp": 10000, "std_bp": 500, "min_bp": 9000, "max_bp": 11000 }
+        }
+      },
+      {
+        "name": "bank_spread_bp",
+        "parent": "role",
+        "kind": "uniform_int",
+        "min": 0,
+        "max": 0,
+        "by_parent": {
+          "bank": { "min": 0, "max": 25 }
+        }
+      },
+      {
+        "name": "firm_price_jitter_bp",
+        "parent": "role",
+        "kind": "uniform_int",
+        "min": 0,
+        "max": 0,
+        "by_parent": {
+          "firm_nec": { "min": -300, "max": 300 },
+          "firm_lux": { "min": -400, "max": 400 }
+        }
+      }
+    ]
+  },
+  "clock": {
+    "unit": "month",
+    "total_ticks": 13,
+    "max_microsteps": 32,
+    "stages": [
+      {
+        "stage_id": "policy",
+        "active_roles": ["central_bank", "government"],
+        "decisions": ["cb_policy_dec", "gov_fiscal_dec"],
+        "institutions": ["inst_policy_fiscal"],
+        "description": "Stage 1: CB liquidity injection & Gov transfer ratio (clamped)."
+      },
+      {
+        "stage_id": "settlement_and_ranking",
+        "active_roles": [],
+        "institutions": ["inst_balance_sheet", "inst_cross_section_s2"],
+        "description": "Stage 2: PIT/CIT, deposit interest, loan & mortgage annuity accrual, safety-net, quintiles & profit ranks."
+      },
+      {
+        "stage_id": "loan_market",
+        "active_roles": ["firm_nec", "firm_lux", "bank"],
+        "decisions": ["firm_loan_dec", "bank_loan_dec"],
+        "institutions": ["inst_loan_market"],
+        "description": "Stage 3: Posted-offer bank loan market with KT loss-aversion + priority by beta."
+      },
+      {
+        "stage_id": "labor_market",
+        "active_roles": ["hh_lf", "firm_nec", "firm_lux"],
+        "decisions": ["hh_labor_dec", "firm_labor_dec"],
+        "institutions": ["inst_labor_market"],
+        "description": "Stage 4a: Posted-offer labor market matching LF workers to firm openings."
+      },
+      {
+        "stage_id": "production_rnd",
+        "active_roles": ["firm_nec", "firm_lux"],
+        "decisions": ["firm_prod_dec"],
+        "institutions": ["inst_production_rnd"],
+        "description": "Stage 4b: Exog +1% ppw every 6 ticks, R&D 3-tick cooldown +2% ppw + bonus, lowest-beta layoffs, payroll, @production_mint."
+      },
+      {
+        "stage_id": "goods_necessity",
+        "active_roles": ["hh_lf", "hh_nlf"],
+        "decisions": ["hh_nec_dec"],
+        "institutions": ["inst_goods_necessity"],
+        "description": "Stage 5a: Necessity goods posted-offer clearing with 10% VAT."
+      },
+      {
+        "stage_id": "goods_luxury",
+        "active_roles": ["hh_lf", "hh_nlf"],
+        "decisions": ["hh_lux_dec"],
+        "institutions": ["inst_goods_luxury"],
+        "description": "Stage 5b: Luxury goods posted-offer clearing with 10% VAT."
+      },
+      {
+        "stage_id": "stock_necessity",
+        "active_roles": ["hh_lf", "hh_nlf"],
+        "decisions": ["hh_stock_nec_dec"],
+        "institutions": ["inst_stock_necessity"],
+        "description": "Stage 6a: Necessity equity uniform call auction (PRICE_SCORE by beta, budget-denominated buys)."
+      },
+      {
+        "stage_id": "stock_luxury",
+        "active_roles": ["hh_lf", "hh_nlf"],
+        "decisions": ["hh_stock_lux_dec"],
+        "institutions": ["inst_stock_luxury"],
+        "description": "Stage 6b: Luxury equity uniform call auction (PRICE_SCORE by beta, budget-denominated buys)."
+      },
+      {
+        "stage_id": "deposit_and_macro",
+        "active_roles": ["hh_lf", "hh_nlf", "bank"],
+        "decisions": ["hh_dep_dec", "bank_dep_dec"],
+        "institutions": ["inst_deposit_market", "inst_macro_refresh"],
+        "description": "Stage 6c: Deposit market (higher-is-better prospect softmax) + macro aggregate refresh."
+      }
+    ]
+  },
+  "intents": {
+    "cb_policy": {
+      "intent_type": "cb_policy",
+      "allowed_roles": ["central_bank"],
+      "fields": {
+        "liquidity_bp": { "type": "int", "required": true }
+      }
+    },
+    "gov_fiscal": {
+      "intent_type": "gov_fiscal",
+      "allowed_roles": ["government"],
+      "fields": {
+        "redistribution_bp": { "type": "int", "required": true }
+      }
+    },
+    "loan_order": {
+      "intent_type": "loan_order",
+      "allowed_roles": ["firm_nec", "firm_lux", "bank"],
+      "fields": {
+        "side": { "type": "str", "required": true },
+        "amount": { "type": "int" },
+        "price": { "type": "int" },
+        "rate_bp": { "type": "int" },
+        "pool_limit": { "type": "int" },
+        "term_ticks": { "type": "int" }
+      }
+    },
+    "labor_order": {
+      "intent_type": "labor_order",
+      "allowed_roles": ["hh_lf", "firm_nec", "firm_lux"],
+      "fields": {
+        "side": { "type": "str", "required": true },
+        "wage": { "type": "int" },
+        "price": { "type": "int" },
+        "openings": { "type": "int" }
+      }
+    },
+    "prod_plan": {
+      "intent_type": "prod_plan",
+      "allowed_roles": ["firm_nec", "firm_lux"],
+      "fields": {
+        "target_headcount": { "type": "int", "required": true },
+        "rnd_invest": { "type": "bool", "required": true },
+        "posted_price": { "type": "int", "required": true }
+      }
+    },
+    "goods_order": {
+      "intent_type": "goods_order",
+      "allowed_roles": ["hh_lf", "hh_nlf"],
+      "fields": {
+        "side": { "type": "str", "required": true },
+        "qty": { "type": "int", "required": true },
+        "budget": { "type": "int", "required": true }
+      }
+    },
+    "stock_order": {
+      "intent_type": "stock_order",
+      "allowed_roles": ["hh_lf", "hh_nlf"],
+      "fields": {
+        "side": { "type": "str", "required": true },
+        "price_tick": { "type": "int", "required": true },
+        "qty": { "type": "int" },
+        "budget": { "type": "int" }
+      }
+    },
+    "deposit_order": {
+      "intent_type": "deposit_order",
+      "allowed_roles": ["hh_lf", "hh_nlf", "bank"],
+      "fields": {
+        "side": { "type": "str", "required": true },
+        "amount": { "type": "int" },
+        "price": { "type": "int" },
+        "rate_bp": { "type": "int" }
+      }
+    }
+  },
+  "constraints": {
+    "hard": [
+      {
+        "id": "cb_liquidity_clamp",
+        "kind": "hard",
+        "roles": ["central_bank"],
+        "intent_types": ["cb_policy"],
+        "field": "liquidity_bp",
+        "expr": "intent.liquidity_bp >= -200 and intent.liquidity_bp <= 200",
+        "min_expr": "-200",
+        "max_expr": "200",
+        "on_violation": "clamp"
+      },
+      {
+        "id": "gov_redistribution_clamp",
+        "kind": "hard",
+        "roles": ["government"],
+        "intent_types": ["gov_fiscal"],
+        "field": "redistribution_bp",
+        "expr": "intent.redistribution_bp >= 10200 and intent.redistribution_bp <= 10800",
+        "min_expr": "10200",
+        "max_expr": "10800",
+        "on_violation": "clamp"
+      }
+    ]
+  },
+  "decisions": {
+    "cb_policy_dec": {
+      "decision_id": "cb_policy_dec",
+      "role": "central_bank",
+      "allowed_intents": ["cb_policy"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "cb_set_liquidity",
+            "intent_type": "cb_policy",
+            "payload": {
+              "liquidity_bp": {
+                "expr": "150 if public.policy_rate_bp < 560 else -120"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "gov_fiscal_dec": {
+      "decision_id": "gov_fiscal_dec",
+      "role": "government",
+      "allowed_intents": ["gov_fiscal"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "gov_transfer_rule",
+            "intent_type": "gov_fiscal",
+            "payload": {
+              "redistribution_bp": {
+                "expr": "10650 if public.employment_rate_bp < 8500 else 10400"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "firm_loan_dec": {
+      "decision_id": "firm_loan_dec",
+      "roles": ["firm_nec", "firm_lux"],
+      "allowed_intents": ["loan_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "borrow_working_capital",
+            "intent_type": "loan_order",
+            "payload": {
+              "side": "SEEK",
+              "amount": {
+                "expr": "max(5000, mul_bp(80000, clamp(10000 - (public.loan_rate_bp - 500) * 45, 2500, 11000)))"
+              },
+              "term_ticks": 12,
+              "ref_price": { "expr": "public.loan_rate_bp" }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "bank_loan_dec": {
+      "decision_id": "bank_loan_dec",
+      "role": "bank",
+      "allowed_intents": ["loan_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "post_loan_offer",
+            "intent_type": "loan_order",
+            "payload": {
+              "side": "POST",
+              "price": { "expr": "public.loan_rate_bp + self.bank_spread_bp" },
+              "rate_bp": { "expr": "public.loan_rate_bp + self.bank_spread_bp" },
+              "pool_limit": {
+                "expr": "max(150000, 1800000 - max(0, public.loan_rate_bp - 500) * 7500)"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "hh_labor_dec": {
+      "decision_id": "hh_labor_dec",
+      "role": "hh_lf",
+      "allowed_intents": ["labor_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "apply_job",
+            "intent_type": "labor_order",
+            "payload": {
+              "side": "SEEK",
+              "ref_price": 3200
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "firm_labor_dec": {
+      "decision_id": "firm_labor_dec",
+      "roles": ["firm_nec", "firm_lux"],
+      "allowed_intents": ["labor_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "post_job_openings",
+            "intent_type": "labor_order",
+            "payload": {
+              "side": "POST",
+              "wage": { "expr": "self.wage" },
+              "price": { "expr": "self.wage" },
+              "openings": {
+                "expr": "max(0, (8 if public.loan_rate_bp < 560 else 6) - self.headcount)"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "firm_prod_dec": {
+      "decision_id": "firm_prod_dec",
+      "roles": ["firm_nec", "firm_lux"],
+      "allowed_intents": ["prod_plan"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "run_production",
+            "intent_type": "prod_plan",
+            "payload": {
+              "target_headcount": {
+                "expr": "8 if public.loan_rate_bp < 560 else (7 if public.loan_rate_bp < 640 else 6)"
+              },
+              "rnd_invest": {
+                "expr": "public.loan_rate_bp < 590 and self.cash > 25000"
+              },
+              "posted_price": {
+                "expr": "max(10, mul_bp(self.base_price, clamp(10000 + self.firm_price_jitter_bp + (300 + tick * 120 if public.loan_rate_bp < 560 else 1000 - (public.loan_rate_bp - 560) * 4), 9200, 12500)))"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "hh_nec_dec": {
+      "decision_id": "hh_nec_dec",
+      "roles": ["hh_lf", "hh_nlf"],
+      "allowed_intents": ["goods_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "buy_necessity",
+            "intent_type": "goods_order",
+            "payload": {
+              "side": "BUY",
+              "qty": {
+                "expr": "clamp(6 - max(0, (public.deposit_rate_bp - 235) // 60), 2, 7)"
+              },
+              "budget": {
+                "expr": "max(0, mul_bp(self.cash, 3500))"
+              },
+              "ref_price": { "expr": "public['avg_price:goods_necessity']" }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "hh_lux_dec": {
+      "decision_id": "hh_lux_dec",
+      "roles": ["hh_lf", "hh_nlf"],
+      "allowed_intents": ["goods_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "buy_luxury",
+            "intent_type": "goods_order",
+            "payload": {
+              "side": "BUY",
+              "qty": {
+                "expr": "2 if public.deposit_rate_bp < 270 and self.cash > 1500 else (1 if self.cash > 800 else 0)"
+              },
+              "budget": {
+                "expr": "max(0, mul_bp(self.cash, 2500))"
+              },
+              "ref_price": { "expr": "public['avg_price:goods_luxury']" }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "hh_stock_nec_dec": {
+      "decision_id": "hh_stock_nec_dec",
+      "roles": ["hh_lf", "hh_nlf"],
+      "allowed_intents": ["stock_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "buy_stock_nec",
+            "intent_type": "stock_order",
+            "payload": {
+              "side": "BUY",
+              "price_tick": {
+                "expr": "clamp(mul_bp(150000 // max(100, public.deposit_rate_bp + 250), clamp(10000 + (self.beta_bp - 10000) // 8, 8500, 11500)), 100, 600)"
+              },
+              "budget": {
+                "expr": "max(400, mul_bp(self.cash, 1800))"
+              }
+            }
+          },
+          {
+            "action_id": "sell_stock_nec",
+            "intent_type": "stock_order",
+            "payload": {
+              "side": "SELL",
+              "price_tick": {
+                "expr": "clamp(mul_bp(146000 // max(100, public.deposit_rate_bp + 250), clamp(10000 - (10000 - self.beta_bp) // 10, 8500, 11500)), 100, 600)"
+              },
+              "qty": {
+                "expr": "max(1, min(3, self.stock_necessity))"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": {
+          "op": "std.value.additive@1",
+          "terms": [
+            {
+              "expr": "1 if (candidate.payload.side == 'BUY' and self.beta_bp >= 9800 and self.cash >= 1000) or (candidate.payload.side == 'SELL' and self.beta_bp < 9800 and self.stock_necessity >= 1) else 0",
+              "weight": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "hh_stock_lux_dec": {
+      "decision_id": "hh_stock_lux_dec",
+      "roles": ["hh_lf", "hh_nlf"],
+      "allowed_intents": ["stock_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "buy_stock_lux",
+            "intent_type": "stock_order",
+            "payload": {
+              "side": "BUY",
+              "price_tick": {
+                "expr": "clamp(mul_bp(240000 // max(100, public.deposit_rate_bp + 300), clamp(10000 + (self.beta_bp - 10000) // 8, 8500, 11500)), 150, 800)"
+              },
+              "budget": {
+                "expr": "max(600, mul_bp(self.cash, 1500))"
+              }
+            }
+          },
+          {
+            "action_id": "sell_stock_lux",
+            "intent_type": "stock_order",
+            "payload": {
+              "side": "SELL",
+              "price_tick": {
+                "expr": "clamp(mul_bp(234000 // max(100, public.deposit_rate_bp + 300), clamp(10000 - (10000 - self.beta_bp) // 10, 8500, 11500)), 150, 800)"
+              },
+              "qty": {
+                "expr": "max(1, min(2, self.stock_luxury))"
+              }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": {
+          "op": "std.value.additive@1",
+          "terms": [
+            {
+              "expr": "1 if (candidate.payload.side == 'BUY' and self.beta_bp >= 9800 and self.cash >= 1000) or (candidate.payload.side == 'SELL' and self.beta_bp < 9800 and self.stock_luxury >= 1) else 0",
+              "weight": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "hh_dep_dec": {
+      "decision_id": "hh_dep_dec",
+      "roles": ["hh_lf", "hh_nlf"],
+      "allowed_intents": ["deposit_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "deposit_residual_cash",
+            "intent_type": "deposit_order",
+            "payload": {
+              "side": "SEEK",
+              "amount": {
+                "expr": "max(0, mul_bp(self.cash, clamp(150 + max(0, public.deposit_rate_bp - 220) * 18, 100, 3500)))"
+              },
+              "ref_price": { "expr": "public.deposit_rate_bp" }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    },
+    "bank_dep_dec": {
+      "decision_id": "bank_dep_dec",
+      "role": "bank",
+      "allowed_intents": ["deposit_order"],
+      "action_space": {
+        "generator": "static_list",
+        "candidates": [
+          {
+            "action_id": "post_deposit_rate",
+            "intent_type": "deposit_order",
+            "payload": {
+              "side": "POST",
+              "price": { "expr": "public.deposit_rate_bp + self.bank_spread_bp" },
+              "rate_bp": { "expr": "public.deposit_rate_bp + self.bank_spread_bp" }
+            }
+          }
+        ]
+      },
+      "strategy": {
+        "op": "std.choice.argmax@1",
+        "input": { "op": "std.value.additive@1", "terms": [] }
+      }
+    }
+  },
+  "institutions": {
+    "inst_policy_fiscal": {
+      "institution_id": "inst_policy_fiscal",
+      "kernel": "std.finance.balance_sheet@1",
+      "intent_types": ["cb_policy", "gov_fiscal"],
+      "resource_scope": ["cash"],
+      "params": {
+        "mode": "fiscal_transfer",
+        "cash_asset": "cash",
+        "tax_account": "@tax_pool",
+        "treasury_account": "@treasury",
+        "hh_share_bp": 8500,
+        "hh_role_weights": { "hh_nlf": 2, "hh_lf": 1 },
+        "firm_weight_field": "scale_level",
+        "base_transfer_pool": 40000,
+        "redistribution_bp": 10500
+      }
+    },
+    "inst_balance_sheet": {
+      "institution_id": "inst_balance_sheet",
+      "kernel": "std.finance.balance_sheet@1",
+      "intent_types": [],
+      "resource_scope": ["cash"],
+      "params": {
+        "mode": "contract_accrual",
+        "cash_asset": "cash",
+        "tax_account": "@tax_pool",
+        "treasury_account": "@treasury",
+        "periods_per_year": 12,
+        "pit_bp": 1000,
+        "cit_bp": 2500,
+        "hh_roles": ["hh_lf", "hh_nlf"],
+        "firm_roles": ["firm_nec", "firm_lux"],
+        "mortgage_rate_key": "mortgage_rate_bp",
+        "deposit_rate_key": "deposit_rate_bp",
+        "bootstrap_from_attrs": true,
+        "rollover_on_shortfall": true,
+        "reset_period_flows": true,
+        "safety_net_floor": { "hh_lf": 1000, "hh_nlf": 1000 }
+      }
+    },
+    "inst_cross_section_s2": {
+      "institution_id": "inst_cross_section_s2",
+      "kernel": "std.aggregate.cross_section@1",
+      "intent_types": [],
+      "params": {
+        "cash_asset": "cash",
+        "lf_roles": ["hh_lf"],
+        "nlf_roles": ["hh_nlf"],
+        "firm_roles": ["firm_nec", "firm_lux"],
+        "bank_roles": ["bank"],
+        "stock_assets": ["stock_necessity", "stock_luxury"],
+        "goods_assets": ["goods_necessity", "goods_luxury"],
+        "compute_macro": false
+      }
+    },
+    "inst_loan_market": {
+      "institution_id": "inst_loan_market",
+      "kernel": "std.match.posted_offer@1",
+      "intent_types": ["loan_order"],
+      "resource_scope": ["cash"],
+      "params": {
+        "market_id": "loans",
+        "cash_asset": "cash",
+        "price_direction": "lower_is_better",
+        "loss_aversion": 2.25,
+        "softmax_beta_bp": 10000,
+        "fill_policy": "pool_all_or_nothing",
+        "provider_priority_field": "beta_bp",
+        "reserve_ratio_bp": 1000,
+        "max_rounds": 4,
+        "term_ticks": 12,
+        "contract_kind": "loan",
+        "volume_metric_key": "loan_volume_last",
+        "turnover_metric_key": "loan_turnover_last",
+        "price_metric_key": "loan_clearing_rate_bp"
+      }
+    },
+    "inst_labor_market": {
+      "institution_id": "inst_labor_market",
+      "kernel": "std.match.posted_offer@1",
+      "intent_types": ["labor_order"],
+      "resource_scope": ["cash"],
+      "params": {
+        "market_id": "labor",
+        "cash_asset": "cash",
+        "price_direction": "higher_is_better",
+        "loss_aversion": 2.25,
+        "softmax_beta_bp": 10000,
+        "fill_policy": "unit_slot",
+        "provider_priority_field": "beta_bp",
+        "max_rounds": 4,
+        "contract_kind": "employment",
+        "pay_immediately": false,
+        "volume_metric_key": "hires_last",
+        "price_metric_key": "avg_wage_hired"
+      }
+    },
+    "inst_production_rnd": {
+      "institution_id": "inst_production_rnd",
+      "kernel": "std.finance.balance_sheet@1",
+      "intent_types": ["prod_plan"],
+      "resource_scope": ["cash", "goods_necessity", "goods_luxury"],
+      "params": {
+        "mode": "production_rnd",
+        "cash_asset": "cash",
+        "mint_account": "@production_mint",
+        "rnd_sink_account": "@sink",
+        "firm_roles": ["firm_nec", "firm_lux"],
+        "ppw_scale": 10000,
+        "exog_growth_interval": 6,
+        "exog_growth_bp": 100,
+        "rnd_cooldown_ticks": 3,
+        "rnd_growth_bp": 200,
+        "rnd_cost": 8000,
+        "layoff_score_field": "beta_bp",
+        "bonus_weight_field": "beta_bp"
+      }
+    },
+    "inst_goods_necessity": {
+      "institution_id": "inst_goods_necessity",
+      "kernel": "std.match.posted_offer@1",
+      "intent_types": ["goods_order"],
+      "resource_scope": ["cash", "goods_necessity"],
+      "params": {
+        "market_id": "goods_necessity",
+        "cash_asset": "cash",
+        "goods_asset": "goods_necessity",
+        "price_direction": "lower_is_better",
+        "loss_aversion": 2.25,
+        "brand_weight_bp": 1500,
+        "fill_policy": "budget_all_or_nothing",
+        "provider_priority_field": "beta_bp",
+        "provider_role": "firm_nec",
+        "provider_price_field": "posted_price",
+        "vat_bp": 1000,
+        "vat_account": "@tax_pool",
+        "vat_payer": "seller",
+        "max_rounds": 4,
+        "price_metric_key": "avg_price:goods_necessity",
+        "volume_metric_key": "market_volume:goods_necessity",
+        "turnover_metric_key": "market_turnover:goods_necessity"
+      }
+    },
+    "inst_goods_luxury": {
+      "institution_id": "inst_goods_luxury",
+      "kernel": "std.match.posted_offer@1",
+      "intent_types": ["goods_order"],
+      "resource_scope": ["cash", "goods_luxury"],
+      "params": {
+        "market_id": "goods_luxury",
+        "cash_asset": "cash",
+        "goods_asset": "goods_luxury",
+        "price_direction": "lower_is_better",
+        "loss_aversion": 2.25,
+        "brand_weight_bp": 3000,
+        "fill_policy": "budget_all_or_nothing",
+        "provider_priority_field": "beta_bp",
+        "provider_role": "firm_lux",
+        "provider_price_field": "posted_price",
+        "vat_bp": 1000,
+        "vat_account": "@tax_pool",
+        "vat_payer": "seller",
+        "max_rounds": 4,
+        "price_metric_key": "avg_price:goods_luxury",
+        "volume_metric_key": "market_volume:goods_luxury",
+        "turnover_metric_key": "market_turnover:goods_luxury"
+      }
+    },
+    "inst_stock_necessity": {
+      "institution_id": "inst_stock_necessity",
+      "kernel": "std.auction.uniform_call@1",
+      "intent_types": ["stock_order"],
+      "resource_scope": ["cash", "stock_necessity"],
+      "params": {
+        "asset_id": "stock_necessity",
+        "cash_asset": "cash",
+        "allocation_policy": "PRICE_SCORE",
+        "score_field": "beta_bp",
+        "budget_denominated": true,
+        "enforce_balances": true,
+        "p_min": 50,
+        "p_max": 1000,
+        "tick_size": 1
+      }
+    },
+    "inst_stock_luxury": {
+      "institution_id": "inst_stock_luxury",
+      "kernel": "std.auction.uniform_call@1",
+      "intent_types": ["stock_order"],
+      "resource_scope": ["cash", "stock_luxury"],
+      "params": {
+        "asset_id": "stock_luxury",
+        "cash_asset": "cash",
+        "allocation_policy": "PRICE_SCORE",
+        "score_field": "beta_bp",
+        "budget_denominated": true,
+        "enforce_balances": true,
+        "p_min": 50,
+        "p_max": 1200,
+        "tick_size": 1
+      }
+    },
+    "inst_deposit_market": {
+      "institution_id": "inst_deposit_market",
+      "kernel": "std.match.posted_offer@1",
+      "intent_types": ["deposit_order"],
+      "resource_scope": ["cash"],
+      "params": {
+        "market_id": "deposits",
+        "cash_asset": "cash",
+        "price_direction": "higher_is_better",
+        "loss_aversion": 2.25,
+        "softmax_beta_bp": 10000,
+        "fill_policy": "uncapped_deposit",
+        "provider_priority_field": "beta_bp",
+        "contract_kind": "deposit",
+        "max_rounds": 2,
+        "volume_metric_key": "deposit_flow_last",
+        "turnover_metric_key": "deposit_turnover_last",
+        "price_metric_key": "deposit_clearing_rate_bp"
+      }
+    },
+    "inst_macro_refresh": {
+      "institution_id": "inst_macro_refresh",
+      "kernel": "std.aggregate.cross_section@1",
+      "intent_types": [],
+      "params": {
+        "cash_asset": "cash",
+        "lf_roles": ["hh_lf"],
+        "nlf_roles": ["hh_nlf"],
+        "firm_roles": ["firm_nec", "firm_lux"],
+        "bank_roles": ["bank"],
+        "stock_assets": ["stock_necessity", "stock_luxury"],
+        "goods_assets": ["goods_necessity", "goods_luxury"],
+        "cpi_weights": { "goods_necessity": 7000, "goods_luxury": 3000 },
+        "compute_macro": true
+      }
+    }
+  },
+  "events": [
+    {
+      "event_id": "pboc_hike_tick_0",
+      "kind": "emit",
+      "topic": "public_patch",
+      "tick": 0,
+      "payload": {
+        "public_state": {
+          "policy_rate_bp": 510,
+          "loan_rate_bp": 510,
+          "deposit_rate_bp": 235,
+          "mortgage_rate_bp": 530
+        }
+      }
+    },
+    {
+      "event_id": "pboc_hike_tick_6",
+      "kind": "emit",
+      "topic": "public_patch",
+      "tick": 6,
+      "payload": {
+        "public_state": {
+          "policy_rate_bp": 600,
+          "loan_rate_bp": 600,
+          "deposit_rate_bp": 300,
+          "mortgage_rate_bp": 620
+        }
+      }
+    },
+    {
+      "event_id": "pboc_hike_tick_9",
+      "kind": "emit",
+      "topic": "public_patch",
+      "tick": 9,
+      "payload": {
+        "public_state": {
+          "policy_rate_bp": 631,
+          "loan_rate_bp": 631,
+          "deposit_rate_bp": 325,
+          "mortgage_rate_bp": 655
+        }
+      }
+    },
+    {
+      "event_id": "pboc_hike_tick_10",
+      "kind": "emit",
+      "topic": "public_patch",
+      "tick": 10,
+      "payload": {
+        "public_state": {
+          "policy_rate_bp": 656,
+          "loan_rate_bp": 656,
+          "deposit_rate_bp": 350,
+          "mortgage_rate_bp": 680
+        }
+      }
+    },
+    {
+      "event_id": "pboc_hike_tick_12",
+      "kind": "emit",
+      "topic": "public_patch",
+      "tick": 12,
+      "payload": {
+        "public_state": {
+          "policy_rate_bp": 681,
+          "loan_rate_bp": 681,
+          "deposit_rate_bp": 375,
+          "mortgage_rate_bp": 705
+        }
+      }
+    }
+  ],
+  "invariants": [
+    { "invariant_id": "bal_cash", "kind": "balanced_journal", "asset": "cash" },
+    { "invariant_id": "bal_goods_nec", "kind": "balanced_journal", "asset": "goods_necessity" },
+    { "invariant_id": "bal_goods_lux", "kind": "balanced_journal", "asset": "goods_luxury" },
+    { "invariant_id": "bal_stock_nec", "kind": "balanced_journal", "asset": "stock_necessity" },
+    { "invariant_id": "bal_stock_lux", "kind": "balanced_journal", "asset": "stock_luxury" }
+  ],
+  "evaluation": {
+    "metrics": [
+      { "name": "policy_rate_bp", "expr": "public.policy_rate_bp" },
+      { "name": "deposit_rate_bp", "expr": "public.deposit_rate_bp" },
+      { "name": "stock_price_index", "expr": "public.stock_price_index" },
+      { "name": "stock_price_nec", "expr": "public['clearing_price:stock_necessity']" },
+      { "name": "stock_price_lux", "expr": "public['clearing_price:stock_luxury']" },
+      { "name": "employment_rate_bp", "expr": "public.employment_rate_bp" },
+      { "name": "gdp_proxy", "expr": "public.gdp_proxy" },
+      { "name": "cpi_proxy", "expr": "public.cpi_proxy" },
+      { "name": "inflation_bp", "expr": "public.inflation_bp" },
+      { "name": "loan_volume_last", "expr": "public.loan_volume_last" },
+      { "name": "deposit_flow_last", "expr": "public.deposit_flow_last" },
+      { "name": "total_loans", "expr": "public.total_loans" },
+      { "name": "total_deposits", "expr": "public.total_deposits" }
+    ]
+  }
+}

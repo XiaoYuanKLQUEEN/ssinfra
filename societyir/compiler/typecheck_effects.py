@@ -35,6 +35,7 @@ from societyir.compiler.desugar import (
     SYSTEM_ACCOUNTS,
     VALID_OVERFLOW_POLICIES,
     CompileError,
+    extract_system_accounts,
     infer_kernel_effects,
     normalize_kernel_id,
 )
@@ -64,6 +65,9 @@ KERNEL_DEFAULT_STALENESS: dict[str, StalenessClass] = {
     "std.auction.sealed_bid@1": StalenessClass.STRICT_LOGICAL_BATCH,
     "std.protocol.bargain@1": StalenessClass.EXPLICIT_ORDER,
     "std.network.rewire@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.match.posted_offer@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.finance.balance_sheet@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.aggregate.cross_section@1": StalenessClass.STRICT_LOGICAL_BATCH,
 }
 
 KERNEL_DEFAULT_PARTITION_KEYS: dict[str, tuple[str, ...]] = {
@@ -78,6 +82,9 @@ KERNEL_DEFAULT_PARTITION_KEYS: dict[str, tuple[str, ...]] = {
     "std.auction.sealed_bid@1": ("auction_id",),
     "std.protocol.bargain@1": ("negotiation_id",),
     "std.network.rewire@1": ("layer_id",),
+    "std.match.posted_offer@1": ("market_id",),
+    "std.finance.balance_sheet@1": (),
+    "std.aggregate.cross_section@1": (),
 }
 
 VALID_PARTITION_KEYS: frozenset[str] = frozenset(
@@ -420,7 +427,7 @@ def _format_unit_tag(
 
 def build_type_environment(spec: dict[str, Any]) -> dict[str, str]:
     """Construct variable -> unit mapping for static dimensional checking."""
-    env: dict[str, str] = {}
+    env: dict[str, str] = {"tick": "scalar"}
     types_map = _extract_types_map(spec)
     resources_map = _extract_resources_map(spec)
 
@@ -582,6 +589,15 @@ def build_type_environment(spec: dict[str, Any]) -> dict[str, str]:
         for agent in pop.get("agents", []) if isinstance(pop.get("agents"), list) else []:
             if isinstance(agent, dict):
                 _bind_attr_map(agent.get("attrs"))
+        for dag_node in pop.get("attribute_dag", []) if isinstance(pop.get("attribute_dag"), list) else []:
+            if isinstance(dag_node, dict) and isinstance(dag_node.get("name"), str):
+                aname = dag_node["name"]
+                if dag_node.get("kind") == "fixed_bp" or aname.endswith("_bp"):
+                    env.setdefault(f"self.{aname}", "bp")
+                    env.setdefault(f"agent.{aname}", "bp")
+                elif aname.endswith("_cent") and unique_cent_tag is not None:
+                    env.setdefault(f"self.{aname}", unique_cent_tag)
+                    env.setdefault(f"agent.{aname}", unique_cent_tag)
 
     return env
 
@@ -811,6 +827,18 @@ def _analyze_institution_subtree(
             ledger_writes.add(item_asset_k9)
             capabilities.add(f"DebitCapability<{item_asset_k9}, {item_asset_k9}>")
             obligations.append(f"Balanced<{item_asset_k9}>")
+    elif norm_k in ("std.match.posted_offer@1", "std.finance.balance_sheet@1"):
+        if not ledger_writes:
+            cash_asset_k12 = str(kparams.get("cash_asset") or kparams.get("asset") or "cash")
+            ledger_writes.add(cash_asset_k12)
+            capabilities.add(f"DebitCapability<{cash_asset_k12}, {cash_asset_k12}>")
+            obligations.append(f"Balanced<{cash_asset_k12}>")
+        if kparams.get("goods_asset"):
+            ga = str(kparams["goods_asset"])
+            if ga not in ledger_writes:
+                ledger_writes.add(ga)
+                capabilities.add(f"DebitCapability<{ga}, {ga}>")
+                obligations.append(f"Balanced<{ga}>")
 
     for op in node.get("ops", []):
         if not isinstance(op, dict):
@@ -1073,8 +1101,12 @@ def _analyze_institution_subtree(
     }
 
 
-def _is_contested_resource(resource_name: str, resources_map: dict[str, dict[str, Any]]) -> bool:
-    if resource_name in SYSTEM_ACCOUNTS:
+def _is_contested_resource(
+    resource_name: str,
+    resources_map: dict[str, dict[str, Any]],
+    system_accounts: frozenset[str] = SYSTEM_ACCOUNTS,
+) -> bool:
+    if resource_name in system_accounts:
         return True
     rdef = resources_map.get(resource_name)
     if rdef is None:
@@ -1215,9 +1247,30 @@ def _tarjan_find_cycles(nodes: list[str], adj: dict[str, set[str]]) -> list[tupl
     return cycles
 
 
+def _extract_inst_stage_rank(spec: dict[str, Any]) -> dict[str, int]:
+    """Map institution_id -> sequential stage index when clock.stages is declared."""
+    stage_map: dict[str, int] = {}
+    clock = spec.get("clock")
+    if not isinstance(clock, dict):
+        return stage_map
+    stages = clock.get("stages")
+    if not isinstance(stages, list):
+        return stage_map
+    for s_idx, stage in enumerate(stages):
+        if not isinstance(stage, dict):
+            continue
+        insts = stage.get("institutions")
+        if isinstance(insts, list):
+            for iid in insts:
+                if isinstance(iid, str) and iid not in stage_map:
+                    stage_map[iid] = s_idx
+    return stage_map
+
+
 def _compute_institution_execution_order(
     inst_list: list[tuple[str, dict[str, Any]]],
     explicit_order_list: list[str] | None,
+    stage_rank_map: dict[str, int] | None = None,
 ) -> tuple[tuple[str, ...], dict[str, set[str]]]:
     """Build deterministic topological execution_order across top-level institutions (P1-02).
 
@@ -1288,7 +1341,12 @@ def _compute_institution_execution_order(
         phase_str = str(idef.get("phase", "resolve"))
         p_rank = (_PHASE_RANK[phase_str], "") if phase_str in _PHASE_RANK else (len(_PHASE_RANK), phase_str)
         stage_raw = idef.get("stage")
-        stage_k = (0, stage_raw) if isinstance(stage_raw, int) and not isinstance(stage_raw, bool) else (1, 0)
+        if isinstance(stage_raw, int) and not isinstance(stage_raw, bool):
+            stage_k = (0, stage_raw)
+        elif stage_rank_map and iid in stage_rank_map:
+            stage_k = (0, stage_rank_map[iid])
+        else:
+            stage_k = (1, 0)
         order_raw = idef.get("order")
         order_k = (0, order_raw) if isinstance(order_raw, int) and not isinstance(order_raw, bool) else (1, 0)
         prio_raw = idef.get("priority")
@@ -1326,8 +1384,14 @@ def _are_explicitly_ordered(
     inst_b: dict[str, Any],
     explicit_order_list: list[str] | None,
     ancestors: dict[str, set[str]] | None = None,
+    stage_rank_map: dict[str, int] | None = None,
 ) -> bool:
     """Return True iff top-level institutions A and B have explicit execution ordering."""
+    # 0. Distinct intra-tick clock.stages assignment
+    if stage_rank_map and id_a in stage_rank_map and id_b in stage_rank_map:
+        if stage_rank_map[id_a] != stage_rank_map[id_b]:
+            return True
+
     # 1. Explicit phase separation
     phase_a = str(inst_a.get("phase", "resolve"))
     phase_b = str(inst_b.get("phase", "resolve"))
@@ -1609,6 +1673,8 @@ def infer_and_check_effects(
         raise CompileError("SCHEMA_VALIDATION_ERROR", "$", "Spec must be a JSON object.")
 
     resources_map = _extract_resources_map(spec)
+    sys_accounts = extract_system_accounts(spec)
+    stage_rank_map = _extract_inst_stage_rank(spec)
     type_env = build_type_environment(spec)
 
     # 1. Static SafeExpr & Dimensional Unit Compatibility Audit
@@ -1751,7 +1817,7 @@ def infer_and_check_effects(
         if isinstance(granted, list):
             granted_set = set(granted)
             unauth = sorted(
-                r for r in sub["ledger_writes"] if r not in granted_set and r not in SYSTEM_ACCOUNTS
+                r for r in sub["ledger_writes"] if r not in granted_set and r not in sys_accounts
             )
             if unauth:
                 raise CompileError(
@@ -1772,7 +1838,7 @@ def infer_and_check_effects(
             "resource_scope": sorted(sub["ledger_writes"] | sub["ledger_reads"]),
             "staleness_class": staleness_val,
             "is_conserved_writer": any(
-                _is_contested_resource(r, resources_map) for r in sub["ledger_writes"]
+                _is_contested_resource(r, resources_map, sys_accounts) for r in sub["ledger_writes"]
             ),
         }
 
@@ -1801,7 +1867,7 @@ def infer_and_check_effects(
     )
 
     execution_order, inst_ancestors = _compute_institution_execution_order(
-        inst_list, explicit_order_list
+        inst_list, explicit_order_list, stage_rank_map=stage_rank_map
     )
 
     inst_ids = [iid for iid, _ in inst_list]
@@ -1814,12 +1880,18 @@ def infer_and_check_effects(
             shared_contested = sorted(
                 r
                 for r in (sub_a["ledger_writes"] & sub_b["ledger_writes"])
-                if _is_contested_resource(r, resources_map)
+                if _is_contested_resource(r, resources_map, sys_accounts)
             )
             if not shared_contested:
                 continue
             if _are_explicitly_ordered(
-                id_a, idef_a, id_b, idef_b, explicit_order_list, ancestors=inst_ancestors
+                id_a,
+                idef_a,
+                id_b,
+                idef_b,
+                explicit_order_list,
+                ancestors=inst_ancestors,
+                stage_rank_map=stage_rank_map,
             ):
                 continue
             phase_str = str(idef_a.get("phase", "resolve"))

@@ -53,6 +53,9 @@ KERNEL_FAMILIES: dict[str, str] = {
     "K9": "std.auction.sealed_bid@1",
     "K10": "std.protocol.bargain@1",
     "K11": "std.network.rewire@1",
+    "K12": "std.match.posted_offer@1",
+    "K13": "std.finance.balance_sheet@1",
+    "K14": "std.aggregate.cross_section@1",
 }
 
 CANONICAL_KERNEL_IDS: frozenset[str] = frozenset(KERNEL_FAMILIES.values())

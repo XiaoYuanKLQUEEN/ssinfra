@@ -48,6 +48,29 @@ SYSTEM_ACCOUNTS: frozenset[str] = frozenset(
     }
 )
 
+
+def extract_system_accounts(spec: dict[str, Any] | None) -> frozenset[str]:
+    """Return default SYSTEM_ACCOUNTS plus any '@...' accounts declared in metadata.system_accounts."""
+    extra: set[str] = set()
+    if isinstance(spec, dict):
+        meta = spec.get("metadata")
+        if isinstance(meta, dict):
+            declared = meta.get("system_accounts")
+            if isinstance(declared, list):
+                for acct in declared:
+                    if isinstance(acct, str) and acct.startswith("@"):
+                        extra.add(acct)
+        resources = spec.get("resources")
+        res_defs = resources.values() if isinstance(resources, dict) else (resources if isinstance(resources, list) else ())
+        for rdef in res_defs:
+            if isinstance(rdef, dict):
+                rsys = rdef.get("system_accounts")
+                if isinstance(rsys, dict):
+                    for acct in rsys.keys():
+                        if isinstance(acct, str) and acct.startswith("@"):
+                            extra.add(acct)
+    return SYSTEM_ACCOUNTS | extra if extra else SYSTEM_ACCOUNTS
+
 VALID_OVERFLOW_POLICIES: frozenset[str] = frozenset(
     {"abort_with_trace", "defer_to_next_tick", "halt_with_violation", "return_last"}
 )
@@ -171,6 +194,37 @@ KERNEL_BASE_EFFECTS: dict[str, frozenset[str]] = {
             EffectKind.PLAN.value,
             EffectKind.CREATE.value,
             EffectKind.TOMBSTONE.value,
+            EffectKind.WRITE.value,
+            EffectKind.VERIFY.value,
+            EffectKind.APPEND_FACT.value,
+        }
+    ),
+    "std.match.posted_offer@1": frozenset(
+        {
+            EffectKind.READ.value,
+            EffectKind.PLAN.value,
+            EffectKind.LEDGER.value,
+            EffectKind.WRITE.value,
+            EffectKind.CREATE.value,
+            EffectKind.VERIFY.value,
+            EffectKind.APPEND_FACT.value,
+        }
+    ),
+    "std.finance.balance_sheet@1": frozenset(
+        {
+            EffectKind.READ.value,
+            EffectKind.PLAN.value,
+            EffectKind.LEDGER.value,
+            EffectKind.WRITE.value,
+            EffectKind.CREATE.value,
+            EffectKind.VERIFY.value,
+            EffectKind.APPEND_FACT.value,
+        }
+    ),
+    "std.aggregate.cross_section@1": frozenset(
+        {
+            EffectKind.READ.value,
+            EffectKind.PLAN.value,
             EffectKind.WRITE.value,
             EffectKind.VERIFY.value,
             EffectKind.APPEND_FACT.value,
@@ -475,7 +529,7 @@ def _validate_resource_type(
     path: str,
 ) -> str:
     """Verify Condition 5 (Type/Unit Preservation) for a resource reference."""
-    if resource_name in SYSTEM_ACCOUNTS:
+    if resource_name in extract_system_accounts(spec):
         return expected_asset or "Unit"
     known_resources = _extract_known_resources(spec)
     declared_types = _extract_declared_types(spec)
@@ -3042,7 +3096,7 @@ def desugar_macros(
                     unauthorized = sorted(touched)
                 else:
                     unauthorized = sorted(
-                        r for r in touched if r not in effective_res_cap and r not in SYSTEM_ACCOUNTS
+                        r for r in touched if r not in effective_res_cap and r not in extract_system_accounts(out)
                     )
                 if unauthorized:
                     raise CompileError(
@@ -3177,6 +3231,7 @@ __all__ = [
     "SYSTEM_ACCOUNTS",
     "VALID_OVERFLOW_POLICIES",
     "desugar_macros",
+    "extract_system_accounts",
     "infer_kernel_effects",
     "intersect_defined",
     "list_builtin_macros",

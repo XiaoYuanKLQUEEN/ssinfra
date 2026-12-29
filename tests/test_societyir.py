@@ -323,7 +323,7 @@ def test_core_ops_and_kernel_families() -> None:
     assert RUNTIME_OPS == ("Commit",)
     assert set(OP_EFFECT_MAP.keys()) == set(CORE_OPS)
     assert len(set(OP_EFFECT_MAP.values())) == 16
-    assert len(KERNEL_FAMILIES) == 11
+    assert len(KERNEL_FAMILIES) == 14
     assert tuple(KERNEL_FAMILIES.keys()) == (
         "K1",
         "K2",
@@ -336,6 +336,9 @@ def test_core_ops_and_kernel_families() -> None:
         "K9",
         "K10",
         "K11",
+        "K12",
+        "K13",
+        "K14",
     )
     for fam, kid in KERNEL_FAMILIES.items():
         assert kid.startswith("std.") and kid.endswith("@1"), f"{fam} -> {kid}"
@@ -1254,7 +1257,7 @@ def test_population_agil_calibrated_all_four_domains() -> None:
 
 
 def test_default_kernel_registry_complete() -> None:
-    assert len(DEFAULT_KERNEL_REGISTRY) == 11
+    assert len(DEFAULT_KERNEL_REGISTRY) == 14
     for kid in KERNEL_FAMILIES.values():
         assert kid in DEFAULT_KERNEL_REGISTRY
         props = DEFAULT_KERNEL_REGISTRY.properties(kid)

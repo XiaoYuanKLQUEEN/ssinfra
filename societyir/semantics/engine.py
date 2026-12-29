@@ -408,6 +408,8 @@ class ReferenceEngine:
         kernel_registry: KernelRegistry | None = None,
         fail_fast_invariants: bool = True,
         save_fork_states: bool = True,
+        override_policies: Mapping[str, PolicyProtocol] | None = None,
+        replay_strict_obs_check: bool = True,
         _skip_init: bool = False,
     ) -> None:
         self._compiled_world = compiled_world
@@ -433,6 +435,10 @@ class ReferenceEngine:
             )
 
         self._policies_input = policies
+        self._override_policies: dict[str, PolicyProtocol] = (
+            dict(override_policies) if override_policies else {}
+        )
+        self._replay_strict_obs_check: bool = bool(replay_strict_obs_check)
         self._agil_pack_dir = agil_pack_dir
         self._kernel_registry: KernelRegistry = (
             kernel_registry if kernel_registry is not None else _get_default_kernel_registry()
@@ -581,6 +587,12 @@ class ReferenceEngine:
             self._last_settlement[aid] = None
 
         # 4. Typed Fixed-Point Ledger initialization (supports both dict and list resources)
+        meta = spec.get("metadata") or {}
+        meta_sys_accts = meta.get("system_accounts") if isinstance(meta, Mapping) else None
+        if isinstance(meta_sys_accts, Sequence) and not isinstance(meta_sys_accts, (str, bytes)):
+            for sa in meta_sys_accts:
+                if isinstance(sa, str) and sa.startswith("@"):
+                    self._ledger.register_system_account(sa)
         resources_spec = spec.get("resources", {}) or {}
         resource_items: list[tuple[str, Mapping[str, Any]]] = []
         if isinstance(resources_spec, Mapping):
@@ -599,6 +611,13 @@ class ReferenceEngine:
                         or f"resource_{idx}"
                     )
                     resource_items.append((rname, rcfg))
+
+        for _, rcfg in resource_items:
+            rsys = rcfg.get("system_accounts")
+            if isinstance(rsys, Mapping):
+                for sa in rsys.keys():
+                    if isinstance(sa, str) and sa.startswith("@"):
+                        self._ledger.register_system_account(sa)
 
         for rname, rcfg in resource_items:
             kind_raw = rcfg.get("kind", rcfg.get("ledger_kind", "CONSERVED"))
@@ -1105,7 +1124,11 @@ class ReferenceEngine:
         ov = self._graph_overlays.get(layer_id)
         return ov.frozen_view() if ov is not None else None
 
-    def _declarative_decision_spec_for_role(self, role: str) -> tuple[str, dict[str, Any]] | None:
+    def _declarative_decision_spec_for_role(
+        self,
+        role: str,
+        allowed_decision_ids: frozenset[str] | None = None,
+    ) -> tuple[str, dict[str, Any]] | None:
         """Locate and normalize a v1.1 declarative `DecisionSpec` (with `strategy` or `preset`) for `role`."""
         raw_decs = self._world_spec.get("decisions")
         if not raw_decs:
@@ -1138,6 +1161,8 @@ class ReferenceEngine:
         for did, d in entries:
             if d.get("enabled") is False:
                 continue
+            if allowed_decision_ids is not None and did not in allowed_decision_ids:
+                continue
             if "strategy" not in d and "preset" not in d:
                 continue
             d_role = d.get("role")
@@ -1153,8 +1178,12 @@ class ReferenceEngine:
                 fallback = (did, _normalize(did, d))
         return fallback
 
-    def _get_declarative_policy_for_role(self, role: str) -> DeclarativeBehaviorPolicy | None:
-        found = self._declarative_decision_spec_for_role(role)
+    def _get_declarative_policy_for_role(
+        self,
+        role: str,
+        allowed_decision_ids: frozenset[str] | None = None,
+    ) -> DeclarativeBehaviorPolicy | None:
+        found = self._declarative_decision_spec_for_role(role, allowed_decision_ids=allowed_decision_ids)
         if found is None:
             return None
         did, norm_spec = found
@@ -1165,7 +1194,11 @@ class ReferenceEngine:
             self._declarative_policy_cache[cache_key] = cached
         return cached
 
-    def _policy_config_from_decisions(self, role: str) -> dict[str, Any] | None:
+    def _policy_config_from_decisions(
+        self,
+        role: str,
+        allowed_decision_ids: frozenset[str] | None = None,
+    ) -> dict[str, Any] | None:
         raw_decs = self._world_spec.get("decisions")
         if not raw_decs:
             return None
@@ -1173,10 +1206,16 @@ class ReferenceEngine:
         if isinstance(raw_decs, Mapping):
             for k, v in sorted(raw_decs.items()):
                 if isinstance(v, Mapping):
+                    did = str(v.get("decision_id") or k)
+                    if allowed_decision_ids is not None and did not in allowed_decision_ids:
+                        continue
                     entries.append(v)
         elif isinstance(raw_decs, Sequence):
-            for v in raw_decs:
+            for idx, v in enumerate(raw_decs):
                 if isinstance(v, Mapping):
+                    did = str(v.get("decision_id") or v.get("role") or f"decision_{idx}")
+                    if allowed_decision_ids is not None and did not in allowed_decision_ids:
+                        continue
                     entries.append(v)
         fallback: dict[str, Any] | None = None
         for d in entries:
@@ -1197,18 +1236,34 @@ class ReferenceEngine:
                     fallback = copy.deepcopy(dict(cfg))
         return fallback
 
-    def _select_policy(self, agent_id: str, role: str) -> PolicyProtocol:
+    def _select_policy(
+        self,
+        agent_id: str,
+        role: str,
+        *,
+        allowed_decision_ids: frozenset[str] | None = None,
+    ) -> PolicyProtocol:
+        # Player Mode / selective tape-override counterfactuals take highest precedence!
+        if self._override_policies:
+            if agent_id in self._override_policies:
+                return self._override_policies[agent_id]
+            if role in self._override_policies:
+                return self._override_policies[role]
         if self._replay_source_tape is not None:
             return ReplayTapePolicy(
                 tape=self._replay_source_tape,
-                strict_obs_check=True,
+                strict_obs_check=self._replay_strict_obs_check,
             )
         p = self._policies_input
         if p is None:
-            decl_pol = self._get_declarative_policy_for_role(role)
+            decl_pol = self._get_declarative_policy_for_role(
+                role, allowed_decision_ids=allowed_decision_ids
+            )
             if decl_pol is not None:
                 return decl_pol
-            dec_cfg = self._policy_config_from_decisions(role)
+            dec_cfg = self._policy_config_from_decisions(
+                role, allowed_decision_ids=allowed_decision_ids
+            )
             if dec_cfg is not None:
                 return RulePolicy(dec_cfg)
             return RulePolicy(self._world_spec.get("policy_config"))
@@ -1219,10 +1274,14 @@ class ReferenceEngine:
                 return p[role]
             if "default" in p:
                 return p["default"]
-            decl_pol = self._get_declarative_policy_for_role(role)
+            decl_pol = self._get_declarative_policy_for_role(
+                role, allowed_decision_ids=allowed_decision_ids
+            )
             if decl_pol is not None:
                 return decl_pol
-            dec_cfg = self._policy_config_from_decisions(role)
+            dec_cfg = self._policy_config_from_decisions(
+                role, allowed_decision_ids=allowed_decision_ids
+            )
             if dec_cfg is not None:
                 return RulePolicy(dec_cfg)
             return RulePolicy(self._world_spec.get("policy_config"))
@@ -1249,7 +1308,12 @@ class ReferenceEngine:
     # Role-Scoped Observation Projection (Phase 1 — P0-04)
     # ------------------------------------------------------------------
 
-    def _lookup_role_observation_spec(self, role: str) -> Mapping[str, Any] | None:
+    def _lookup_role_observation_spec(
+        self,
+        role: str,
+        *,
+        obs_views_override: Mapping[str, str] | Sequence[str] | None = None,
+    ) -> Mapping[str, Any] | None:
         raw_obs = self._world_spec.get("observations")
         if not raw_obs:
             return None
@@ -1272,6 +1336,28 @@ class ReferenceEngine:
 
         if not obs_map:
             return None
+
+        # 0. Stage-scoped observation_views override (SocietyIR v1.2 clock.stages)
+        if obs_views_override is not None:
+            if isinstance(obs_views_override, Mapping):
+                ov_vid = obs_views_override.get(role) or obs_views_override.get("*")
+                if isinstance(ov_vid, str) and ov_vid in obs_map:
+                    return obs_map[ov_vid]
+            elif isinstance(obs_views_override, Sequence) and not isinstance(obs_views_override, (str, bytes)):
+                for vid in obs_views_override:
+                    spec = obs_map.get(str(vid))
+                    if spec is None:
+                        continue
+                    s_role = spec.get("role")
+                    s_roles = spec.get("roles")
+                    if (isinstance(s_role, str) and s_role == role) or (
+                        isinstance(s_roles, Sequence)
+                        and not isinstance(s_roles, (str, bytes))
+                        and role in s_roles
+                    ):
+                        return spec
+                if len(obs_views_override) == 1 and str(obs_views_override[0]) in obs_map:
+                    return obs_map[str(obs_views_override[0])]
 
         # 1. Check decisions for explicit observation_view binding for this role
         raw_decs = self._world_spec.get("decisions")
@@ -1404,6 +1490,7 @@ class ReferenceEngine:
         inbox: list[dict[str, Any]],
         *,
         frozen_graph_views: Mapping[str, FrozenGraphView] | None = None,
+        obs_views_override: Mapping[str, str] | Sequence[str] | None = None,
     ) -> dict[str, Any]:
         """Construct strictly role-scoped observation from frozen snapshot X_{t-1}.
 
@@ -1412,7 +1499,7 @@ class ReferenceEngine:
         ``include_last_settlement``. NEVER leaks undeclared fields or hidden
         private attributes of other agents.
         """
-        role_obs_spec = self._lookup_role_observation_spec(role)
+        role_obs_spec = self._lookup_role_observation_spec(role, obs_views_override=obs_views_override)
 
         self_raw = dict(frozen_agent_attrs.get(agent_id, {}))
         self_balances = dict(frozen_balances_by_acc.get(agent_id, {}))
@@ -2100,6 +2187,8 @@ class ReferenceEngine:
             kernel_registry=self._kernel_registry,
             fail_fast_invariants=self.fail_fast_invariants,
             save_fork_states=False,
+            override_policies=_safe_deepcopy_policies(self._override_policies),
+            replay_strict_obs_check=self._replay_strict_obs_check,
             _skip_init=True,
         )
         clone._replay_source_tape = replay_source_copy
@@ -2182,19 +2271,29 @@ class ReferenceEngine:
                     out.append(c)
         return out
 
-    def _allowed_intents_from_decisions(self, role: str) -> set[str] | None:
+    def _allowed_intents_from_decisions(
+        self,
+        role: str,
+        allowed_decision_ids: frozenset[str] | None = None,
+    ) -> set[str] | None:
         """Return union of ``allowed_intents`` declared on enabled decisions matched for ``role``."""
         raw_decs = self._world_spec.get("decisions")
         if not raw_decs:
             return None
         entries: list[Mapping[str, Any]] = []
         if isinstance(raw_decs, Mapping):
-            for _, v in sorted(raw_decs.items()):
+            for k, v in sorted(raw_decs.items()):
                 if isinstance(v, Mapping):
+                    did = str(v.get("decision_id") or k)
+                    if allowed_decision_ids is not None and did not in allowed_decision_ids:
+                        continue
                     entries.append(v)
         elif isinstance(raw_decs, Sequence) and not isinstance(raw_decs, (str, bytes)):
-            for v in raw_decs:
+            for idx, v in enumerate(raw_decs):
                 if isinstance(v, Mapping):
+                    did = str(v.get("decision_id") or v.get("role") or f"decision_{idx}")
+                    if allowed_decision_ids is not None and did not in allowed_decision_ids:
+                        continue
                     entries.append(v)
 
         matched_allowed: set[str] = set()
@@ -2232,6 +2331,114 @@ class ReferenceEngine:
             return fallback_allowed
         return None
 
+    def _apply_clamp_constraints(
+        self,
+        intent: Intent,
+        role: str,
+        constraints: Sequence[Mapping[str, Any]],
+        frozen_agent_attrs: Mapping[str, Mapping[str, Any]],
+        frozen_public: Mapping[str, Any],
+        frozen_balances_by_acc: Mapping[str, Mapping[str, int]],
+        tick: int,
+        logical_time: tuple[int, int, int],
+        tick_facts: list[Fact] | None = None,
+        extra_env: Mapping[str, Any] | None = None,
+    ) -> Intent:
+        """Declaratively clamp numeric intent payload fields for hard constraints with on_violation='clamp'."""
+        if not constraints:
+            return intent
+        payload_copy: dict[str, Any] | None = None
+        for c in constraints:
+            if str(c.get("on_violation", "reject")).lower() != "clamp":
+                continue
+            field_name = c.get("field")
+            if not isinstance(field_name, str) or not field_name:
+                continue
+            c_itypes = c.get("intent_types") or c.get("intents")
+            if (
+                isinstance(c_itypes, Sequence)
+                and not isinstance(c_itypes, (str, bytes))
+                and len(c_itypes) > 0
+                and intent.intent_type not in c_itypes
+            ):
+                continue
+            c_roles = c.get("roles")
+            if (
+                isinstance(c_roles, Sequence)
+                and not isinstance(c_roles, (str, bytes))
+                and len(c_roles) > 0
+                and role not in c_roles
+            ):
+                continue
+            cur_payload = payload_copy if payload_copy is not None else intent.payload
+            if field_name not in cur_payload:
+                continue
+            orig_val = cur_payload[field_name]
+            if isinstance(orig_val, bool) or not isinstance(orig_val, (int, float)):
+                continue
+            self_attrs = frozen_agent_attrs.get(intent.agent_id, {})
+            env: dict[str, Any] = {
+                "self": self_attrs,
+                "agent": self_attrs,
+                "public": frozen_public,
+                "intent": cur_payload,
+                "balances": frozen_balances_by_acc.get(intent.agent_id, {}),
+                "tick": tick,
+            }
+            if extra_env:
+                env.update(extra_env)
+            new_val = orig_val
+            min_expr = c.get("min_expr")
+            max_expr = c.get("max_expr")
+            lo_bound: Any = None
+            hi_bound: Any = None
+            if isinstance(min_expr, str) and min_expr.strip():
+                lo_bound = self._expr_eval.evaluate(min_expr, env)
+                if not isinstance(lo_bound, bool) and isinstance(lo_bound, (int, float)):
+                    if new_val < lo_bound:
+                        new_val = int(lo_bound) if isinstance(orig_val, int) else float(lo_bound)
+            if isinstance(max_expr, str) and max_expr.strip():
+                hi_bound = self._expr_eval.evaluate(max_expr, env)
+                if not isinstance(hi_bound, bool) and isinstance(hi_bound, (int, float)):
+                    if new_val > hi_bound:
+                        new_val = int(hi_bound) if isinstance(orig_val, int) else float(hi_bound)
+            if new_val != orig_val:
+                if payload_copy is None:
+                    payload_copy = copy.deepcopy(intent.payload)
+                payload_copy[field_name] = new_val
+                if tick_facts is not None:
+                    cid = str(c.get("id") or c.get("name") or field_name)
+                    tick_facts.append(
+                        Fact(
+                            fact_id=f"clamp:{tick}:{logical_time[2]}:{intent.intent_id}:{cid}:{field_name}",
+                            schema="admit.clamped",
+                            payload={
+                                "constraint_id": cid,
+                                "intent_id": intent.intent_id,
+                                "agent_id": intent.agent_id,
+                                "intent_type": intent.intent_type,
+                                "field": field_name,
+                                "original_value": orig_val,
+                                "clamped_value": new_val,
+                                "min_bound": lo_bound,
+                                "max_bound": hi_bound,
+                            },
+                            logical_time=logical_time,
+                        )
+                    )
+        if payload_copy is not None:
+            return Intent(
+                intent_id=intent.intent_id,
+                agent_id=intent.agent_id,
+                intent_type=intent.intent_type,
+                payload=payload_copy,
+                logical_time=intent.logical_time,
+                institution_version=intent.institution_version,
+                snapshot_tick=intent.snapshot_tick,
+                logical_seq=intent.logical_seq,
+            )
+        return intent
+
     def _validate_intent_schema_and_hard_constraints(
         self,
         intent: Intent,
@@ -2240,10 +2447,11 @@ class ReferenceEngine:
         frozen_public: Mapping[str, Any],
         frozen_balances_by_acc: Mapping[str, Mapping[str, int]],
         tick: int,
+        allowed_decision_ids: frozenset[str] | None = None,
     ) -> str | None:
         """Enforce decision.allowed_intents, intents[type].allowed_roles/fields/preconditions, and constraints.hard."""
         # 1. Decision-level allowed_intents enforcement (P0-05)
-        dec_allowed = self._allowed_intents_from_decisions(role)
+        dec_allowed = self._allowed_intents_from_decisions(role, allowed_decision_ids=allowed_decision_ids)
         if dec_allowed is not None and intent.intent_type not in dec_allowed:
             return f"intent_not_allowed_for_decision:{role}:{intent.intent_type}"
 
@@ -2358,6 +2566,8 @@ class ReferenceEngine:
                 # Institution-scoped hard constraints are evaluated per-institution below
                 if c.get("institution"):
                     continue
+                if str(c.get("on_violation", "reject")).lower() == "clamp" and c.get("field"):
+                    continue
                 c_itypes = c.get("intent_types") or c.get("intents")
                 if (
                     isinstance(c_itypes, Sequence)
@@ -2397,20 +2607,47 @@ class ReferenceEngine:
         frozen_public: Mapping[str, Any],
         frozen_balances_by_acc: Mapping[str, Mapping[str, int]],
         bound_versions: Mapping[tuple[str, str], int] | None = None,
+        tick_facts: list[Fact] | None = None,
+        logical_time: tuple[int, int, int] | None = None,
+        allowed_decision_ids: frozenset[str] | None = None,
+        stage_inst_ids: frozenset[str] | None = None,
     ) -> tuple[dict[str, list[Intent]], list[Outcome]]:
-        """Phase 3 admission monitor: schema, global hard constraints, version binding, gates."""
+        """Phase 3 admission monitor: clamp, schema, global hard constraints, version binding, gates."""
+        clamp_lt = logical_time if logical_time is not None else (tick, 3, 0)
         admitted_by_inst: dict[str, list[Intent]] = {
             iid: [] for iid in self._institutions
         }
         rejected_outcomes: list[Outcome] = []
+        global_clamp_constraints: list[Mapping[str, Any]] = []
         inst_hard_constraints: dict[str, list[Mapping[str, Any]]] = {}
         for c in self._extract_hard_constraints():
             ci = c.get("institution")
             if ci:
                 inst_hard_constraints.setdefault(str(ci), []).append(c)
+            elif str(c.get("on_violation", "reject")).lower() == "clamp" and c.get("field"):
+                global_clamp_constraints.append(c)
+
+        candidate_insts = (
+            [inst for inst in ordered_insts if inst.institution_id in stage_inst_ids]
+            if stage_inst_ids is not None
+            else list(ordered_insts)
+        )
 
         for intent in canonical_intents:
             role = agent_roles.get(intent.agent_id, "")
+            # Apply declarative global on_violation="clamp" bounds BEFORE validation
+            if global_clamp_constraints:
+                intent = self._apply_clamp_constraints(
+                    intent=intent,
+                    role=role,
+                    constraints=global_clamp_constraints,
+                    frozen_agent_attrs=frozen_agent_attrs,
+                    frozen_public=frozen_public,
+                    frozen_balances_by_acc=frozen_balances_by_acc,
+                    tick=tick,
+                    logical_time=clamp_lt,
+                    tick_facts=tick_facts,
+                )
             schema_err = self._validate_intent_schema_and_hard_constraints(
                 intent=intent,
                 role=role,
@@ -2418,6 +2655,7 @@ class ReferenceEngine:
                 frozen_public=frozen_public,
                 frozen_balances_by_acc=frozen_balances_by_acc,
                 tick=tick,
+                allowed_decision_ids=allowed_decision_ids,
             )
             if schema_err is not None:
                 rejected_outcomes.append(
@@ -2433,32 +2671,51 @@ class ReferenceEngine:
 
             matched_insts = [
                 inst
-                for inst in ordered_insts
+                for inst in candidate_insts
                 if "*" in inst.input_intents or intent.intent_type in inst.input_intents
             ]
             if not matched_insts:
                 continue
 
             for inst in matched_insts:
+                inst_intent = intent
+                local_cs = inst_hard_constraints.get(inst.institution_id, ())
+                local_clamps = [
+                    c for c in local_cs
+                    if str(c.get("on_violation", "reject")).lower() == "clamp" and c.get("field")
+                ]
+                if local_clamps:
+                    inst_intent = self._apply_clamp_constraints(
+                        intent=inst_intent,
+                        role=role,
+                        constraints=local_clamps,
+                        frozen_agent_attrs=frozen_agent_attrs,
+                        frozen_public=frozen_public,
+                        frozen_balances_by_acc=frozen_balances_by_acc,
+                        tick=tick,
+                        logical_time=clamp_lt,
+                        tick_facts=tick_facts,
+                        extra_env={"params": inst.params},
+                    )
                 # Per-institution version binding (validated even when len(matched_insts) > 1!)
                 bound_ver = (
                     bound_versions.get(
                         (intent.intent_id, inst.institution_id),
-                        intent.institution_version,
+                        inst_intent.institution_version,
                     )
                     if bound_versions is not None
-                    else intent.institution_version
+                    else inst_intent.institution_version
                 )
                 bound = BoundIntent(
-                    intent=intent,
+                    intent=inst_intent,
                     institution_id=inst.institution_id,
                     institution_version=bound_ver,
                 )
                 if bound.institution_version != inst.version:
                     rejected_outcomes.append(
                         Outcome(
-                            intent_id=intent.intent_id,
-                            agent_id=intent.agent_id,
+                            intent_id=inst_intent.intent_id,
+                            agent_id=inst_intent.agent_id,
                             status="REJECTED",
                             filled_qty=0,
                             details={
@@ -2473,18 +2730,20 @@ class ReferenceEngine:
                     continue
 
                 # Evaluate institution-local hard constraints & admit gates
-                self_attrs = frozen_agent_attrs.get(intent.agent_id, {})
+                self_attrs = frozen_agent_attrs.get(inst_intent.agent_id, {})
                 gate_env = {
                     "self": self_attrs,
                     "agent": self_attrs,
                     "public": frozen_public,
-                    "intent": intent.payload,
-                    "balances": frozen_balances_by_acc.get(intent.agent_id, {}),
+                    "intent": inst_intent.payload,
+                    "balances": frozen_balances_by_acc.get(inst_intent.agent_id, {}),
                     "params": inst.params,
                     "tick": tick,
                 }
                 gate_failed: str | None = None
-                for c in inst_hard_constraints.get(inst.institution_id, ()):
+                for c in local_cs:
+                    if str(c.get("on_violation", "reject")).lower() == "clamp" and c.get("field"):
+                        continue
                     cexpr = c.get("expr") or c.get("condition") or c.get("predicate")
                     if isinstance(cexpr, str) and cexpr.strip():
                         cid = str(c.get("id") or c.get("name") or cexpr)
@@ -2512,8 +2771,8 @@ class ReferenceEngine:
                 if gate_failed is not None:
                     rejected_outcomes.append(
                         Outcome(
-                            intent_id=intent.intent_id,
-                            agent_id=intent.agent_id,
+                            intent_id=inst_intent.intent_id,
+                            agent_id=inst_intent.agent_id,
                             status="REJECTED",
                             filled_qty=0,
                             details={
@@ -2523,7 +2782,7 @@ class ReferenceEngine:
                         )
                     )
                 else:
-                    admitted_by_inst[inst.institution_id].append(intent)
+                    admitted_by_inst[inst.institution_id].append(inst_intent)
 
         return admitted_by_inst, rejected_outcomes
 
@@ -2601,6 +2860,14 @@ class ReferenceEngine:
         *,
         agent_visit_order: Sequence[str] | None = None,
     ) -> SemanticSnapshot:
+        clock_stages = (self._world_spec.get("clock") or {}).get("stages")
+        if isinstance(clock_stages, Sequence) and not isinstance(clock_stages, (str, bytes)) and len(clock_stages) > 0:
+            return self._execute_staged_tick_phases(
+                t,
+                clock_stages,
+                agent_visit_order=agent_visit_order,
+            )
+
         tick_facts: list[Fact] = []
         tick_outcomes: list[Outcome] = []
         tick_postings: list[JournalEntry] = []
@@ -2846,7 +3113,7 @@ class ReferenceEngine:
                     rec_routing_mode = str(
                         getattr(policy, "routing_mode", self.execution_policy.oracle_mode)
                     )
-                    if self._replay_source_tape is not None:
+                    if self._replay_source_tape is not None and isinstance(policy, ReplayTapePolicy):
                         replayed_decisions[aid] = dec_id
                         src_rec = self._replay_source_tape.lookup(dec_id, expected_obs_digest=None)
                         rec_selected_action_id = src_rec.selected_action_id
@@ -2934,6 +3201,8 @@ class ReferenceEngine:
             frozen_public=frozen_public,
             frozen_balances_by_acc=frozen_balances_by_acc,
             bound_versions=bound_versions,
+            tick_facts=tick_facts,
+            logical_time=now_p3.as_tuple(),
         )
         tick_outcomes.extend(rejected_outcomes)
 
@@ -3008,7 +3277,7 @@ class ReferenceEngine:
                             budgets[scope_item] = bal
                             budgets[f"{scope_item}:{asset_name}"] = bal
             if allowed_accounts_set:
-                allowed_accounts_set.update(SYSTEM_ACCOUNTS)
+                allowed_accounts_set.update(self._ledger.system_accounts)
                 allowed_accounts_set.update(active_agent_ids)
                 for p_acct_key in (
                     "reserve_account",
@@ -3655,6 +3924,624 @@ class ReferenceEngine:
 
         return snapshot
 
+    def _resolve_stage_institutions(
+        self,
+        *,
+        t: int,
+        stage_insts: Sequence[_InstitutionRuntime],
+        admitted_by_inst: Mapping[str, Sequence[Intent]],
+        working_view: FrozenView,
+        active_agent_ids: Sequence[str],
+    ) -> tuple[
+        list[tuple[_InstitutionRuntime, ResolutionPlan]],
+        list[Outcome],
+        list[Mutation],
+        list[JournalEntry],
+        list[ScheduledEvent],
+        list[Fact],
+    ]:
+        """Execute a stage's institutions with the unconditional Phase-4 Reference Monitor."""
+        plans: list[tuple[_InstitutionRuntime, ResolutionPlan]] = []
+        out_outcomes: list[Outcome] = []
+        out_mutations: list[Mutation] = []
+        out_postings: list[JournalEntry] = []
+        out_events: list[ScheduledEvent] = []
+        out_facts: list[Fact] = []
+        cur_view = working_view
+
+        for inst in stage_insts:
+            inst_intents = tuple(admitted_by_inst.get(inst.institution_id, ()))
+            kernel_obj = self._resolve_kernel_object(inst.kernel_spec)
+
+            allowed_assets_set: set[str] = set()
+            allowed_accounts_set: set[str] = set()
+            budgets: dict[str, int] = {}
+            for scope_item in inst.resource_scope:
+                mapped_asset = self._resource_to_asset.get(scope_item)
+                if mapped_asset is not None:
+                    allowed_assets_set.add(mapped_asset)
+                if scope_item in self._ledger._asset_kinds:
+                    allowed_assets_set.add(scope_item)
+                else:
+                    allowed_accounts_set.add(scope_item)
+                    for asset_name in sorted(self._ledger._balances):
+                        if scope_item in self._ledger._balances[asset_name]:
+                            allowed_assets_set.add(asset_name)
+                            bal = cur_view.balance_of(scope_item, asset_name, 0)
+                            budgets[scope_item] = bal
+                            budgets[f"{scope_item}:{asset_name}"] = bal
+            if allowed_accounts_set:
+                allowed_accounts_set.update(self._ledger.system_accounts)
+                allowed_accounts_set.update(active_agent_ids)
+                for p_acct_key in (
+                    "reserve_account",
+                    "pot_account",
+                    "escrow_account",
+                    "seller_account",
+                    "buyer_account",
+                    "fund_account",
+                    "treasury_account",
+                    "tax_account",
+                    "mint_account",
+                    "vat_account",
+                    "rnd_sink_account",
+                ):
+                    val_acct = inst.params.get(p_acct_key)
+                    if isinstance(val_acct, str) and val_acct:
+                        allowed_accounts_set.add(val_acct)
+
+            kernel_props = kernel_obj.properties()
+            is_non_ledger_k11 = kernel_props.kernel_id == "std.network.rewire@1"
+            explicit_allowed_accounts = inst.raw_spec.get("allowed_accounts")
+            if isinstance(explicit_allowed_accounts, Sequence) and not isinstance(
+                explicit_allowed_accounts, (str, bytes)
+            ):
+                env_accounts: frozenset[str] | None = frozenset(
+                    str(a) for a in explicit_allowed_accounts
+                )
+            elif inst.has_explicit_resource_scope and not inst.resource_scope:
+                env_accounts = None if is_non_ledger_k11 else frozenset()
+            elif allowed_accounts_set:
+                env_accounts = frozenset(allowed_accounts_set)
+            else:
+                env_accounts = None
+
+            explicit_budgets = inst.raw_spec.get("budgets")
+            if isinstance(explicit_budgets, Mapping):
+                for bk, bv in explicit_budgets.items():
+                    bval = int(bv)
+                    if str(bk) in budgets:
+                        budgets[str(bk)] = min(budgets[str(bk)], bval)
+                    else:
+                        budgets[str(bk)] = bval
+
+            env_assets: frozenset[str] | None = (
+                frozenset(allowed_assets_set)
+                if inst.has_explicit_resource_scope
+                else None
+            )
+            envelope = ResourceEnvelope(
+                allowed_assets=env_assets,
+                allowed_accounts=env_accounts,
+                budgets=budgets,
+            )
+
+            inst_view = cur_view.with_updates(
+                institution_params=copy.deepcopy(inst.params)
+            )
+            plan = kernel_obj.resolve(
+                view=inst_view,
+                intents=inst_intents,
+                resources=envelope,
+                params=copy.deepcopy(inst.params),
+                rng=self.rng,
+            )
+
+            monitor_violations: list[str] = []
+            if not plan.certificate.valid:
+                monitor_violations.append(
+                    f"invalid_certificate:{inst.institution_id}:{plan.certificate.kernel_id}"
+                )
+
+            granted_assets: set[str] | None = None
+            if inst.granted_resources is not None:
+                granted_assets = {
+                    self._resource_to_asset.get(r, r) for r in inst.granted_resources
+                } | set(inst.granted_resources)
+
+            net_delta_acct_asset: dict[tuple[str, str], int] = {}
+            for entry in plan.postings:
+                if not envelope.allows_asset(entry.asset):
+                    monitor_violations.append(
+                        f"unauthorized_posting_asset:{inst.institution_id}:{entry.entry_id}:{entry.asset}"
+                    )
+                if granted_assets is not None and entry.asset not in granted_assets:
+                    monitor_violations.append(
+                        f"unauthorized_posting_granted_resources:{inst.institution_id}:{entry.entry_id}:{entry.asset}"
+                    )
+                leg_sum = 0
+                for leg in entry.legs:
+                    leg_sum += leg.delta
+                    if not envelope.allows_account(leg.account):
+                        monitor_violations.append(
+                            f"unauthorized_posting_account:{inst.institution_id}:{entry.entry_id}:{leg.account}"
+                        )
+                    aa_key = (leg.account, entry.asset)
+                    net_delta_acct_asset[aa_key] = net_delta_acct_asset.get(aa_key, 0) + leg.delta
+                if leg_sum != 0:
+                    monitor_violations.append(
+                        f"unbalanced_plan_posting:{inst.institution_id}:{entry.entry_id}:{leg_sum}"
+                    )
+
+            if envelope.budgets:
+                for (acct, asset), net_delta in sorted(net_delta_acct_asset.items()):
+                    net_debit = max(0, -net_delta)
+                    if net_debit <= 0:
+                        continue
+                    acct_asset_key = f"{acct}:{asset}"
+                    if acct_asset_key in envelope.budgets:
+                        limit = envelope.budgets[acct_asset_key]
+                        if net_debit > limit:
+                            monitor_violations.append(
+                                f"unauthorized_budget_exceeded:{inst.institution_id}:{acct_asset_key}:{net_debit}>{limit}"
+                            )
+                    elif acct in envelope.budgets:
+                        limit = envelope.budgets[acct]
+                        if net_debit > limit:
+                            monitor_violations.append(
+                                f"unauthorized_budget_exceeded:{inst.institution_id}:{acct}:{net_debit}>{limit}"
+                            )
+
+            for mut in plan.mutations:
+                if mut.op == "Enact" and not self._institution_allows_enact(inst):
+                    monitor_violations.append(
+                        f"unauthorized_enact_mutation:{inst.institution_id}:{mut.target_id}"
+                    )
+                elif (
+                    mut.op != "Enact"
+                    and mut.target_kind in ("institution", "rule")
+                    and not self._institution_allows_enact(inst)
+                ):
+                    monitor_violations.append(
+                        f"unauthorized_institution_mutation:{inst.institution_id}:{mut.op}:{mut.target_kind}:{mut.target_id}"
+                    )
+
+            if monitor_violations:
+                self._invariant_violations.extend(monitor_violations)
+                raise AuthorizationViolationError(t, monitor_violations)
+
+            plans.append((inst, plan))
+            out_outcomes.extend(plan.outcomes)
+            out_mutations.extend(plan.mutations)
+            out_postings.extend(plan.postings)
+            out_events.extend(plan.events)
+            out_facts.extend(plan.facts)
+            cur_view = apply_plan_to_view(cur_view, plan)
+
+        return plans, out_outcomes, out_mutations, out_postings, out_events, out_facts
+
+    def _execute_staged_tick_phases(
+        self,
+        t: int,
+        stages: Sequence[Mapping[str, Any]],
+        *,
+        agent_visit_order: Sequence[str] | None = None,
+    ) -> SemanticSnapshot:
+        """Execute SocietyIR v1.2 sequential intra-tick stages inside one atomic tick transaction."""
+        tick_facts: list[Fact] = []
+        tick_outcomes: list[Outcome] = []
+        tick_postings: list[JournalEntry] = []
+        tick_mutations_count = 0
+        planned_events: list[ScheduledEvent] = []
+        all_plans: list[tuple[_InstitutionRuntime, ResolutionPlan]] = []
+
+        # Phase 0: ACTIVATE (once per tick)
+        now_p0 = SuperdenseTime(t, 0, 0)
+        remaining_enactments: list[_PendingEnactment] = []
+        for en in self._pending_enactments:
+            if en.effective_time <= now_p0:
+                inst = self._institutions.get(en.institution_id)
+                if inst is not None:
+                    inst.version = en.new_version if en.new_version is not None else inst.version + 1
+                    if "params" in en.patch and isinstance(en.patch["params"], Mapping):
+                        inst.params.update(copy.deepcopy(dict(en.patch["params"])))
+                    if "kernel" in en.patch:
+                        inst.kernel_spec = copy.deepcopy(en.patch["kernel"])
+                    for k, v in en.patch.items():
+                        if k not in ("params", "kernel", "version"):
+                            inst.params[k] = copy.deepcopy(v)
+                    tick_facts.append(
+                        Fact(
+                            fact_id=f"enact:{t}:{inst.institution_id}:v{inst.version}",
+                            schema="rule_enacted",
+                            payload={
+                                "institution_id": inst.institution_id,
+                                "version": inst.version,
+                                "patch": copy.deepcopy(en.patch),
+                            },
+                            logical_time=now_p0.as_tuple(),
+                        )
+                    )
+            else:
+                remaining_enactments.append(en)
+        self._pending_enactments = remaining_enactments
+
+        due_p0 = self._event_queue.pop_tick_phase(t, 0)
+        for ev in due_p0:
+            self._handle_exogenous_event(ev, now_p0, tick_facts)
+
+        due_p1 = self._event_queue.pop_tick_phase(t, 1)
+        outgoing_msgs: list[FunnelMessage] = list(self._staged_messages)
+        self._staged_messages.clear()
+        for ev in due_p1:
+            if ev.topic in ("message", "broadcast"):
+                outgoing_msgs.append(self._event_to_funnel_msg(ev, t))
+            else:
+                self._handle_exogenous_event(ev, SuperdenseTime(t, 1, 0), tick_facts)
+
+        due_p2 = self._event_queue.pop_tick_phase(t, 2)
+        for ev in due_p2:
+            self._handle_exogenous_event(ev, SuperdenseTime(t, 2, 0), tick_facts)
+        due_p3 = self._event_queue.pop_tick_phase(t, 3)
+        for ev in due_p3:
+            self._handle_exogenous_event(ev, SuperdenseTime(t, 3, 0), tick_facts)
+        due_p4 = self._event_queue.pop_tick_phase(t, 4)
+        for ev in due_p4:
+            self._handle_exogenous_event(ev, SuperdenseTime(t, 4, 0), tick_facts)
+
+        active_all = [aid for aid in self._agent_ids if aid not in self._retired_agents]
+        roles_all = {aid: str(self._agent_attrs[aid].get("role", "citizen")) for aid in active_all}
+        funnel_layers: dict[str, Any] = {}
+        for lid, lyr in self._layers.items():
+            ov = self._graph_overlays.get(lid)
+            if ov is not None and _has_active_graph_overlay(ov):
+                funnel_layers[lid] = _OverlayLayerAdapter(lyr, ov.frozen_view(), active_all)
+            else:
+                funnel_layers[lid] = lyr
+        funnel_res = self._funnel.step(
+            tick=t,
+            layers=funnel_layers,
+            agent_ids=active_all,
+            agent_attrs=self._agent_attrs,
+            outgoing_messages=outgoing_msgs,
+            rng=self.rng,
+        )
+
+        # Sequential intra-tick stages: each stage observes freshly settled state from previous stage!
+        for s_idx, stage_cfg in enumerate(stages):
+            stage_id = str(stage_cfg.get("stage_id", f"stage_{s_idx}"))
+            active_roles_raw = stage_cfg.get("active_roles")
+            has_explicit_roles = active_roles_raw is not None
+            active_roles_set = set(str(r) for r in (active_roles_raw or ()))
+            obs_views_override = stage_cfg.get("observation_views")
+            decs_raw = stage_cfg.get("decisions")
+            allowed_dec_ids = frozenset(str(d) for d in decs_raw) if decs_raw is not None else None
+            insts_raw = stage_cfg.get("institutions")
+            stage_inst_order = [str(i) for i in insts_raw] if insts_raw is not None else None
+            stage_inst_ids = frozenset(stage_inst_order) if stage_inst_order is not None else None
+
+            if stage_inst_order is not None:
+                stage_insts = [
+                    self._institutions[iid]
+                    for iid in stage_inst_order
+                    if iid in self._institutions
+                ]
+            else:
+                stage_insts = self._ordered_institutions()
+
+            # Stage snapshot (freshly reflects all settled changes from prior stages!)
+            frozen_public = copy.deepcopy(self._public_state)
+            active_agent_ids = [aid for aid in self._agent_ids if aid not in self._retired_agents]
+            frozen_agent_attrs = {aid: copy.deepcopy(self._agent_attrs[aid]) for aid in active_agent_ids}
+            frozen_balances_by_acc = self._ledger.all_balances_by_account()
+            agent_roles = {aid: str(frozen_agent_attrs[aid].get("role", "citizen")) for aid in active_agent_ids}
+            canonical_index = {aid: idx for idx, aid in enumerate(active_agent_ids)}
+
+            if has_explicit_roles:
+                stage_agents = [aid for aid in active_agent_ids if agent_roles[aid] in active_roles_set]
+            else:
+                stage_agents = list(active_agent_ids)
+
+            if agent_visit_order is not None:
+                stage_set = set(stage_agents)
+                visit_order = [aid for aid in agent_visit_order if aid in stage_set]
+            else:
+                visit_order = stage_agents
+
+            # Observe & Decide at (t, 2, s_idx)
+            lt_decide = (t, 2, s_idx)
+            lt_admit = (t, 3, s_idx)
+            now_settle = SuperdenseTime(t, 5, s_idx)
+            raw_intents: list[Intent] = []
+            stage_intents_by_agent: dict[str, Intent] = {}
+            bound_versions: dict[tuple[str, str], int] = {}
+
+            for aid in visit_order:
+                role = agent_roles[aid]
+                obs = self._build_observation(
+                    agent_id=aid,
+                    role=role,
+                    tick=t,
+                    frozen_public=frozen_public,
+                    frozen_agent_attrs=frozen_agent_attrs,
+                    frozen_balances_by_acc=frozen_balances_by_acc,
+                    inbox=funnel_res.inbox_by_agent.get(aid, []),
+                    obs_views_override=obs_views_override,
+                )
+                action_space = self._action_space_for_role(role)
+                policy = self._select_policy(aid, role, allowed_decision_ids=allowed_dec_ids)
+                dec_id = make_decision_id(aid, lt_decide)
+
+                if isinstance(policy, DeclarativeBehaviorPolicy):
+                    proposal = policy.evaluate(
+                        agent_id=aid,
+                        observation=copy.deepcopy(obs),
+                        memory=self._behavior_memory,
+                        rng=self.rng,
+                        logical_time=lt_decide,
+                    )
+                    intent_type = proposal.intent_type
+                    payload = unfreeze_value(proposal.payload)
+                    action_dist = dict(proposal.action_distribution)
+                    if not self.oracle_tape.has(dec_id):
+                        self.oracle_tape.record(
+                            OracleDecisionRecord(
+                                decision_id=dec_id,
+                                agent_id=aid,
+                                logical_time=lt_decide,
+                                observation_digest=compute_observation_digest(obs),
+                                policy_digest=policy.parameter_digest,
+                                model_revision="behavior_algebra_v12",
+                                routing_mode=proposal.attribution.routing_mode,
+                                action_distribution={str(k): float(v) for k, v in sorted((action_dist or {}).items())},
+                                selected_action=str(intent_type),
+                                action_payload=copy.deepcopy(dict(payload or {})),
+                                selected_action_id=proposal.selected_action_id,
+                                decision_spec_id=policy.decision_id,
+                                attribution=proposal.attribution.to_dict(),
+                                proposed_memory_deltas=[d.to_dict() for d in proposal.proposed_memory_deltas],
+                            )
+                        )
+                else:
+                    intent_type, payload, action_dist = policy.decide(
+                        agent_id=aid,
+                        role=role,
+                        observation=copy.deepcopy(obs),
+                        action_space=copy.deepcopy(action_space),
+                        rng=self.rng,
+                        logical_time=lt_decide,
+                    )
+                    if not self.oracle_tape.has(dec_id):
+                        rec_policy_digest = str(getattr(policy, "policy_digest", type(policy).__name__))
+                        rec_model_rev = str(getattr(policy, "model_revision", "policy_v1"))
+                        rec_routing_mode = str(getattr(policy, "routing_mode", self.execution_policy.oracle_mode))
+                        if self._replay_source_tape is not None and isinstance(policy, ReplayTapePolicy):
+                            src_rec = self._replay_source_tape.lookup(dec_id, expected_obs_digest=None)
+                            rec_policy_digest = src_rec.policy_digest
+                            rec_model_rev = src_rec.model_revision
+                            rec_routing_mode = src_rec.routing_mode
+                        self.oracle_tape.record(
+                            OracleDecisionRecord(
+                                decision_id=dec_id,
+                                agent_id=aid,
+                                logical_time=lt_decide,
+                                observation_digest=compute_observation_digest(obs),
+                                policy_digest=rec_policy_digest,
+                                model_revision=rec_model_rev,
+                                routing_mode=rec_routing_mode,
+                                action_distribution={str(k): float(v) for k, v in sorted((action_dist or {}).items())},
+                                selected_action=str(intent_type),
+                                action_payload=copy.deepcopy(dict(payload or {})),
+                            )
+                        )
+
+                payload_dict = copy.deepcopy(dict(payload or {}))
+                explicit_ver = payload_dict.get("_institution_version")
+                obs_inst_vers = obs.get("institution_versions", {})
+                intent_id = f"int:{t}:{stage_id}:{aid}:{intent_type}"
+                target_version = 1
+                first_bound = False
+                for inst in stage_insts:
+                    if "*" in inst.input_intents or intent_type in inst.input_intents:
+                        ver = (
+                            int(explicit_ver)
+                            if explicit_ver is not None
+                            else int(obs_inst_vers.get(inst.institution_id, inst.version))
+                        )
+                        bound_versions[(intent_id, inst.institution_id)] = ver
+                        if not first_bound:
+                            target_version = ver
+                            first_bound = True
+
+                intent_obj = Intent(
+                    intent_id=intent_id,
+                    agent_id=aid,
+                    intent_type=str(intent_type),
+                    payload=payload_dict,
+                    logical_time=lt_decide,
+                    institution_version=max(1, target_version),
+                    snapshot_tick=max(0, t - 1),
+                    logical_seq=canonical_index[aid],
+                )
+                raw_intents.append(intent_obj)
+                stage_intents_by_agent[aid] = intent_obj
+
+            # Admit (canonical sort destroys physical visit order!)
+            canonical_intents = sorted(
+                raw_intents,
+                key=lambda u: (u.logical_time, u.logical_seq, u.intent_id),
+            )
+            admitted_by_inst, rejected_outcomes = self._admit_intents(
+                canonical_intents,
+                tick=t,
+                ordered_insts=stage_insts,
+                agent_roles=agent_roles,
+                frozen_agent_attrs=frozen_agent_attrs,
+                frozen_public=frozen_public,
+                frozen_balances_by_acc=frozen_balances_by_acc,
+                bound_versions=bound_versions,
+                tick_facts=tick_facts,
+                logical_time=lt_admit,
+                allowed_decision_ids=allowed_dec_ids,
+                stage_inst_ids=stage_inst_ids,
+            )
+            tick_outcomes.extend(rejected_outcomes)
+
+            # Resolve (pure kernels + Reference Monitor)
+            view_extra: dict[str, Any] = copy.deepcopy(self._extra_records)
+            view_extra["layers"] = {lid: lyr.digest() for lid, lyr in sorted(self._layers.items())}
+            working_view = FrozenView(
+                tick=t,
+                public_state=frozen_public,
+                agent_attrs=frozen_agent_attrs,
+                ledger_balances=frozen_balances_by_acc,
+                institution_params={ins.institution_id: copy.deepcopy(ins.params) for ins in stage_insts},
+                extra=view_extra,
+            )
+            s_plans, s_outcomes, s_mutations, s_postings, s_events, s_facts = self._resolve_stage_institutions(
+                t=t,
+                stage_insts=stage_insts,
+                admitted_by_inst=admitted_by_inst,
+                working_view=working_view,
+                active_agent_ids=active_agent_ids,
+            )
+
+            # Settle stage atomically so stage s+1 sees updated balances, contracts & rankings!
+            committed_stage_postings = self._ledger.apply_journal_batch(s_postings, atomic=True)
+            graph_edge_muts: list[Mutation] = []
+            for mut in s_mutations:
+                if mut.target_kind == "graph_edge":
+                    graph_edge_muts.append(mut)
+                else:
+                    self._apply_mutation(mut, now_settle, tick_facts)
+            if graph_edge_muts:
+                self._apply_graph_edge_mutations(graph_edge_muts, active_agent_ids, now_settle, tick_facts)
+
+            all_plans.extend(s_plans)
+            tick_outcomes.extend(s_outcomes)
+            tick_postings.extend(committed_stage_postings)
+            tick_mutations_count += len(s_mutations)
+            planned_events.extend(s_events)
+            tick_facts.extend(s_facts)
+
+            for aid, intent_obj in stage_intents_by_agent.items():
+                self._last_intent[aid] = {
+                    "tick": t,
+                    "stage_id": stage_id,
+                    "intent_id": intent_obj.intent_id,
+                    "intent_type": intent_obj.intent_type,
+                    "payload": copy.deepcopy(intent_obj.payload),
+                }
+            stage_outs_by_agent: dict[str, list[Outcome]] = {}
+            for out in s_outcomes:
+                stage_outs_by_agent.setdefault(out.agent_id, []).append(out)
+            for aid, outs in stage_outs_by_agent.items():
+                primary = outs[-1]
+                self._last_outcome[aid] = {
+                    "tick": t,
+                    "stage_id": stage_id,
+                    "intent_id": primary.intent_id,
+                    "status": primary.status,
+                    "filled_qty": primary.filled_qty,
+                    "details": copy.deepcopy(primary.details),
+                    "count": len(outs),
+                }
+            for entry in committed_stage_postings:
+                for leg in entry.legs:
+                    if leg.account in self._agent_attrs:
+                        prev = self._last_settlement.get(leg.account)
+                        if prev is None or prev.get("tick") != t:
+                            rec: dict[str, Any] = {"tick": t, "entry_ids": [], "net_deltas": {}}
+                        else:
+                            rec = prev
+                        if entry.entry_id not in rec["entry_ids"]:
+                            rec["entry_ids"].append(entry.entry_id)
+                        rec["net_deltas"][entry.asset] = rec["net_deltas"].get(entry.asset, 0) + leg.delta
+                        self._last_settlement[leg.account] = rec
+
+        # End-of-tick: reset ephemeral, verify invariants, publish events/metrics/Merkle snapshot!
+        due_p5 = self._event_queue.pop_tick_phase(t, 5)
+        for ev in due_p5:
+            self._handle_exogenous_event(ev, SuperdenseTime(t, 5, len(stages)), tick_facts)
+
+        self._ledger.reset_ephemeral()
+        declared_invariants = list(self._world_spec.get("invariants", []) or [])
+        violations = self._ledger.verify_invariants(declared_invariants)
+        for inst, plan in all_plans:
+            if not plan.certificate.valid:
+                violations.append(f"invalid_certificate:{inst.institution_id}:{plan.certificate.kernel_id}")
+
+        active_final = [aid for aid in self._agent_ids if aid not in self._retired_agents]
+        assert_env = {
+            "public": self._public_state,
+            "balances": self._ledger.all_balances(),
+            "tick": t,
+            "agent_count": len(active_final),
+        }
+        for inv in declared_invariants:
+            if isinstance(inv, Mapping) and str(inv.get("kind", "")).lower() in ("assert", "custom_assert", "expr", "predicate"):
+                expr = str(inv.get("expr") or inv.get("predicate") or "")
+                if expr:
+                    try:
+                        ok = bool(self._expr_eval.evaluate(expr, assert_env))
+                    except SafeExprError as exc:
+                        ok = False
+                        violations.append(f"assert_eval_error({expr}): {exc}")
+                    if not ok:
+                        violations.append(f"assert_failed:{inv.get('name', expr)}")
+
+        if violations:
+            self._invariant_violations.extend(violations)
+            if self.fail_fast_invariants:
+                raise InvariantViolationError(t, violations)
+
+        now_p6 = SuperdenseTime(t, 6, 0)
+        for ev in self._event_queue.pop_due(now_p6):
+            self._handle_exogenous_event(ev, now_p6, tick_facts)
+        for ev in planned_events:
+            target = SuperdenseTime.from_tuple(ev.target_time)
+            if target <= now_p6:
+                target = now_p6.next_tick(phase=0)
+                ev = ScheduledEvent(
+                    event_id=ev.event_id,
+                    target_time=target.as_tuple(),
+                    topic=ev.topic,
+                    payload=ev.payload,
+                    source_id=ev.source_id,
+                )
+            self._event_queue.schedule(ev, now_p6, cause_event_id="", cause_reason=f"plan_emit:{ev.source_id}")
+        final_p6_time = self._run_endogenous_triggers(t, now_p6, tick_facts)
+        for ev in self._event_queue.pop_tick_phase(t, 6):
+            ev_t = SuperdenseTime.from_tuple(ev.target_time)
+            if ev_t > final_p6_time:
+                final_p6_time = ev_t
+            self._handle_exogenous_event(ev, ev_t, tick_facts)
+
+        self._facts.extend(tick_facts)
+        tick_metrics = self._compute_tick_metrics(
+            tick=t,
+            active_agent_ids=active_final,
+            outcomes=tick_outcomes,
+            postings=tick_postings,
+            funnel_metrics=funnel_res.metrics,
+        )
+        self._metrics_history.append(tick_metrics)
+        snapshot = self._build_snapshot(final_p6_time, tick_metrics)
+        tick_delta = {
+            "postings_count": len(tick_postings),
+            "outcomes_count": len(tick_outcomes),
+            "mutations_count": tick_mutations_count,
+            "facts_count": len(tick_facts),
+            "metrics": tick_metrics,
+        }
+        self._merkle.record_tick(t, snapshot, tick_delta)
+        self._checkpoints[t] = snapshot
+        self._event_queue.prune_trace_before(t)
+        self._next_tick = t + 1
+        if self.save_fork_states:
+            self._pre_tick_states[self._next_tick] = self._capture_fork_state()
+        return snapshot
+
     # ------------------------------------------------------------------
     # Event, Mutation, Trigger & Metrics Helpers
     # ------------------------------------------------------------------
@@ -4233,6 +5120,9 @@ class ReferenceEngine:
         end_tick: int | None = None,
         coupling_group: str | None = None,
         post_fork_only: bool = False,
+        override_policies: Mapping[str, PolicyProtocol] | None = None,
+        replay_tape: OracleTape | None = None,
+        replay_strict_obs_check: bool = True,
     ) -> CounterfactualResult:
         """Run a CRN paired counterfactual experiment forked at `fork_tick`.
 
@@ -4278,6 +5168,26 @@ class ReferenceEngine:
 
         baseline_engine = self._clone_from_state(fork_state, coupling_group=eff_coupling)
         treatment_engine = self._clone_from_state(fork_state, coupling_group=eff_coupling)
+        if replay_tape is not None:
+            treatment_engine._replay_source_tape = OracleTape(
+                copy.deepcopy(replay_tape.records),
+                behavior_transitions=replay_tape.behavior_transitions,
+            )
+            treatment_engine._replay_strict_obs_check = bool(replay_strict_obs_check)
+            treatment_engine.execution_policy = ExecutionPolicy(
+                execution_version=treatment_engine.execution_policy.execution_version,
+                backend=treatment_engine.execution_policy.backend,
+                partitioner=treatment_engine.execution_policy.partitioner,
+                num_shards=treatment_engine.execution_policy.num_shards,
+                hub_mirroring=treatment_engine.execution_policy.hub_mirroring,
+                logical_observation_lag=treatment_engine.execution_policy.logical_observation_lag,
+                oracle_mode=treatment_engine.execution_policy.oracle_mode,
+                replay_profile="R1_EXACT_REPLAY",
+                coupling_group=treatment_engine.execution_policy.coupling_group,
+            )
+        if override_policies:
+            treatment_engine._override_policies = dict(override_policies)
+            treatment_engine._replay_strict_obs_check = bool(replay_strict_obs_check)
         treatment_engine._apply_intervention_patch(intervention_patch)
 
         remaining_ticks = target_end - fork_tick

@@ -1,15 +1,16 @@
 # ssinfra — Heterogeneous Volunteer Compute & Dual-Process Runtime for Large-Scale Social Simulation
 
 <p align="center">
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?logo=python&logoColor=white" alt="Python 3.12+"/></a>
-  <a href="#societyir-v11--verification"><img src="https://img.shields.io/badge/Pytest-232%2F232%20PASS%20(Linux%20%26%20Win)-059669" alt="Pytest 232/232"/></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-2563EB?logo=python&logoColor=white" alt="Python 3.11+"/></a>
+  <a href="#societyir-v12--wonderecon-verification"><img src="https://img.shields.io/badge/Pytest-252%2F252%20PASS-059669" alt="Pytest 252/252"/></a>
+  <a href="docs/YuLan_OneSim_and_WonderEcon_Integration_Report.md"><img src="https://img.shields.io/badge/WonderEcon-6%2F6%20Macro%20Laws%20PASS-0891B2" alt="WonderEcon 6/6 PASS"/></a>
   <a href="results/Remote_FastSlow_RealHardware_Stress_Report.md"><img src="https://img.shields.io/badge/Hardware-H100%2080GB%20%2B%20RTX%205090%2032GB-7C3AED" alt="H100 + 5090 Verified"/></a>
-  <a href="paper/latex/paper_en.tex"><img src="https://img.shields.io/badge/Paper-Bilingual%20LaTeX%20(EN%20%2F%20ZH)-D97706" alt="Bilingual LaTeX Paper"/></a>
-  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v16.0)-0D9488" alt="Live UI Demo"/></a>
+  <a href="paper/latex/paper_en.pdf"><img src="https://img.shields.io/badge/Paper-Bilingual%20LaTeX%20(EN%20%2F%20ZH)-D97706" alt="Bilingual LaTeX Paper"/></a>
+  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v17.0)-0D9488" alt="Live UI Demo"/></a>
 </p>
 
-> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.1` social simulation engine.**  
-> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v16.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
+> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.2` social simulation engine + 240-person Persona Pool + native WonderEcon macroeconomy.**  
+> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v17.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
 
 <p align="center">
   <img src="paper/latex/figures/fig1_architecture_overview.png" alt="ssinfra Architecture Overview" width="92%"/>
@@ -38,21 +39,26 @@ All metrics below are measured directly on a **SenseCore 2 vCPU / 8 GiB coordina
 
 ---
 
-## Architecture & `SocietyIR v1.1`
+## Architecture & `SocietyIR v1.2` + Native WonderEcon
 
 ### 1. Adaptive System 1.5 Dual-Process Engine
 - **Fast-S1 Express Lane**: Either **Route ①** (`Qwen3.5-9B` zero-retrain exact token-level LCP prefix caching across `conv_states` / `recurrent_states` + GQA KV in [`deploy/serve_yn9b_pod.py`](deploy/serve_yn9b_pod.py)) or **Route ②** (KL-distilled `Qwen3-1.7B` single-pass scorer in [`deploy/serve_dual_asymmetric_pod.py`](deploy/serve_dual_asymmetric_pod.py)).
 - **Dual-Gated Escalation (`H / Δ / Novelty`)**: Ambiguous, low-margin, or policy-shock states escalate cleanly to Slow-S2 `Qwen3.5-9B` deliberation (`100%` on novel shocks, `0%` after habituation `hab=2`).
 - **Hardened Coordinator & Fault Tolerance**: Lock-free status snapshots (`ssinfra/coordinator/scheduler.py`), `request_queue_size=256` (`ssinfra/coordinator/server.py`), background worker lease heartbeats (`ssinfra/worker/agent_worker.py`), canary admission gating (`Grade A ≤ 0.020 / B ≤ 0.050`), fencing-token zombie `409` rejection, and `403/200` owner-scoped counterfactual fork isolation.
 
-### 2. `SocietyIR v1.1` — Verification & Determinism
-- **7-Phase Operational Semantics** ([`societyir/semantics/engine.py`](societyir/semantics/engine.py)):
-  `P0 Activate → P1 Observe → P2 Decide → P3 Admit → P4 Resolve → P5 Settle → P6 Publish`
-- **Canonical Pure-Integer Kernels** ([`societyir/kernels/`](societyir/kernels/__init__.py)):
-  - Core `K1–K8`: `std.formula_budgeted@1`, `std.allocate.capacity@1`, `std.auction.uniform_call@1`, `std.lob.continuous@1`, `std.match.bilateral@1`, `std.rank.feed_exposure@1`, `std.vote.collective@1`, `std.flow.contagion@1`
-  - Registered extensions `K9–K11`: `std.auction.sealed_bid@1`, `std.protocol.bargain@1`, `std.network.rewire@1`
-- **4 Algebraic Combinators**: `Seq` / `Par` (disjoint write-set check) / `GroupBy` / `Fix` (bounded microstep fixpoint).
-- **Formal Guarantees**: **Theorem 1** schedule-invariant sparse Merkle roots (bit-exact across sequential vs reordered shard schedules), **Theorem 2** double-entry integer conservation with atomic rollback, and **CRN `AddressedRNG`** paired counterfactual forks (`232/232` cross-platform Linux & Windows tests passing).
+### 2. `SocietyIR v1.2` — Verification, WonderEcon Macroeconomy, Persona Pool & Schema Catalog
+- **7-Phase Operational Semantics + Intra-Tick Stages (`clock.stages`)** ([`societyir/semantics/engine.py`](societyir/semantics/engine.py)):
+  `P0 Activate → P1 Observe → P2 Decide → P3 Admit (+ Declarative Clamp) → P4 Resolve → P5 Settle → P6 Publish`, supporting multi-stage intra-tick interleaving and selective Player-Mode tape-override counterfactuals (`1` live agent vs `N-1` replayed agents).
+- **14 Canonical Pure-Integer Kernels (`K1–K14`)** ([`societyir/kernels/`](societyir/kernels/__init__.py)):
+  - Core `K1–K8`: `std.formula_budgeted@1`, `std.allocate.capacity@1`, `std.auction.uniform_call@1` (with `PRICE_SCORE` & `budget_denominated` buy orders), `std.lob.continuous@1`, `std.match.bilateral@1`, `std.rank.feed_exposure@1`, `std.vote.collective@1`, `std.flow.contagion@1`
+  - Extensions `K9–K11`: `std.auction.sealed_bid@1`, `std.protocol.bargain@1`, `std.network.rewire@1`
+  - **v1.2 Macroeconomic & Institutional Kernels `K12–K14`**: `std.match.posted_offer@1` (KT loss-aversion + `AddressedRNG` Plackett-Luce multi-round clearing + VAT), `std.finance.balance_sheet@1` (contract accrual, mortgage/loan rollover, production/R&D, fiscal transfers), `std.aggregate.cross_section@1` (subgroup quintiles & macro aggregates)
+- **Native WonderEcon Benchmark (`6/6` Stylized Facts PASS)** ([`societyir/benchmarks/wonderecon_macroeconomy.societyir.json`](societyir/benchmarks/wonderecon_macroeconomy.societyir.json), audit: [`docs/YuLan_OneSim_and_WonderEcon_Integration_Report.md`](docs/YuLan_OneSim_and_WonderEcon_Integration_Report.md)):
+  - Full 156-agent, 13-tick 5-market SFC macroeconomy runs natively with **0 invariant violations**, exact integer zero-drift conservation across 5 assets, bit-exact Theorem 1 schedule independence, and **6/6 macroeconomic laws passing** (`DDM -16.3%`, `Okun -17.1 pp`, `Credit -56.5%`, `Euler +81.5%`, `IS -39.8%`, `Phillips -163.8 bp`).
+- **7-Layer Hierarchical Schema Catalog & 240-Person Multi-Faceted Persona Pool**:
+  - **196 typed schema fields** (`31` Required / `165` Optional / `194` with defaults / `12` Quick-mode fields) + 6 presets in [`societyir/schema/hierarchical_catalog.py`](societyir/schema/hierarchical_catalog.py) & [`docs/SocietyIR_Hierarchical_Schema_Guide.md`](docs/SocietyIR_Hierarchical_Schema_Guide.md).
+  - **240 empirically correlated personas × 41 attributes** (AGIL `4×60`, Big Five OCEAN, Bourdieu Capitals, Prospect Theory $\lambda$/risk/price/trust, CSV & JSON) in [`societyir/personas/`](societyir/personas/__init__.py) + process-disclosure trace exporter in [`societyir/viz_trace.py`](societyir/viz_trace.py).
+- **Formal Guarantees**: **Theorem 1** schedule-invariant sparse Merkle roots, **Theorem 2** double-entry integer conservation with atomic rollback, and **CRN `AddressedRNG`** paired counterfactual forks (**`252/252` tests passing**).
 
 ---
 

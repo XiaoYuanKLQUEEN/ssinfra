@@ -1,0 +1,504 @@
+"""Social-Science-Grounded Multi-Faceted Persona Population Pool API for SocietyIR.
+
+Provides deterministic loading, multi-facet filtering, stratified/weighted
+cohort sampling (using exact Hamilton integer apportionment), CSV export, and
+one-step conversion into SocietyIR ``explicit_manifest`` PopulationSpecs.
+"""
+
+from __future__ import annotations
+
+import copy
+import csv
+import json
+import random
+from collections import Counter
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+from societyir.experiment.population import hamilton_quotas
+
+DEFAULT_PERSONA_POOL_PATH: Path = Path(__file__).resolve().parent / "persona_pool.json"
+DEFAULT_PERSONA_CSV_PATH: Path = Path(__file__).resolve().parent / "persona_pool.csv"
+
+
+def load_persona_pool_bundle(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the complete persona pool JSON bundle (metadata, schema_columns, summary_stats, citations, personas)."""
+    target = Path(path) if path is not None else DEFAULT_PERSONA_POOL_PATH
+    if not target.is_file():
+        raise FileNotFoundError(
+            f"Persona pool JSON not found at '{target}'. Run `python scripts/build_persona_pool.py` to generate it."
+        )
+    with target.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_persona_pool(
+    path: str | Path | None = None,
+    *,
+    include_metadata: bool = False,
+) -> list[dict[str, Any]] | dict[str, Any]:
+    """Load the 240-persona pool.
+
+    Returns the ``list[dict]`` of persona records by default, or the complete JSON
+    bundle when ``include_metadata=True``.
+    """
+    bundle = load_persona_pool_bundle(path=path)
+    if include_metadata:
+        return bundle
+    return list(bundle.get("personas", []))
+
+
+def _as_set(values: str | Iterable[str] | None, *, upper: bool = False, lower: bool = False) -> set[str] | None:
+    if values is None:
+        return None
+    raw = [values] if isinstance(values, str) else list(values)
+    out: set[str] = set()
+    for v in raw:
+        s = str(v).strip()
+        if upper:
+            s = s.upper()
+        elif lower:
+            s = s.lower()
+        if s:
+            out.add(s)
+    return out if out else None
+
+
+def filter_personas(
+    personas: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    agil_domains: str | Iterable[str] | None = None,
+    role_archetypes: str | Iterable[str] | None = None,
+    city_tiers: str | Iterable[str] | None = None,
+    educations: str | Iterable[str] | None = None,
+    genders: str | Iterable[str] | None = None,
+    network_tiers: str | Iterable[str] | None = None,
+    household_types: str | Iterable[str] | None = None,
+    schwartz_values: str | Iterable[str] | None = None,
+    scenarios: str | Iterable[str] | None = None,
+    min_age: int | None = None,
+    max_age: int | None = None,
+    min_income: int | float | None = None,
+    max_income: int | float | None = None,
+    min_savings: int | float | None = None,
+    max_savings: int | float | None = None,
+    min_risk_aversion: float | None = None,
+    max_risk_aversion: float | None = None,
+    min_s2_rate: float | None = None,
+    max_s2_rate: float | None = None,
+    search_query: str | None = None,
+) -> list[dict[str, Any]]:
+    """Filter personas across demographic, socio-economic, behavioral, and narrative facets."""
+    source: Sequence[Mapping[str, Any]] = (
+        personas if personas is not None else load_persona_pool()  # type: ignore[assignment]
+    )
+
+    dom_set = _as_set(agil_domains, upper=True)
+    role_set = _as_set(role_archetypes, lower=True)
+    city_set = _as_set(city_tiers)
+    edu_set = _as_set(educations)
+    gen_set = _as_set(genders)
+    net_set = _as_set(network_tiers, lower=True)
+    hh_set = _as_set(household_types)
+    val_set = _as_set(schwartz_values)
+    scen_set = _as_set(scenarios)
+    q = search_query.strip().lower() if search_query else ""
+
+    matched: list[dict[str, Any]] = []
+    for p in source:
+        if dom_set and str(p.get("agil_domain", "")).upper() not in dom_set:
+            continue
+        if role_set and str(p.get("role_archetype", "")).lower() not in role_set:
+            continue
+        if city_set and str(p.get("city_tier", "")) not in city_set:
+            continue
+        if edu_set and str(p.get("education", "")) not in edu_set:
+            continue
+        if gen_set and str(p.get("gender", "")) not in gen_set:
+            continue
+        if net_set and str(p.get("network_tier", "")).lower() not in net_set:
+            continue
+        if hh_set and str(p.get("household_type", "")) not in hh_set:
+            continue
+        if val_set and str(p.get("schwartz_value", "")) not in val_set:
+            continue
+        if scen_set:
+            p_scens = {str(s) for s in p.get("recommended_scenarios", [])}
+            if not (p_scens & scen_set):
+                continue
+
+        age = int(p.get("age", 0))
+        if min_age is not None and age < min_age:
+            continue
+        if max_age is not None and age > max_age:
+            continue
+
+        inc = float(p.get("monthly_income_cny", 0))
+        if min_income is not None and inc < min_income:
+            continue
+        if max_income is not None and inc > max_income:
+            continue
+
+        sav = float(p.get("liquid_savings_cny", 0))
+        if min_savings is not None and sav < min_savings:
+            continue
+        if max_savings is not None and sav > max_savings:
+            continue
+
+        ra = float(p.get("risk_aversion", 0.5))
+        if min_risk_aversion is not None and ra < min_risk_aversion:
+            continue
+        if max_risk_aversion is not None and ra > max_risk_aversion:
+            continue
+
+        s2 = float(p.get("s2_deliberation_rate", 0.5))
+        if min_s2_rate is not None and s2 < min_s2_rate:
+            continue
+        if max_s2_rate is not None and s2 > max_s2_rate:
+            continue
+
+        if q:
+            haystack = " ".join(
+                str(p.get(k, ""))
+                for k in (
+                    "persona_id",
+                    "name_zh",
+                    "name_en",
+                    "occupation_zh",
+                    "occupation_en",
+                    "role_archetype",
+                    "city_tier",
+                    "primary_circle",
+                    "media_channel",
+                    "bio_zh",
+                    "bio_en",
+                    "decision_motto_zh",
+                    "decision_motto_en",
+                )
+            ).lower()
+            if q not in haystack:
+                continue
+
+        matched.append(copy.deepcopy(dict(p)))
+
+    return matched
+
+
+def _to_int_weights(weight_map: Mapping[str, int | float]) -> list[tuple[str, int]]:
+    pairs = [(str(k), max(0, int(round(float(v) * 1_000_000)))) for k, v in weight_map.items() if float(v) > 0]
+    if not pairs:
+        raise ValueError("Weights must contain at least one strictly positive entry")
+    return pairs
+
+
+def _draw_from_bucket(
+    bucket: list[dict[str, Any]],
+    k: int,
+    rng: random.Random,
+    *,
+    replace: bool,
+) -> list[dict[str, Any]]:
+    if k <= 0:
+        return []
+    if not bucket:
+        raise ValueError("Cannot draw from an empty persona bucket")
+    if k <= len(bucket):
+        return [copy.deepcopy(p) for p in rng.sample(bucket, k)]
+    if not replace:
+        raise ValueError(
+            f"Requested {k} personas from bucket of size {len(bucket)} without replacement. "
+            "Pass replace=True or reduce cohort size."
+        )
+    # Sample full permutations first for maximum diversity, then fill remainder
+    picked: list[dict[str, Any]] = []
+    while len(picked) < k:
+        take = min(len(bucket), k - len(picked))
+        picked.extend(copy.deepcopy(p) for p in rng.sample(bucket, take))
+    return picked
+
+
+def sample_cohort(
+    n: int,
+    *,
+    personas: Sequence[Mapping[str, Any]] | None = None,
+    agil_domains: str | Iterable[str] | None = None,
+    role_weights: Mapping[str, int | float] | None = None,
+    city_tier_weights: Mapping[str, int | float] | None = None,
+    seed: int = 2026,
+    replace: bool = False,
+    filters: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Deterministically sample a cohort of size ``n`` with optional AGIL/role/city stratification.
+
+    - When ``role_weights`` is provided, allocates exact integer quotas per ``role_archetype``
+      using Hamilton largest-remainder apportionment.
+    - Otherwise, when ``city_tier_weights`` is provided, stratifies across ``city_tier``.
+    - Otherwise, when multiple ``agil_domains`` are requested, balances evenly across them via
+      Hamilton apportionment.
+    - Always reproducible for a given ``seed``.
+    """
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise ValueError(f"Cohort size n must be a positive integer, got {n!r}")
+
+    base_pool = list(personas) if personas is not None else list(load_persona_pool())  # type: ignore[arg-type]
+    filter_kwargs: dict[str, Any] = dict(filters) if filters else {}
+    if agil_domains is not None:
+        filter_kwargs["agil_domains"] = agil_domains
+
+    eligible = filter_personas(base_pool, **filter_kwargs)
+    if not eligible:
+        raise ValueError("No personas matched the requested agil_domains / filters")
+
+    rng = random.Random(seed)
+
+    if role_weights:
+        quotas = hamilton_quotas(n, _to_int_weights(role_weights))
+        by_role: dict[str, list[dict[str, Any]]] = {}
+        for p in eligible:
+            by_role.setdefault(str(p["role_archetype"]), []).append(p)
+        sampled: list[dict[str, Any]] = []
+        for role_key in sorted(quotas.keys()):
+            q = quotas[role_key]
+            if q <= 0:
+                continue
+            bucket = by_role.get(role_key, [])
+            if not bucket:
+                raise ValueError(f"No eligible personas found for requested role_archetype '{role_key}'")
+            sampled.extend(_draw_from_bucket(bucket, q, rng, replace=replace))
+        return sampled
+
+    if city_tier_weights:
+        quotas = hamilton_quotas(n, _to_int_weights(city_tier_weights))
+        by_city: dict[str, list[dict[str, Any]]] = {}
+        for p in eligible:
+            by_city.setdefault(str(p["city_tier"]), []).append(p)
+        sampled = []
+        for c_key in sorted(quotas.keys()):
+            q = quotas[c_key]
+            if q <= 0:
+                continue
+            bucket = by_city.get(c_key, [])
+            if not bucket:
+                raise ValueError(f"No eligible personas found for requested city_tier '{c_key}'")
+            sampled.extend(_draw_from_bucket(bucket, q, rng, replace=replace))
+        return sampled
+
+    # Balance across present AGIL domains for clean macro/micro diversity
+    by_dom: dict[str, list[dict[str, Any]]] = {}
+    for p in eligible:
+        by_dom.setdefault(str(p["agil_domain"]), []).append(p)
+    if len(by_dom) > 1 and n >= len(by_dom):
+        dom_weights = [(d, 1) for d in sorted(by_dom.keys())]
+        quotas = hamilton_quotas(n, dom_weights)
+        sampled = []
+        for d in sorted(quotas.keys()):
+            q = quotas[d]
+            if q <= 0:
+                continue
+            sampled.extend(_draw_from_bucket(by_dom[d], q, rng, replace=replace))
+        return sampled
+
+    return _draw_from_bucket(eligible, n, rng, replace=replace)
+
+
+def personas_to_societyir_population(
+    personas: Sequence[Mapping[str, Any]],
+    *,
+    initial_cash_scale: int | float = 100,
+    role_map: Mapping[str, str] | Callable[[Mapping[str, Any]], str] | None = None,
+    cash_asset: str = "cash",
+    cash_source: str = "liquid_savings_cny",
+    extra_ledgers: Mapping[str, int] | None = None,
+    include_narrative: bool = True,
+) -> dict[str, Any]:
+    """Convert a list of personas into a schema-valid SocietyIR ``explicit_manifest`` PopulationSpec.
+
+    Parameters
+    ----------
+    personas:
+        Sequence of persona dicts (from ``load_persona_pool``, ``filter_personas``, or ``sample_cohort``).
+    initial_cash_scale:
+        Multiplier mapping CNY into SocietyIR fixed-point minor units (default ``100`` -> CNY cents).
+    role_map:
+        Optional mapping ``{role_archetype -> target_role}`` (supports ``"*"`` default fallback)
+        or callable ``(persona) -> target_role`` to align with any SocietyIR world's role IDs.
+    cash_asset:
+        Ledger asset key written into each agent's ``balances`` dict (default ``"cash"``).
+    cash_source:
+        Persona numeric field used to seed the cash balance (default ``"liquid_savings_cny"``).
+    extra_ledgers:
+        Optional additional integer ledger balances added to every agent (e.g. ``{"shares": 10}``).
+    include_narrative:
+        Include ``bio_zh``, ``bio_en``, ``decision_motto_zh``, ``decision_motto_en`` in agent ``attrs``.
+    """
+    if not personas:
+        raise ValueError("personas sequence cannot be empty when building a SocietyIR PopulationSpec")
+
+    def _resolve_role(p: Mapping[str, Any]) -> str:
+        raw_role = str(p.get("role_archetype", "citizen"))
+        if role_map is None:
+            return raw_role
+        if callable(role_map):
+            return str(role_map(p))
+        if raw_role in role_map:
+            return str(role_map[raw_role])
+        agil = str(p.get("agil_domain", ""))
+        if agil in role_map:
+            return str(role_map[agil])
+        if "*" in role_map:
+            return str(role_map["*"])
+        return raw_role
+
+    agents: list[dict[str, Any]] = []
+    role_counts: Counter[str] = Counter()
+    role_hub_flags: dict[str, bool] = {}
+    seen_agent_ids: Counter[str] = Counter()
+
+    for idx, p in enumerate(personas):
+        base_pid = str(p.get("persona_id", f"P{idx + 1:03d}")).strip() or f"P{idx + 1:03d}"
+        seen_agent_ids[base_pid] += 1
+        agent_id = base_pid if seen_agent_ids[base_pid] == 1 else f"{base_pid}_{seen_agent_ids[base_pid]:02d}"
+
+        mapped_role = _resolve_role(p)
+        role_counts[mapped_role] += 1
+        is_hub = str(p.get("network_tier", "regular")).lower() == "hub"
+        role_hub_flags[mapped_role] = role_hub_flags.get(mapped_role, False) or is_hub
+
+        cash_base = float(p.get(cash_source, p.get("liquid_savings_cny", 0)))
+        cash_minor = max(0, int(round(cash_base * float(initial_cash_scale))))
+        balances: dict[str, int] = {str(cash_asset): cash_minor}
+        if extra_ledgers:
+            for asset_k, amt in extra_ledgers.items():
+                balances[str(asset_k)] = int(amt)
+
+        risk_aversion = float(p.get("risk_aversion", 0.5))
+        loss_lambda = float(p.get("loss_aversion_lambda", 2.0))
+        s2_rate = float(p.get("s2_deliberation_rate", 0.5))
+        econ_cap = int(round(float(p.get("economic_capital", 50))))
+        cult_cap = int(round(float(p.get("cultural_capital", 50))))
+        soc_cap = int(round(float(p.get("social_capital", 50))))
+        sym_cap = min(100, int(round(0.5 * cult_cap + 0.5 * soc_cap)))
+
+        attrs: dict[str, Any] = {
+            "is_institution": False,
+            "persona_id": base_pid,
+            "name_zh": str(p.get("name_zh", "")),
+            "name_en": str(p.get("name_en", "")),
+            "age": int(p.get("age", 30)),
+            "gender": str(p.get("gender", "")),
+            "city_tier": str(p.get("city_tier", "Tier2")),
+            "education": str(p.get("education", "Bachelor")),
+            "occupation_zh": str(p.get("occupation_zh", "")),
+            "occupation_en": str(p.get("occupation_en", "")),
+            "household_type": str(p.get("household_type", "")),
+            "agil_domain": str(p.get("agil_domain", "A")),
+            "role_archetype": str(p.get("role_archetype", mapped_role)),
+            "is_hub": is_hub,
+            "network_tier": str(p.get("network_tier", "regular")),
+            "monthly_income_cny": int(p.get("monthly_income_cny", 0)),
+            "liquid_savings_cny": int(p.get("liquid_savings_cny", 0)),
+            "debt_cny": int(p.get("debt_cny", 0)),
+            "skill_productivity": round(float(p.get("skill_productivity", 1.0)), 4),
+            "economic_capital": econ_cap,
+            "cultural_capital": cult_cap,
+            "social_capital": soc_cap,
+            "openness": round(float(p.get("openness", 0.5)), 4),
+            "conscientiousness": round(float(p.get("conscientiousness", 0.5)), 4),
+            "extraversion": round(float(p.get("extraversion", 0.5)), 4),
+            "agreeableness": round(float(p.get("agreeableness", 0.5)), 4),
+            "neuroticism": round(float(p.get("neuroticism", 0.5)), 4),
+            "risk_aversion": round(risk_aversion, 4),
+            "loss_aversion_lambda": round(loss_lambda, 4),
+            "price_sensitivity": round(float(p.get("price_sensitivity", 0.5)), 4),
+            "discount_factor_beta": round(float(p.get("discount_factor_beta", 0.9)), 4),
+            "conformity_index": round(float(p.get("conformity_index", 0.5)), 4),
+            "institutional_trust": round(float(p.get("institutional_trust", 0.5)), 4),
+            "fairness_sensitivity": round(float(p.get("fairness_sensitivity", 0.5)), 4),
+            "s2_deliberation_rate": round(s2_rate, 4),
+            "primary_circle": str(p.get("primary_circle", "")),
+            "media_channel": str(p.get("media_channel", "")),
+            "schwartz_value": str(p.get("schwartz_value", "")),
+            # Harmonized SocietyIR canonical sub-structures (matches agil_calibrated)
+            "psych_baseline": {
+                "authority_trust": round(float(p.get("institutional_trust", 0.5)), 4),
+                "risk_tolerance": round(max(0.02, min(0.98, 1.0 - risk_aversion)), 4),
+                "loss_sensitivity": round(max(0.02, min(0.98, (loss_lambda - 1.0) / 2.5)), 4),
+                "conformity": round(float(p.get("conformity_index", 0.5)), 4),
+                "deliberation_threshold": round(max(0.02, min(0.98, 1.0 - s2_rate)), 4),
+                "attention_slots": 6 if p.get("network_tier") in ("hub", "bridge") else 4,
+            },
+            "capitals": {
+                "economic": econ_cap * 100,
+                "cultural": cult_cap * 100,
+                "social": soc_cap * 100,
+                "symbolic": sym_cap * 100,
+            },
+        }
+
+        if include_narrative:
+            attrs["bio_zh"] = str(p.get("bio_zh", ""))
+            attrs["bio_en"] = str(p.get("bio_en", ""))
+            attrs["decision_motto_zh"] = str(p.get("decision_motto_zh", ""))
+            attrs["decision_motto_en"] = str(p.get("decision_motto_en", ""))
+            attrs["recommended_scenarios"] = list(p.get("recommended_scenarios", []))
+
+        agents.append(
+            {
+                "agent_id": agent_id,
+                "role": mapped_role,
+                "attrs": attrs,
+                "balances": balances,
+            }
+        )
+
+    roles_spec: dict[str, dict[str, Any]] = {}
+    for r_id in sorted(role_counts.keys()):
+        roles_spec[r_id] = {
+            "role_id": r_id,
+            "name": r_id,
+            "quota": int(role_counts[r_id]),
+            "is_hub": bool(role_hub_flags.get(r_id, False)),
+        }
+
+    return {
+        "mode": "explicit_manifest",
+        "total_agents": len(agents),
+        "roles": roles_spec,
+        "agents": agents,
+    }
+
+
+def export_csv(
+    personas: Sequence[Mapping[str, Any]],
+    output_path: str | Path,
+) -> Path:
+    """Export a persona sequence to a UTF-8-SIG CSV file compatible with Excel and Pandas."""
+    if not personas:
+        raise ValueError("Cannot export an empty persona list to CSV")
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    # Preserve canonical column order from the first record
+    fieldnames = list(personas[0].keys())
+    with out.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        for p in personas:
+            row = dict(p)
+            for k, v in row.items():
+                if isinstance(v, list):
+                    row[k] = "|".join(str(item) for item in v)
+            writer.writerow(row)
+    return out
+
+
+__all__ = [
+    "DEFAULT_PERSONA_POOL_PATH",
+    "DEFAULT_PERSONA_CSV_PATH",
+    "load_persona_pool_bundle",
+    "load_persona_pool",
+    "filter_personas",
+    "sample_cohort",
+    "personas_to_societyir_population",
+    "export_csv",
+]

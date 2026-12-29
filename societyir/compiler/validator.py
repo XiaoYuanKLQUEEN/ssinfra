@@ -43,6 +43,7 @@ from societyir.compiler.desugar import (
     SYSTEM_ACCOUNTS,
     CompileError,
     desugar_macros,
+    extract_system_accounts,
     normalize_kernel_id,
     validate_adapters_in_node,
 )
@@ -293,6 +294,7 @@ def _check_kernel_ref_tree(
     declared_resources: set[str],
     declared_graph_layers: set[str],
     declared_macros: set[str],
+    system_accounts: frozenset[str] = SYSTEM_ACCOUNTS,
 ) -> None:
     if isinstance(node, str):
         norm = normalize_kernel_id(node)
@@ -330,7 +332,7 @@ def _check_kernel_ref_tree(
         rlist = node.get(rkey)
         if isinstance(rlist, list):
             for idx, rname in enumerate(rlist):
-                if isinstance(rname, str) and rname not in declared_resources and rname not in SYSTEM_ACCOUNTS:
+                if isinstance(rname, str) and rname not in declared_resources and rname not in system_accounts:
                     raise CompileError(
                         "UNRESOLVED_REFERENCE",
                         f"{path}.{rkey}[{idx}]",
@@ -365,6 +367,7 @@ def _check_kernel_ref_tree(
                 declared_resources,
                 declared_graph_layers,
                 declared_macros,
+                system_accounts,
             )
         elif ckey == "combinator_spec" and isinstance(comb, str):
             _check_kernel_ref_tree(
@@ -373,6 +376,7 @@ def _check_kernel_ref_tree(
                 declared_resources,
                 declared_graph_layers,
                 declared_macros,
+                system_accounts,
             )
     for list_key in ("steps", "stages", "branches"):
         children = node.get(list_key)
@@ -384,6 +388,7 @@ def _check_kernel_ref_tree(
                     declared_resources,
                     declared_graph_layers,
                     declared_macros,
+                    system_accounts,
                 )
     for single_key in ("inner", "body", "left", "right"):
         if single_key in node:
@@ -393,6 +398,7 @@ def _check_kernel_ref_tree(
                 declared_resources,
                 declared_graph_layers,
                 declared_macros,
+                system_accounts,
             )
 
 
@@ -427,6 +433,7 @@ def _stage2_resolve_references(spec: dict[str, Any], *, post_desugar: bool = Fal
     declared_macros = _collect_user_macro_names(spec)
     inst_list = _extract_institutions_list(spec)
     declared_inst_ids = {iid for iid, _ in inst_list}
+    sys_accounts = extract_system_accounts(spec)
 
     # 1. Resources -> asset type refs
     if declared_types_map:
@@ -510,7 +517,7 @@ def _stage2_resolve_references(spec: dict[str, Any], *, post_desugar: bool = Fal
                 )
         for lkey in ("ledgers", "visible_ledgers"):
             for idx, rname in enumerate(odef.get(lkey, [])):
-                if isinstance(rname, str) and rname not in declared_resources and rname not in SYSTEM_ACCOUNTS:
+                if isinstance(rname, str) and rname not in declared_resources and rname not in sys_accounts:
                     raise CompileError(
                         "UNRESOLVED_REFERENCE",
                         f"{opath}.{lkey}[{idx}]",
@@ -609,7 +616,7 @@ def _stage2_resolve_references(spec: dict[str, Any], *, post_desugar: bool = Fal
     for iid, idef in inst_list:
         ipath = f"$.institutions.{iid}"
         _check_kernel_ref_tree(
-            idef, ipath, declared_resources, declared_graph_layers, declared_macros
+            idef, ipath, declared_resources, declared_graph_layers, declared_macros, sys_accounts
         )
         if post_desugar and ("macro" in idef or "macro_ref" in idef):
             raise CompileError(
@@ -665,7 +672,7 @@ def _stage2_resolve_references(spec: dict[str, Any], *, post_desugar: bool = Fal
         inv_kind = inv.get("kind")
         inv_res = inv.get("resource") or inv.get("target")
         if inv_kind in ("nonnegative", "capacity_bound") and isinstance(inv_res, str):
-            if inv_res not in declared_resources and inv_res not in SYSTEM_ACCOUNTS:
+            if inv_res not in declared_resources and inv_res not in sys_accounts:
                 raise CompileError(
                     "UNRESOLVED_REFERENCE",
                     f"$.invariants[{idx}].resource",
@@ -678,6 +685,62 @@ def _stage2_resolve_references(spec: dict[str, Any], *, post_desugar: bool = Fal
                 f"$.invariants[{idx}].asset",
                 f"Invariant '{inv_kind}' references undeclared asset '{inv_asset}'.",
             )
+
+    # 11. Clock intra-tick stages -> roles, observation_views, decisions, institutions
+    clock_spec = spec.get("clock")
+    if isinstance(clock_spec, dict) and isinstance(clock_spec.get("stages"), list):
+        declared_dec_ids = {did for did, _, _ in _extract_decisions_list(spec)}
+        for s_idx, stage in enumerate(clock_spec["stages"]):
+            if not isinstance(stage, dict):
+                continue
+            spath = f"$.clock.stages[{s_idx}]"
+            if declared_roles:
+                for r_idx, rname in enumerate(stage.get("active_roles", [])):
+                    if isinstance(rname, str) and rname not in declared_roles:
+                        raise CompileError(
+                            "UNRESOLVED_REFERENCE",
+                            f"{spath}.active_roles[{r_idx}]",
+                            f"Stage '{stage.get('stage_id')}' references undeclared role '{rname}'.",
+                        )
+            obs_views = stage.get("observation_views")
+            if declared_observations:
+                if isinstance(obs_views, dict):
+                    for rk, vid in obs_views.items():
+                        if declared_roles and rk not in declared_roles:
+                            raise CompileError(
+                                "UNRESOLVED_REFERENCE",
+                                f"{spath}.observation_views.{rk}",
+                                f"Stage '{stage.get('stage_id')}' observation_views references undeclared role '{rk}'.",
+                            )
+                        if isinstance(vid, str) and vid not in declared_observations:
+                            raise CompileError(
+                                "UNRESOLVED_REFERENCE",
+                                f"{spath}.observation_views.{rk}",
+                                f"Stage '{stage.get('stage_id')}' references undeclared observation view '{vid}'.",
+                            )
+                elif isinstance(obs_views, list):
+                    for v_idx, vid in enumerate(obs_views):
+                        if isinstance(vid, str) and vid not in declared_observations:
+                            raise CompileError(
+                                "UNRESOLVED_REFERENCE",
+                                f"{spath}.observation_views[{v_idx}]",
+                                f"Stage '{stage.get('stage_id')}' references undeclared observation view '{vid}'.",
+                            )
+            if declared_dec_ids:
+                for d_idx, did in enumerate(stage.get("decisions", [])):
+                    if isinstance(did, str) and did not in declared_dec_ids:
+                        raise CompileError(
+                            "UNRESOLVED_REFERENCE",
+                            f"{spath}.decisions[{d_idx}]",
+                            f"Stage '{stage.get('stage_id')}' references undeclared decision '{did}'.",
+                        )
+            for i_idx, iid in enumerate(stage.get("institutions", [])):
+                if isinstance(iid, str) and iid not in declared_inst_ids:
+                    raise CompileError(
+                        "UNRESOLVED_REFERENCE",
+                        f"{spath}.institutions[{i_idx}]",
+                        f"Stage '{stage.get('stage_id')}' references undeclared institution '{iid}'.",
+                    )
 
 
 # ---------------------------------------------------------------------------

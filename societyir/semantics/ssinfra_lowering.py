@@ -74,6 +74,9 @@ _KERNEL_DEFAULT_STALENESS: dict[str, StalenessClass] = {
     "std.auction.sealed_bid@1": StalenessClass.STRICT_LOGICAL_BATCH,
     "std.protocol.bargain@1": StalenessClass.EXPLICIT_ORDER,
     "std.network.rewire@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.match.posted_offer@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.finance.balance_sheet@1": StalenessClass.STRICT_LOGICAL_BATCH,
+    "std.aggregate.cross_section@1": StalenessClass.STRICT_LOGICAL_BATCH,
 }
 
 _STALENESS_MAX_LAG: dict[StalenessClass, int] = {

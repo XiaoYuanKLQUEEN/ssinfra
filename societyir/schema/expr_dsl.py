@@ -37,6 +37,7 @@ ALLOWED_BUILTINS: frozenset[str] = frozenset(
         "all",
         "clamp",
         "floor_div",
+        "ceil_div",
         "mul_bp",
         "round_floor",
         "to_str",
@@ -704,6 +705,18 @@ class SafeExprEvaluator:
             except (ZeroDivisionError, OverflowError, TypeError) as exc:
                 raise SafeExprError(f"floor_div() error: {exc}") from exc
 
+        if name == "ceil_div":
+            if len(args) != 2 or any(isinstance(a, bool) or not isinstance(a, int) for a in args):
+                raise SafeExprError("ceil_div(a, b) expects 2 integer arguments")
+            a_val = _check_number(args[0], self.max_int_bits)
+            b_val = _check_number(args[1], self.max_int_bits)
+            if b_val <= 0:
+                raise SafeExprError(f"ceil_div(a, b) requires divisor b > 0, got {b_val}")
+            try:
+                return _check_number(-(-a_val // b_val), self.max_int_bits)
+            except (ZeroDivisionError, OverflowError, TypeError) as exc:
+                raise SafeExprError(f"ceil_div() error: {exc}") from exc
+
         if name == "mul_bp":
             if len(args) != 2 or not (_is_numeric(args[0]) and _is_numeric(args[1])):
                 raise SafeExprError("mul_bp(val, bp) expects 2 numeric arguments")
@@ -995,9 +1008,9 @@ def check_unit_compatibility(
                 common = _require_same(arg_units[0], arg_units[1], "clamp()")
                 return _require_same(common, arg_units[2], "clamp()")
 
-            if fname == "floor_div":
+            if fname in ("floor_div", "ceil_div"):
                 if len(arg_units) != 2:
-                    raise SafeExprError("floor_div() expects 2 arguments")
+                    raise SafeExprError(f"{fname}() expects 2 arguments")
                 return _combine_div_units(arg_units[0], arg_units[1])
 
             if fname == "mul_bp":

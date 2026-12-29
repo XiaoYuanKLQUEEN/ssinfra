@@ -95,6 +95,25 @@ class FixedPointLedger:
         self._committed_entries: list[Any] = []
         self._committed_count: int = 0
         self._verified_journal_cursor_by_asset: dict[str, int] = {}
+        self._extra_system_accounts: set[str] = set()
+
+    def register_system_account(self, account: str) -> None:
+        """Dynamically register a declared '@...' system reserve account (allow_negative=True)."""
+        if not account or not isinstance(account, str) or not account.startswith("@"):
+            raise ValueError(
+                f"System account name must be a non-empty string starting with '@', got {account!r}"
+            )
+        self._extra_system_accounts.add(account)
+
+    @property
+    def system_accounts(self) -> frozenset[str]:
+        """Return default + dynamically registered system accounts."""
+        if not self._extra_system_accounts:
+            return SYSTEM_ACCOUNTS
+        return SYSTEM_ACCOUNTS | self._extra_system_accounts
+
+    def _is_system_account(self, account: str) -> bool:
+        return account in SYSTEM_ACCOUNTS or account in self._extra_system_accounts
 
     def register_asset(
         self,
@@ -147,7 +166,7 @@ class FixedPointLedger:
         elif kind is not None:
             self.register_asset(asset, kind)
 
-        is_system = account in SYSTEM_ACCOUNTS
+        is_system = self._is_system_account(account)
         effective_allow_neg = is_system if allow_negative is None else bool(allow_negative)
         effective_cap = (
             capacity if capacity is not None else self._asset_capacities.get(asset)
@@ -187,10 +206,10 @@ class FixedPointLedger:
         return dict(self._initial_totals)
 
     def ensure_system_accounts(self, asset: str) -> None:
-        """Ensure standard system reserve accounts exist for an asset with balance 0."""
+        """Ensure standard and declared system reserve accounts exist for an asset with balance 0."""
         if asset not in self._asset_kinds:
             self.register_asset(asset, "CONSERVED")
-        for sys_acc in sorted(SYSTEM_ACCOUNTS):
+        for sys_acc in sorted(self.system_accounts):
             if sys_acc not in self._balances[asset]:
                 self.register_account(asset, sys_acc, 0, allow_negative=True)
 
@@ -232,13 +251,13 @@ class FixedPointLedger:
         cfg = self._account_configs.get((asset, account))
         if cfg is not None:
             return cfg.allow_negative
-        return account in SYSTEM_ACCOUNTS
+        return self._is_system_account(account)
 
     def _account_capacity(self, asset: str, account: str) -> int | None:
         cfg = self._account_configs.get((asset, account))
         if cfg is not None and cfg.capacity is not None:
             return cfg.capacity
-        if account in SYSTEM_ACCOUNTS:
+        if self._is_system_account(account):
             return None
         return self._asset_capacities.get(asset)
 
@@ -271,7 +290,7 @@ class FixedPointLedger:
 
                 if (
                     kind_str == "MONOTONIC_COUNTER"
-                    and account not in SYSTEM_ACCOUNTS
+                    and not self._is_system_account(account)
                     and delta < 0
                 ):
                     raise LedgerBoundsError(
@@ -492,7 +511,7 @@ class FixedPointLedger:
                                     )
                     if not matched and target_str in self._balances:
                         for acc, bal in sorted(self._balances[target_str].items()):
-                            if acc in exclude_accounts or acc in SYSTEM_ACCOUNTS:
+                            if acc in exclude_accounts or self._is_system_account(acc):
                                 continue
                             if bal < min_val:
                                 violations.append(
@@ -520,7 +539,7 @@ class FixedPointLedger:
                                 continue
                             if (
                                 (not self._is_negative_allowed(a, acc) or min_val > 0)
-                                and acc not in SYSTEM_ACCOUNTS
+                                and not self._is_system_account(acc)
                                 and bal < min_val
                             ):
                                 violations.append(
@@ -597,7 +616,7 @@ class FixedPointLedger:
                             )
                     else:
                         for acc, bal in sorted(accs.items()):
-                            if acc in SYSTEM_ACCOUNTS or acc in exclude_accounts:
+                            if self._is_system_account(acc) or acc in exclude_accounts:
                                 continue
                             limit = (
                                 max_val
@@ -653,6 +672,7 @@ class FixedPointLedger:
         copy._verified_journal_cursor_by_asset = dict(
             self._verified_journal_cursor_by_asset
         )
+        copy._extra_system_accounts = set(self._extra_system_accounts)
         return copy
 
 

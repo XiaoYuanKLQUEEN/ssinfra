@@ -1,0 +1,4721 @@
+"""Hierarchical SocietyIR v1.2 Schema Catalog, Presets & Form Materializer.
+
+Provides a bilingual (zh/en) 7-layer hierarchical specification of every
+SocietyIR v1.2 primitive—including intra-tick ``clock.stages``, persona pool
+binding, institutional kernels ``K1``–``K14`` (adding v1.2 ``K12``, ``K13``,
+``K14``), and Phase-3 ``on_violation: "clamp"``—along with 6 complete
+ready-to-run world presets and ``materialize_world_from_form()`` to compile
+user form submissions into runnable SocietyIR JSON world specifications.
+
+CLI usage:
+    python -m societyir.schema.hierarchical_catalog
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+from pathlib import Path
+from typing import Any, Mapping
+
+CATALOG_VERSION: str = "1.2"
+
+# ---------------------------------------------------------------------------
+# Node Builder Helper
+# ---------------------------------------------------------------------------
+
+_UNSET = object()
+
+
+def _field(
+    path: str,
+    key: str,
+    label_zh: str,
+    label_en: str,
+    ftype: str,
+    *,
+    required: bool = False,
+    default: Any = _UNSET,
+    help_zh: str = "",
+    help_en: str = "",
+    ui_tier: str = "standard",
+    enum: list[Any] | None = None,
+    min_val: int | float | None = None,
+    max_val: int | float | None = None,
+    introduced_in: str = "1.0",
+    children: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Construct a standardized hierarchical schema catalog field node."""
+    has_default = default is not _UNSET
+    node: dict[str, Any] = {
+        "path": path,
+        "key": key,
+        "label_zh": label_zh,
+        "label_en": label_en,
+        "type": ftype,
+        "required": bool(required),
+        "has_default": has_default,
+        "default": copy.deepcopy(default) if has_default else None,
+        "help_zh": help_zh,
+        "help_en": help_en,
+        "ui_tier": ui_tier,
+        "introduced_in": introduced_in,
+        "children": list(children) if children else [],
+    }
+    if enum is not None:
+        node["enum"] = list(enum)
+    if min_val is not None:
+        node["min"] = min_val
+    if max_val is not None:
+        node["max"] = max_val
+    return node
+
+
+# ---------------------------------------------------------------------------
+# Canonical K1–K14 Institutional Kernels Catalog (v1.0 -> v1.2)
+# ---------------------------------------------------------------------------
+
+KERNEL_CATALOG: list[dict[str, Any]] = [
+    {
+        "family": "K1",
+        "kernel_id": "std.formula_budgeted@1",
+        "introduced_in": "1.0",
+        "category": "fiscal_allocation",
+        "name_zh": "预算受限公式清算核",
+        "name_en": "Budgeted Formula & Reimbursement Kernel",
+        "staleness_class": "STRICT_CONSISTENT_OR_QUOTA",
+        "description_zh": "基于整数基点公式执行医保报销、税收征收、补贴发放，并在资金池不足时自动按比例折减（PRO_RATA_HAIRCUT）以保证严格非负守恒。",
+        "description_en": "Deterministic fixed-point formula settlement for reimbursement, taxes, and subsidies with automatic pro-rata haircut on pool insolvency.",
+        "key_params": ["mode", "asset", "fund_account", "treasury_account", "default_copay_bp", "insolvency_policy"],
+        "invariants_guaranteed": ["balanced_journal", "nonnegative_fund_pool"],
+        "use_cases": ["医保门诊报销", "定向财政补贴", "阶梯税收再分配"],
+    },
+    {
+        "family": "K2",
+        "kernel_id": "std.allocate.capacity@1",
+        "introduced_in": "1.0",
+        "category": "rationing_queue",
+        "name_zh": "稀缺容量分配与抽签核",
+        "name_en": "Capacitated Rationing, Priority Queue & Lottery Kernel",
+        "staleness_class": "STRICT_CONSISTENT_OR_QUOTA",
+        "description_zh": "对医院号源、演唱会门票、晋升名额等每期稀缺容量执行分数排序（priority_score）、先到先得（fifo）或可复现加密抽签（seeded_lottery），支持同步扣款。",
+        "description_en": "Allocates scarce per-tick capacity via priority_score, FIFO, or addressed seeded_lottery with optional atomic fee collection.",
+        "key_params": ["resource_id", "capacity", "method", "score_field", "allow_partial", "collect_fee", "unit_cost"],
+        "invariants_guaranteed": ["capacity_bound", "balanced_journal"],
+        "use_cases": ["医院挂号分诊", "演唱会抢票与实名抽签", "职场晋升锦标赛"],
+    },
+    {
+        "family": "K3",
+        "kernel_id": "std.auction.uniform_call@1",
+        "introduced_in": "1.0",
+        "category": "financial_market",
+        "name_zh": "集合竞价统一出清核",
+        "name_en": "Uniform-Price Call Auction Kernel",
+        "staleness_class": "STRICT_LOGICAL_BATCH",
+        "description_zh": "汇总同周期全部买卖限价单，寻找最大成交量统一出清价，支持涨跌停限制与按比例成交（pro_rata），一次原子清算现金与证券账本。",
+        "description_en": "Batch uniform-price call auction maximizing matched volume with price bands and atomic cash/asset double-entry settlement.",
+        "key_params": ["cash_asset", "security_asset", "price_band_bp", "tick_size", "tie_break"],
+        "invariants_guaranteed": ["balanced_journal", "price_time_fairness"],
+        "use_cases": ["股票集合竞价", "碳排放权交易", "大宗商品批量出清"],
+    },
+    {
+        "family": "K4",
+        "kernel_id": "std.lob.continuous@1",
+        "introduced_in": "1.0",
+        "category": "financial_market",
+        "name_zh": "连续双向限价订单簿核",
+        "name_en": "Continuous Limit Order Book (CLOB) Kernel",
+        "staleness_class": "EXPLICIT_ORDER",
+        "description_zh": "维护价格优先、时间优先的挂单簿，按规范逻辑顺序逐笔撮合限价单与市价单，并保留未成交挂单至后续周期。",
+        "description_en": "Price-time priority continuous limit order book supporting resting orders, partial fills, and deterministic sequence ordering.",
+        "key_params": ["cash_asset", "security_asset", "tick_size", "fee_bp", "max_book_depth"],
+        "invariants_guaranteed": ["balanced_journal", "non_crossed_book"],
+        "use_cases": ["高频股票盘中交易", "加密资产交易所", "做市商流动性冲击"],
+    },
+    {
+        "family": "K5",
+        "kernel_id": "std.match.bilateral@1",
+        "introduced_in": "1.0",
+        "category": "matching",
+        "name_zh": "双边稳定匹配核（Gale-Shapley）",
+        "name_en": "Two-Sided Bilateral Matching (Deferred Acceptance) Kernel",
+        "staleness_class": "STRICT_LOGICAL_BATCH",
+        "description_zh": "实现多对一/一对一延迟接受算法（Gale-Shapley 1962），输出零阻塞对（zero blocking pairs）证明证书，并自动签订合同与划转薪资。",
+        "description_en": "Many-to-one or one-to-one Deferred Acceptance matching with zero-blocking-pair verification certificate and contract settlement.",
+        "key_params": ["proposer_role", "receiver_role", "quota_field", "wage_asset", "settle_contract"],
+        "invariants_guaranteed": ["zero_blocking_pairs", "quota_bound"],
+        "use_cases": ["劳动力招聘匹配", "择校招生录取", "公租房配对"],
+    },
+    {
+        "family": "K6",
+        "kernel_id": "std.rank.feed_exposure@1",
+        "introduced_in": "1.0",
+        "category": "information_platform",
+        "name_zh": "算法信息流排序与爆款流量池核",
+        "name_en": "Algorithmic Feed Ranking & Viral Traffic-Pool Kernel",
+        "staleness_class": "BOUNDED_STALENESS_OK",
+        "description_zh": "纯整数基点打分排序推荐内容（新鲜度、互动率、地域标签、关注亲密度），按受限注意力槽位（attention_slots）分发曝光并推进阶梯流量池晋级。",
+        "description_en": "Pure-integer basis-point feed ranking under bounded human attention slots with tiered viral traffic-pool promotion.",
+        "key_params": ["feed_slots", "weights_bp", "viral_tiers", "geo_boost_bp", "diversity_cap"],
+        "invariants_guaranteed": ["attention_slot_bound", "monotonic_exposure_counter"],
+        "use_cases": ["小红书/抖音爆款推荐", "信息茧房演化", "平台算法权重 A/B 实验"],
+    },
+    {
+        "family": "K7",
+        "kernel_id": "std.vote.collective@1",
+        "introduced_in": "1.0",
+        "category": "governance",
+        "name_zh": "集体投票与规则演进核",
+        "name_en": "Collective Choice & Institutional Voting Kernel",
+        "staleness_class": "STRICT_LOGICAL_BATCH",
+        "description_zh": "支持多数决、绝对多数、二次方投票与法定人数校验，表决通过后自动发出 Enact 规则变更，实现奥斯特罗姆式自治治理。",
+        "description_en": "Majority, supermajority, and quadratic voting with quorum checks that emit Enact rule updates upon passage.",
+        "key_params": ["voting_rule", "quorum_bp", "pass_threshold_bp", "enact_on_pass"],
+        "invariants_guaranteed": ["one_agent_one_ballot", "quorum_validity"],
+        "use_cases": ["社区自治公投", "公共池塘资源治理（Ostrom）", "委员会政策表决"],
+    },
+    {
+        "family": "K8",
+        "kernel_id": "std.flow.contagion@1",
+        "introduced_in": "1.0",
+        "category": "network_dynamics",
+        "name_zh": "复杂传染与双缓冲扩散核",
+        "name_en": "Double-Buffered Complex Contagion & Opinion Flow Kernel",
+        "staleness_class": "DYNAMIC_TIGHTEN",
+        "description_zh": "基于多层社交网络执行双缓冲同步传播，支持 Centola 阈值型复杂传染、Granovetter 从众与有界置信观点演化，杜绝遍历顺序偏差。",
+        "description_en": "Double-buffered synchronous network diffusion supporting threshold complex contagion and bounded-confidence opinion updating.",
+        "key_params": ["layer_id", "state_field", "threshold_count", "threshold_bp", "recovery_bp"],
+        "invariants_guaranteed": ["schedule_independence", "bounded_state_range"],
+        "use_cases": ["职场焦虑传染", "银行挤兑恐慌蔓延", "谣言与官方辟谣竞争"],
+    },
+    {
+        "family": "K9",
+        "kernel_id": "std.auction.sealed_bid@1",
+        "introduced_in": "1.1",
+        "category": "financial_market",
+        "name_zh": "密封投标拍卖核（一价/二价/Vickrey）",
+        "name_en": "Sealed-Bid Auction (First-Price / Second-Price / Vickrey) Kernel",
+        "staleness_class": "STRICT_LOGICAL_BATCH",
+        "description_zh": "支持单品或多品密封招标与拍卖（一价、二价维克里、保留价校验），防止报价泄露并原子划转成交款项。",
+        "description_en": "First-price, second-price, and multi-unit Vickrey sealed-bid auctions with reserve prices and atomic settlement.",
+        "key_params": ["pricing_rule", "reserve_price", "units", "cash_asset", "seller_account"],
+        "invariants_guaranteed": ["balanced_journal", "individual_rationality"],
+        "use_cases": ["频谱/土地招拍挂", "政府采购竞标", "广告位二价竞拍"],
+    },
+    {
+        "family": "K10",
+        "kernel_id": "std.protocol.bargain@1",
+        "introduced_in": "1.1",
+        "category": "negotiation",
+        "name_zh": "多轮议价与协议状态机核",
+        "name_en": "Multi-Round Bargaining & Protocol FSM Kernel",
+        "staleness_class": "EXPLICIT_ORDER",
+        "description_zh": "管理双边交替报价、还价、接受、违约与托管释放的有限状态机（FSM），支持 Rubinstein 折现议价与电商担保交易。",
+        "description_en": "Deterministic finite-state machine for alternating offers, counteroffers, escrow locking, and dispute settlement.",
+        "key_params": ["max_rounds", "discount_bp", "escrow_account", "cash_asset", "timeout_action"],
+        "invariants_guaranteed": ["valid_fsm_transition", "escrow_conservation"],
+        "use_cases": ["劳资薪资谈判", "供应链合同议价", "平台担保托管交易"],
+    },
+    {
+        "family": "K11",
+        "kernel_id": "std.network.rewire@1",
+        "introduced_in": "1.1",
+        "category": "network_dynamics",
+        "name_zh": "内生网络重连与取关演化核",
+        "name_en": "Endogenous Dynamic Network Rewiring Kernel",
+        "staleness_class": "DYNAMIC_TIGHTEN",
+        "description_zh": "处理智能体主动关注、取关、拉黑、建群与同质性重连意图，以原子 GraphDelta 增量更新多层社交图谱。",
+        "description_en": "Applies follow, unfollow, homophily rewiring, and tie-formation intents via atomic GraphDelta overlays.",
+        "key_params": ["layer_id", "max_degree", "rewire_cost", "symmetric"],
+        "invariants_guaranteed": ["degree_bound", "deterministic_graph_overlay"],
+        "use_cases": ["社交媒体极化取关", "供应链伙伴重选", "合作社成员吸纳"],
+    },
+    {
+        "family": "K12",
+        "kernel_id": "std.match.posted_offer@1",
+        "introduced_in": "1.2",
+        "category": "macro_market",
+        "name_zh": "挂牌报价市场撮合核（v1.2）",
+        "name_en": "Posted-Offer Market Matching Kernel (v1.2)",
+        "staleness_class": "STRICT_CONSISTENT_OR_QUOTA",
+        "description_zh": "面向零售消费品与挂牌工资市场：卖方/企业先发布挂牌价与库存（post_offer），买方/家庭按价格偏好或随机队列上门采购（take_offer），原子结算货款与实物库存。",
+        "description_en": "Posted-offer market clearing where sellers post prices/inventory and buyers purchase sequentially or via seeded random visit order with atomic cash-inventory settlement.",
+        "key_params": ["cash_asset", "good_asset", "visit_order", "allow_partial_fill", "tax_bp", "tax_account"],
+        "invariants_guaranteed": ["balanced_journal", "inventory_nonnegative", "posted_price_integrity"],
+        "use_cases": ["WonderEcon 消费品市场", "WonderEcon 劳动力挂牌招聘", "零售价格战与通货膨胀"],
+    },
+    {
+        "family": "K13",
+        "kernel_id": "std.finance.balance_sheet@1",
+        "introduced_in": "1.2",
+        "category": "banking_credit",
+        "name_zh": "资产负债表与信贷准备金核（v1.2）",
+        "name_en": "Balance Sheet, Credit & Reserve Ratio Kernel (v1.2)",
+        "staleness_class": "STRICT_CONSISTENT_OR_QUOTA",
+        "description_zh": "追踪银行/企业的存款、贷款、准备金与权益复式账户，执行利息计提、存款取现排队、央行再贷款注入及流动性覆盖率/资不抵债（solvency）实时判定。",
+        "description_en": "Maintains double-entry deposit, loan, reserve, and equity accounts with interest accrual, withdrawal rationing, central-bank backstops, and solvency checks.",
+        "key_params": ["cash_asset", "deposit_asset", "loan_asset", "policy_rate_bp", "reserve_ratio_bp", "backstop_account"],
+        "invariants_guaranteed": ["accounting_identity", "balanced_journal", "reserve_ratio_audit"],
+        "use_cases": ["WonderEcon 信贷与货币政策传导", "商业银行流动性挤兑与央行托底", "企业债务违约链式传染"],
+    },
+    {
+        "family": "K14",
+        "kernel_id": "std.aggregate.cross_section@1",
+        "introduced_in": "1.2",
+        "category": "macro_accounting",
+        "name_zh": "横截面宏观统计与指数聚合核（v1.2）",
+        "name_en": "Cross-Sectional Macro Statistics & Index Aggregator (v1.2)",
+        "staleness_class": "STRICT_LOGICAL_BATCH",
+        "description_zh": "在周期末或阶段屏障处无副作用地聚合全社会横截面数据（名义 GDP、CPI 价格指数、失业率、基尼系数、挤兑率），并以精确整数基点写回 public_state 驱动下一期宏观反馈。",
+        "description_en": "Deterministically computes cross-sectional macro indicators (GDP, CPI, unemployment, Gini, run-rate) and publishes them into public_state for closed-loop feedback.",
+        "key_params": ["aggregations", "write_public_state", "group_by_role", "base_period_tick"],
+        "invariants_guaranteed": ["pure_read_aggregation", "exact_integer_bp_indices"],
+        "use_cases": ["WonderEcon 宏观指标闭环（GDP/CPI/失业率）", "央行泰勒规则内生加息", "全社会不平等度基尼监控"],
+    },
+]
+
+CANONICAL_KERNEL_ENUM: list[str] = [k["kernel_id"] for k in KERNEL_CATALOG]
+
+# ---------------------------------------------------------------------------
+# Behavior Presets Reference Catalog (B1–B13)
+# ---------------------------------------------------------------------------
+
+BEHAVIOR_PRESETS: list[dict[str, str]] = [
+    {"id": "B1", "op": "preset.expected_utility_logit@1", "name_zh": "期望效用 Logit 理性选择", "name_en": "Expected Utility Logit"},
+    {"id": "B2", "op": "preset.prospect_theory@1", "name_zh": "累积前景理论（损失厌恶）", "name_en": "Cumulative Prospect Theory"},
+    {"id": "B3", "op": "preset.satisficing@1", "name_zh": "西蒙满意解与抱负自适应", "name_en": "Simon Satisficing & Adaptive Aspiration"},
+    {"id": "B4", "op": "preset.social_conformity@1", "name_zh": "社会规范从众与沉默螺旋", "name_en": "Social Conformity & Spiral of Silence"},
+    {"id": "B5", "op": "preset.fairness_reciprocity@1", "name_zh": "公平厌恶与互惠偏好", "name_en": "Inequity Aversion & Reciprocity"},
+    {"id": "B6", "op": "preset.ewa_learning@1", "name_zh": "经验加权吸引学习（EWA）", "name_en": "Experience-Weighted Attraction Learning"},
+    {"id": "B7", "op": "preset.attitude_dissonance@1", "name_zh": "认知失调与态度微调", "name_en": "Attitude Dissonance Reduction"},
+    {"id": "B8", "op": "preset.planned_behavior@1", "name_zh": "计划行为理论（TPB）", "name_en": "Theory of Planned Behavior"},
+    {"id": "B9", "op": "preset.hyperbolic_discount@1", "name_zh": "双曲折现（当下偏好）", "name_en": "Quasi-Hyperbolic Discounting"},
+    {"id": "B10", "op": "preset.level_k@1", "name_zh": "Level-k 深度策略博弈", "name_en": "Level-k Strategic Reasoning"},
+    {"id": "B11", "op": "preset.bayesian_updater@1", "name_zh": "贝叶斯信念更新器", "name_en": "Bayesian Belief Updater"},
+    {"id": "B12", "op": "preset.social_identity@1", "name_zh": "社会认同与内群体偏爱", "name_en": "Social Identity & In-Group Bias"},
+    {"id": "B13", "op": "preset.consideration_set@1", "name_zh": "有限注意考虑集筛选", "name_en": "Bounded Consideration Set"},
+]
+
+
+# ---------------------------------------------------------------------------
+# 7-Layer Hierarchical Schema Tree Definition
+# ---------------------------------------------------------------------------
+
+
+def _build_layers() -> list[dict[str, Any]]:
+    """Build the complete 7-layer hierarchical SocietyIR v1.2 schema tree."""
+    return [
+        # ===================================================================
+        # LAYER 1: World Identity & Reproducibility
+        # ===================================================================
+        {
+            "layer_id": "layer_1_identity",
+            "order": 1,
+            "title_zh": "第 1 层：世界标识与可复现契约",
+            "title_en": "Layer 1: World Identity & Reproducibility",
+            "subtitle_zh": "定义 IR 版本、世界唯一 ID、领域归属、随机种子与严格守恒语义配置文件。",
+            "subtitle_en": "Defines IR version, world identity, AGIL domain, root seed, and strict conservation semantic profile.",
+            "roots": ["ir_version", "metadata", "semantic_profile"],
+            "fields": [
+                _field(
+                    "ir_version",
+                    "ir_version",
+                    "SocietyIR 版本",
+                    "IR Specification Version",
+                    "enum",
+                    required=True,
+                    default="1.2",
+                    enum=["1.0", "1.1", "1.2"],
+                    ui_tier="standard",
+                    introduced_in="1.0",
+                    help_zh="声明世界规范采用的 SocietyIR 版本；使用多阶段时钟或 K12–K14 宏观核时选择 1.2。",
+                    help_en="SocietyIR specification version. Use 1.2 for intra-tick clock.stages, persona pool binding, and K12–K14 kernels.",
+                ),
+                _field(
+                    "metadata",
+                    "metadata",
+                    "世界元数据与复现锚点",
+                    "World Metadata & Reproducibility Anchor",
+                    "object",
+                    required=True,
+                    default={
+                        "world_id": "my_society_world",
+                        "title": "社会仿真实验世界",
+                        "domain": "A",
+                        "root_seed": 202601,
+                        "determinism_level": "R2_SEEDED_REEXEC",
+                        "system_accounts": ["@treasury", "@escrow", "@sink"],
+                    },
+                    ui_tier="standard",
+                    help_zh="标识当前实验世界的元信息、固定随机根种子与系统内置守恒账户。",
+                    help_en="World identity metadata, deterministic root seed, fixed-point scales, and system accounts.",
+                    children=[
+                        _field(
+                            "metadata.world_id",
+                            "world_id",
+                            "世界唯一标识",
+                            "World ID",
+                            "string",
+                            required=True,
+                            default="my_society_world",
+                            ui_tier="quick",
+                            help_zh="全局唯一标识符（建议英文小写+下划线），用于日志追踪与 Merkle 审计根。",
+                            help_en="Unique world identifier (snake_case) used in audit trails and Merkle digests.",
+                        ),
+                        _field(
+                            "metadata.title",
+                            "title",
+                            "实验标题",
+                            "Experiment Title",
+                            "string",
+                            required=False,
+                            default="社会仿真实验世界",
+                            ui_tier="quick",
+                            help_zh="面向人类阅读的实验名称，支持中英文。",
+                            help_en="Human-readable title displayed in Studio dashboards and reports.",
+                        ),
+                        _field(
+                            "metadata.description",
+                            "description",
+                            "实验研究说明",
+                            "Description",
+                            "string",
+                            required=False,
+                            default="基于 SocietyIR v1.2 构建的可复现社会仿真世界。",
+                            ui_tier="standard",
+                            help_zh="描述研究问题、理论假设与政策反事实干预内容。",
+                            help_en="Summary of research question, theoretical grounding, and counterfactual setup.",
+                        ),
+                        _field(
+                            "metadata.domain",
+                            "domain",
+                            "社会系统领域（AGIL）",
+                            "Social Domain (AGIL)",
+                            "enum",
+                            required=False,
+                            default="A",
+                            enum=["A", "G", "I", "L", "macro", "custom"],
+                            ui_tier="quick",
+                            help_zh="帕森斯 AGIL 功能分区：A 经济适应、G 政治/公共治理、I 社会整合、L 文化传播，或 macro 五市场宏观经济。",
+                            help_en="Parsons AGIL functional subsystem (A=Economy, G=Governance, I=Integration, L=Culture/Media, macro=Macroeconomy).",
+                        ),
+                        _field(
+                            "metadata.root_seed",
+                            "root_seed",
+                            "确定性根种子",
+                            "Deterministic Root Seed",
+                            "integer",
+                            required=True,
+                            default=202601,
+                            min_val=0,
+                            max_val=2147483647,
+                            ui_tier="quick",
+                            help_zh="AddressedRNG 寻址伪随机数的根种子；相同种子保证跨线程/跨机器逐位一致（CRN 反事实耦合）。",
+                            help_en="Root seed for AddressedRNG ensuring bit-exact reproducibility and CRN counterfactual coupling.",
+                        ),
+                        _field(
+                            "metadata.determinism_level",
+                            "determinism_level",
+                            "可复现契约等级",
+                            "Determinism Contract Level",
+                            "enum",
+                            required=False,
+                            default="R2_SEEDED_REEXEC",
+                            enum=["R1_EXACT_REPLAY", "R2_SEEDED_REEXEC", "R3_DISTRIBUTIONAL"],
+                            ui_tier="standard",
+                            help_zh="R1 逐位精确回放（录制 LLM 磁带），R2 同种子严格重跑，R3 分布统计一致。",
+                            help_en="R1 exact oracle-tape replay, R2 bit-exact seeded re-execution, or R3 distributional equivalence.",
+                        ),
+                        _field(
+                            "metadata.version",
+                            "version",
+                            "实验版本号",
+                            "World Version",
+                            "string",
+                            required=False,
+                            default="1.2.0",
+                            ui_tier="expert",
+                            help_zh="当前实验世界配置语义版本（如 1.2.0）。",
+                            help_en="Semantic version string of this world specification.",
+                        ),
+                        _field(
+                            "metadata.authors",
+                            "authors",
+                            "作者列表",
+                            "Authors",
+                            "array",
+                            required=False,
+                            default=["SocietyIR Researcher"],
+                            ui_tier="expert",
+                            help_zh="实验设计者或课题组署名列表。",
+                            help_en="List of author or research group names.",
+                        ),
+                        _field(
+                            "metadata.tags",
+                            "tags",
+                            "标签列表",
+                            "Tags",
+                            "array",
+                            required=False,
+                            default=["societyir", "v1.2"],
+                            ui_tier="standard",
+                            help_zh="便于检索与分类展示的关键词标签。",
+                            help_en="Searchable keywords for indexing and filtering scenarios.",
+                        ),
+                        _field(
+                            "metadata.fixed_point_scale",
+                            "fixed_point_scale",
+                            "定点数精度映射",
+                            "Fixed-Point Scale Map",
+                            "object",
+                            required=False,
+                            default={"cash": 2},
+                            ui_tier="expert",
+                            help_zh="各资源的小数位定标（例如 cash: 2 表示以“分”为最小精确整数单位，杜绝浮点误差）。",
+                            help_en="Decimal precision per asset (e.g., cash: 2 stores integer cents for zero-drift accounting).",
+                        ),
+                        _field(
+                            "metadata.system_accounts",
+                            "system_accounts",
+                            "系统记账对手账户",
+                            "System Counterparty Accounts",
+                            "array",
+                            required=False,
+                            default=["@treasury", "@escrow", "@sink"],
+                            ui_tier="expert",
+                            help_zh="以 @ 开头的系统对手方账户（如国库 @treasury、托管 @escrow、央行 @central_bank），确保复式记账恒为零和。",
+                            help_en="System accounts prefixed with '@' (@treasury, @escrow, @sink, @central_bank) closing double-entry journals.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "semantic_profile",
+                    "semantic_profile",
+                    "语义配置文件",
+                    "Semantic Profile",
+                    "object",
+                    required=False,
+                    default={
+                        "profile_id": "societyir.strict_conservation.v1",
+                        "strict_conservation": True,
+                        "allow_oracle": True,
+                        "version": "1.2",
+                    },
+                    ui_tier="expert",
+                    help_zh="控制编译器是否强制开启零漂移复式守恒检查与 LLM Oracle 调用权限。",
+                    help_en="Configures compiler enforcement of strict conservation and LLM oracle invocation.",
+                    children=[
+                        _field(
+                            "semantic_profile.profile_id",
+                            "profile_id",
+                            "配置档 ID",
+                            "Profile ID",
+                            "string",
+                            required=True,
+                            default="societyir.strict_conservation.v1",
+                            ui_tier="expert",
+                            help_zh="语义校验配置档名称。",
+                            help_en="Identifier of the semantic validation profile.",
+                        ),
+                        _field(
+                            "semantic_profile.strict_conservation",
+                            "strict_conservation",
+                            "强制账本严格守恒",
+                            "Strict Conservation",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="standard",
+                            help_zh="开启后所有 CONSERVED 资产账本每步自动校验借贷平衡与非负约束。",
+                            help_en="When true, every CONSERVED ledger posting enforces exact zero-sum balance.",
+                        ),
+                        _field(
+                            "semantic_profile.allow_oracle",
+                            "allow_oracle",
+                            "允许 LLM 认知预言机",
+                            "Allow LLM Oracle",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="expert",
+                            help_zh="允许智能体在 System-2 慢思考分支调用外部或本地大模型，并自动写入 OracleTape。",
+                            help_en="Permits System-2 LLM oracle calls recorded into deterministic OracleTape.",
+                        ),
+                        _field(
+                            "semantic_profile.version",
+                            "version",
+                            "配置档版本",
+                            "Profile Version",
+                            "string",
+                            required=False,
+                            default="1.2",
+                            ui_tier="expert",
+                            help_zh="语义配置档版本号。",
+                            help_en="Semantic profile version tag.",
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 2: Clock & Intra-Tick Stages
+        # ===================================================================
+        {
+            "layer_id": "layer_2_clock",
+            "order": 2,
+            "title_zh": "第 2 层：逻辑时钟与单周期多阶段流水线",
+            "title_en": "Layer 2: Clock & Intra-Tick Stages",
+            "subtitle_zh": "配置仿真总步数、时间粒度、7 阶段确定性步进与 v1.2 单周期子阶段编排（clock.stages）。",
+            "subtitle_en": "Configures total ticks, time unit, 7-phase deterministic stepping, and v1.2 intra-tick stages.",
+            "roots": ["clock"],
+            "fields": [
+                _field(
+                    "clock",
+                    "clock",
+                    "逻辑时钟与阶段编排",
+                    "Logical Clock & Stage Schedule",
+                    "object",
+                    required=True,
+                    default={
+                        "unit": "day",
+                        "total_ticks": 12,
+                        "start_tick": 0,
+                        "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                        "max_microsteps": 64,
+                        "stages": [],
+                    },
+                    ui_tier="standard",
+                    help_zh="管理超致密逻辑时间 (tick, phase, microstep) 与同周期内的多市场先后因果顺序。",
+                    help_en="Governs superdense logical time (tick, phase, microstep) and intra-tick stage barriers.",
+                    children=[
+                        _field(
+                            "clock.unit",
+                            "unit",
+                            "时间刻度单位",
+                            "Time Unit",
+                            "enum",
+                            required=False,
+                            default="day",
+                            enum=["tick", "minute", "hour", "day", "week", "month", "quarter", "round"],
+                            ui_tier="quick",
+                            help_zh="每个仿真 Tick 代表的现实时间粒度（如日、月、季度或交易轮次）。",
+                            help_en="Real-world granularity represented by each tick (day, month, quarter, round).",
+                        ),
+                        _field(
+                            "clock.total_ticks",
+                            "total_ticks",
+                            "仿真总周期数",
+                            "Total Ticks",
+                            "integer",
+                            required=True,
+                            default=12,
+                            min_val=1,
+                            max_val=10000,
+                            ui_tier="quick",
+                            help_zh="仿真运行的总逻辑步数（建议快速验证填 6–20，宏观长周期填 24–120）。",
+                            help_en="Total number of logical ticks to execute.",
+                        ),
+                        _field(
+                            "clock.start_tick",
+                            "start_tick",
+                            "起始刻度",
+                            "Start Tick",
+                            "integer",
+                            required=False,
+                            default=0,
+                            min_val=0,
+                            ui_tier="expert",
+                            help_zh="起始逻辑刻编号（默认从 0 开始）。",
+                            help_en="Initial logical tick index (defaults to 0).",
+                        ),
+                        _field(
+                            "clock.step_minutes",
+                            "step_minutes",
+                            "单步分钟折算",
+                            "Step Duration (Minutes)",
+                            "number",
+                            required=False,
+                            default=1440,
+                            min_val=0.01,
+                            ui_tier="expert",
+                            help_zh="可选的物理时间换算值（如 1440 表示 1 天），用于时间轴可视化。",
+                            help_en="Optional physical minutes per tick for timeline rendering.",
+                        ),
+                        _field(
+                            "clock.phases",
+                            "phases",
+                            "标准 7 阶段执行序列",
+                            "7-Phase Execution Sequence",
+                            "array",
+                            required=False,
+                            default=["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                            ui_tier="expert",
+                            help_zh="SocietyIR 固定 7 阶段确定性语义流水线，保证快照隔离与调度无关性。",
+                            help_en="Canonical 7-phase deterministic pipeline enforcing snapshot isolation.",
+                        ),
+                        _field(
+                            "clock.max_microsteps",
+                            "max_microsteps",
+                            "最大微步上限",
+                            "Max Microsteps",
+                            "integer",
+                            required=False,
+                            default=64,
+                            min_val=1,
+                            max_val=1024,
+                            ui_tier="expert",
+                            help_zh="防止 fixpoint 不动点组合子或级联触发事件陷入无限循环的安全上界。",
+                            help_en="Hard upper bound on microsteps per tick preventing non-terminating fixpoint loops.",
+                        ),
+                        _field(
+                            "clock.stages",
+                            "stages",
+                            "单周期多子阶段流水线（v1.2）",
+                            "Intra-Tick Stage Pipeline (v1.2)",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            introduced_in="1.2",
+                            help_zh="v1.2 核心能力：将单个宏观 Tick 拆分为有序子阶段（如央行定息→劳动力市场→商品消费→金融信贷→宏观核算），阶段间原子提交快照。",
+                            help_en="v1.2 feature: splits a tick into ordered causal stages (e.g., policy -> labor -> goods -> credit -> macro accounting) with commit barriers.",
+                            children=[
+                                _field(
+                                    "clock.stages[].stage_id",
+                                    "stage_id",
+                                    "子阶段 ID",
+                                    "Stage ID",
+                                    "string",
+                                    required=True,
+                                    default="stage_main",
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="子阶段唯一标识，供制度核与事件绑定。",
+                                    help_en="Unique stage identifier referenced by institutions and events.",
+                                ),
+                                _field(
+                                    "clock.stages[].name",
+                                    "name",
+                                    "子阶段名称",
+                                    "Stage Name",
+                                    "string",
+                                    required=False,
+                                    default="主清算阶段",
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="子阶段展示标题（如“劳动力市场撮合”）。",
+                                    help_en="Human-readable stage label.",
+                                ),
+                                _field(
+                                    "clock.stages[].active_roles",
+                                    "active_roles",
+                                    "参与角色列表",
+                                    "Active Roles",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="本子阶段激活决策的角色集合；留空则全部角色参与。",
+                                    help_en="Roles activated during this stage; empty activates all roles.",
+                                ),
+                                _field(
+                                    "clock.stages[].institutions",
+                                    "institutions",
+                                    "本阶段制度核列表",
+                                    "Stage Institutions",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="按序在本子阶段结算的 institution_id 列表。",
+                                    help_en="Ordered list of institution IDs resolved in this stage.",
+                                ),
+                                _field(
+                                    "clock.stages[].decisions",
+                                    "decisions",
+                                    "本阶段决策列表",
+                                    "Stage Decisions",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="限定仅在本子阶段触发的 decision_id 列表。",
+                                    help_en="Optional subset of decision IDs evaluated in this stage.",
+                                ),
+                                _field(
+                                    "clock.stages[].barrier",
+                                    "barrier",
+                                    "阶段提交屏障模式",
+                                    "Stage Commit Barrier",
+                                    "enum",
+                                    required=False,
+                                    default="strict_commit",
+                                    enum=["strict_commit", "snapshot_refresh", "none"],
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="strict_commit 表示本阶段账本与状态立即原子提交，下一阶段立即可见新工资/新利率。",
+                                    help_en="Controls whether state and ledger updates commit visibly before the next stage begins.",
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 3: Population, Roles & Personas
+        # ===================================================================
+        {
+            "layer_id": "layer_3_population",
+            "order": 3,
+            "title_zh": "第 3 层：人口结构、社会角色与人格库绑定",
+            "title_en": "Layer 3: Population, Roles & Personas",
+            "subtitle_zh": "定义主体规模、分层抽样模式、角色配额、心理基线、布尔迪厄资本与 v1.2 真实人格库绑定。",
+            "subtitle_en": "Configures agent count, stratified sampling, role quotas, psychological baselines, Bourdieu capitals, and v1.2 persona pool binding.",
+            "roots": ["population"],
+            "fields": [
+                _field(
+                    "population",
+                    "population",
+                    "社会人口配置",
+                    "Population Specification",
+                    "object",
+                    required=True,
+                    default={
+                        "mode": "exact_quota_stratified",
+                        "total_agents": 100,
+                        "roles": {
+                            "resident": {"role_id": "resident", "name": "普通居民", "quota": 80, "is_hub": False, "initial_balances": {"cash": 100000}},
+                            "institution_hub": {"role_id": "institution_hub", "name": "机构/枢纽主体", "quota": 20, "is_hub": True, "initial_balances": {"cash": 500000}},
+                        },
+                    },
+                    ui_tier="standard",
+                    help_zh="以确定性方式生成全社会主体实例及其初始属性和资产分布。",
+                    help_en="Deterministically materializes all social agents, attributes, and initial endowments.",
+                    children=[
+                        _field(
+                            "population.mode",
+                            "mode",
+                            "人口生成模式",
+                            "Population Generator Mode",
+                            "enum",
+                            required=True,
+                            default="exact_quota_stratified",
+                            enum=[
+                                "exact_quota_stratified",
+                                "conditional_prior_dag",
+                                "explicit_manifest",
+                                "agil_calibrated",
+                            ],
+                            ui_tier="standard",
+                            help_zh="exact_quota_stratified 精确配额分层；conditional_prior_dag 条件属性 DAG；explicit_manifest 逐个点名；agil_calibrated 自动加载 AGIL 校准包。",
+                            help_en="Generation strategy: exact stratified quotas, conditional prior DAG, explicit entity manifest, or AGIL calibrated pack.",
+                        ),
+                        _field(
+                            "population.total_agents",
+                            "total_agents",
+                            "智能体总规模",
+                            "Total Agents",
+                            "integer",
+                            required=True,
+                            default=100,
+                            min_val=2,
+                            max_val=1000000,
+                            ui_tier="quick",
+                            help_zh="世界中的智能体总数（支持从 10 人教学原型到 100,000+ 规模混合仿真）。",
+                            help_en="Total agent count in the simulation world (from 10-agent prototypes to 100K+ scale).",
+                        ),
+                        _field(
+                            "population.id_prefix",
+                            "id_prefix",
+                            "主体 ID 前缀",
+                            "Agent ID Prefix",
+                            "string",
+                            required=False,
+                            default="agent",
+                            ui_tier="expert",
+                            help_zh="自动生成主体编号时的默认前缀（如 agent_0001）。",
+                            help_en="Default prefix for generated agent identifiers.",
+                        ),
+                        _field(
+                            "population.agil_domain",
+                            "agil_domain",
+                            "AGIL 校准领域包",
+                            "AGIL Calibration Domain",
+                            "enum",
+                            required=False,
+                            default="A",
+                            enum=["A", "G", "I", "L"],
+                            ui_tier="standard",
+                            help_zh="当 mode=agil_calibrated 时，指定加载哪一个帕森斯 AGIL 社会学人口分布包。",
+                            help_en="Selects the AGIL calibrated demographic pack when mode is agil_calibrated.",
+                        ),
+                        _field(
+                            "population.agil_pack_dir",
+                            "agil_pack_dir",
+                            "AGIL 包目录路径",
+                            "AGIL Pack Directory",
+                            "string",
+                            required=False,
+                            default="societyir/agil_packs",
+                            ui_tier="expert",
+                            help_zh="存放 domain_A/G/I/L.json 校准包的目录路径。",
+                            help_en="Filesystem directory containing domain_A/G/I/L.json calibration packs.",
+                        ),
+                        _field(
+                            "population.roles",
+                            "roles",
+                            "社会角色定义表",
+                            "Social Roles Registry",
+                            "object",
+                            required=True,
+                            default={
+                                "resident": {"role_id": "resident", "name": "普通居民", "quota": 80, "is_hub": False, "initial_balances": {"cash": 100000}},
+                                "institution_hub": {"role_id": "institution_hub", "name": "机构/枢纽主体", "quota": 20, "is_hub": True, "initial_balances": {"cash": 500000}},
+                            },
+                            ui_tier="quick",
+                            help_zh="按社会分工划分的角色表（如家庭、企业、商业银行、央行、医院、KOL 等），支持设置人数配额与初始资产。",
+                            help_en="Role taxonomy defining quotas, hub flags, initial endowments, and psychological baselines.",
+                            children=[
+                                _field(
+                                    "population.roles.*.role_id",
+                                    "role_id",
+                                    "角色 ID",
+                                    "Role ID",
+                                    "string",
+                                    required=True,
+                                    default="resident",
+                                    ui_tier="standard",
+                                    help_zh="角色唯一英文标识，供观测视图、意图权限与决策策略引用。",
+                                    help_en="Canonical role identifier referenced by views, intents, and decisions.",
+                                ),
+                                _field(
+                                    "population.roles.*.name",
+                                    "name",
+                                    "角色名称",
+                                    "Role Display Name",
+                                    "string",
+                                    required=False,
+                                    default="普通居民",
+                                    ui_tier="standard",
+                                    help_zh="界面展示的角色中文/英文名称。",
+                                    help_en="Human-readable role label.",
+                                ),
+                                _field(
+                                    "population.roles.*.quota",
+                                    "quota",
+                                    "精确人数配额",
+                                    "Exact Agent Quota",
+                                    "integer",
+                                    required=False,
+                                    default=50,
+                                    min_val=0,
+                                    ui_tier="standard",
+                                    help_zh="该角色生成的精确主体数量；与 weight_bp 二选一。",
+                                    help_en="Exact number of agents assigned to this role.",
+                                ),
+                                _field(
+                                    "population.roles.*.weight_bp",
+                                    "weight_bp",
+                                    "占比权重（基点）",
+                                    "Role Share (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=5000,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="standard",
+                                    help_zh="按万分比基点指定角色占总人口比例（10000 bp = 100%）。",
+                                    help_en="Role proportion in basis points (10000 bp = 100%).",
+                                ),
+                                _field(
+                                    "population.roles.*.is_hub",
+                                    "is_hub",
+                                    "是否高阶枢纽/机构",
+                                    "Is Hub / Institutional Actor",
+                                    "boolean",
+                                    required=False,
+                                    default=False,
+                                    ui_tier="standard",
+                                    help_zh="标记为 True 的角色将优先接入广播网络枢纽与 System-2 慢思考层。",
+                                    help_en="Marks high-influence hub actors (e.g., KOLs, hospitals, banks, central bank).",
+                                ),
+                                _field(
+                                    "population.roles.*.initial_balances",
+                                    "initial_balances",
+                                    "角色初始账本余额",
+                                    "Role Initial Ledger Balances",
+                                    "object",
+                                    required=False,
+                                    default={"cash": 100000},
+                                    ui_tier="standard",
+                                    help_zh="该角色每个主体的初始守恒资产（精确整数，如 cash: 100000 表示 1000.00 元）。",
+                                    help_en="Per-agent initial integer balances by conserved asset name.",
+                                ),
+                                _field(
+                                    "population.roles.*.psych_baseline",
+                                    "psych_baseline",
+                                    "心理学参数基线",
+                                    "Psychological Baseline",
+                                    "object",
+                                    required=False,
+                                    default={
+                                        "authority_trust": 0.55,
+                                        "risk_tolerance": 0.50,
+                                        "loss_sensitivity": 0.60,
+                                        "conformity": 0.50,
+                                        "attention_slots": 6,
+                                    },
+                                    ui_tier="expert",
+                                    help_zh="权威信任、风险偏好、损失敏感、从众度与注意力槽位基线。",
+                                    help_en="Baseline psychological traits feeding behavioral presets and cognitive tiers.",
+                                ),
+                                _field(
+                                    "population.roles.*.capitals",
+                                    "capitals",
+                                    "布尔迪厄四维资本",
+                                    "Bourdieu 4-Form Capitals",
+                                    "object",
+                                    required=False,
+                                    default={},
+                                    ui_tier="expert",
+                                    help_zh="区分经济资本（守恒）、文化资本、社会关系资本与符号声望资本。",
+                                    help_en="Bourdieu economic, cultural, social, and symbolic capital descriptors.",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "population.strata",
+                            "strata",
+                            "分层抽样细则",
+                            "Stratification Strata",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="在角色下进一步细分阶层、前缀、权重与静态属性。",
+                            help_en="Sub-strata definitions specifying prefix, weight, and static attributes.",
+                        ),
+                        _field(
+                            "population.prior_dag",
+                            "prior_dag",
+                            "条件属性先验 DAG",
+                            "Conditional Attribute Prior DAG",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="按因果依赖顺序从对数正态、均匀、基点正态等分布采样收入、技能或疾病严重度。",
+                            help_en="Directed acyclic attribute sampler supporting lognormal_int, uniform_int, fixed_bp, and categorical distributions.",
+                        ),
+                        _field(
+                            "population.agents",
+                            "agents",
+                            "显式实体清单",
+                            "Explicit Agent Manifest",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="逐一指定具名实体（如 19 家分级医院、央行、商业银行）及其精确属性与余额。",
+                            help_en="Explicitly enumerated named entities (e.g., central bank, firms, tiered hospitals).",
+                        ),
+                        _field(
+                            "population.role_relations",
+                            "role_relations",
+                            "角色关系集合（Merton）",
+                            "Merton Role-Set Relations",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="声明角色间的定向或对称制度关系（如关注、雇佣、存款、诊疗）。",
+                            help_en="Structured role-to-role relational templates bound to communication layers.",
+                        ),
+                        _field(
+                            "population.functional_links",
+                            "functional_links",
+                            "AGIL 功能耦合链路",
+                            "AGIL Functional Links",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="声明跨 A/G/I/L 子系统的媒介交换链路与耦合强度（bp）。",
+                            help_en="Cross-subsystem AGIL interchange links with basis-point coupling weights.",
+                        ),
+                        _field(
+                            "population.initial_balances",
+                            "initial_balances",
+                            "全局默认初始余额",
+                            "Global Default Initial Balances",
+                            "object",
+                            required=False,
+                            default={"cash": 100000},
+                            ui_tier="standard",
+                            help_zh="未在角色或实体中单独覆写时使用的默认初始资产余额。",
+                            help_en="Fallback initial ledger balances applied to agents without role-specific overrides.",
+                        ),
+                        _field(
+                            "population.persona_pool_binding",
+                            "persona_pool_binding",
+                            "真实人格库绑定（v1.2）",
+                            "Persona Pool Binding (v1.2)",
+                            "object",
+                            required=False,
+                            default={
+                                "enabled": False,
+                                "pool_id": "agil_cn_2026_default",
+                                "source_uri": "societyir/personas/default_pool.jsonl",
+                                "sampling_mode": "stratified_quota",
+                                "role_archetype_map": {},
+                                "inject_fields": ["age_group", "income_tier", "risk_tolerance", "narrative_bio"],
+                            },
+                            ui_tier="standard",
+                            introduced_in="1.2",
+                            help_zh="v1.2 核心能力：将人口角色确定性绑定到真实社会调查/多维画像人格库，为每个智能体注入背景画像与心理特征。",
+                            help_en="v1.2 feature: deterministically binds roles to real-world persona pools injecting demographic and narrative attributes.",
+                            children=[
+                                _field(
+                                    "population.persona_pool_binding.enabled",
+                                    "enabled",
+                                    "启用人格库注入",
+                                    "Enable Persona Binding",
+                                    "boolean",
+                                    required=False,
+                                    default=False,
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="是否启用外部/内置人格库自动配对。",
+                                    help_en="Toggle deterministic persona pool injection.",
+                                ),
+                                _field(
+                                    "population.persona_pool_binding.pool_id",
+                                    "pool_id",
+                                    "人格库 ID",
+                                    "Persona Pool ID",
+                                    "string",
+                                    required=False,
+                                    default="agil_cn_2026_default",
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="选择绑定的人格画像数据集名称。",
+                                    help_en="Identifier of the registered persona pool.",
+                                ),
+                                _field(
+                                    "population.persona_pool_binding.source_uri",
+                                    "source_uri",
+                                    "人格库文件路径 / URI",
+                                    "Persona Pool Source URI",
+                                    "string",
+                                    required=False,
+                                    default="societyir/personas/default_pool.jsonl",
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="本地 JSONL/Parquet 路径或内置人格库 URI。",
+                                    help_en="Path or URI to the persona JSONL/Parquet store.",
+                                ),
+                                _field(
+                                    "population.persona_pool_binding.sampling_mode",
+                                    "sampling_mode",
+                                    "人格抽样匹配模式",
+                                    "Persona Sampling Mode",
+                                    "enum",
+                                    required=False,
+                                    default="stratified_quota",
+                                    enum=[
+                                        "stratified_quota",
+                                        "uniform_with_replacement",
+                                        "exact_id_match",
+                                        "nearest_embedding",
+                                    ],
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="控制如何从人格库中按角色配额或语义相似度确定性抽样。",
+                                    help_en="Deterministic matching mode from pool records to generated agents.",
+                                ),
+                                _field(
+                                    "population.persona_pool_binding.role_archetype_map",
+                                    "role_archetype_map",
+                                    "角色到人格原型映射",
+                                    "Role-to-Archetype Map",
+                                    "object",
+                                    required=False,
+                                    default={},
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="将 world 内 role_id 映射到人格库中的原型过滤标签。",
+                                    help_en="Maps world role_ids to persona pool archetype filters.",
+                                ),
+                                _field(
+                                    "population.persona_pool_binding.inject_fields",
+                                    "inject_fields",
+                                    "注入属性字段列表",
+                                    "Injected Persona Fields",
+                                    "array",
+                                    required=False,
+                                    default=["age_group", "income_tier", "risk_tolerance", "narrative_bio"],
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="指定从人格记录拷贝至智能体 attrs 的字段白名单。",
+                                    help_en="Whitelist of persona attributes copied into agent attrs.",
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 4: Conserved Resources & System Accounts
+        # ===================================================================
+        {
+            "layer_id": "layer_4_resources",
+            "order": 4,
+            "title_zh": "第 4 层：守恒资源账本、公共状态与计量单位",
+            "title_en": "Layer 4: Conserved Resources, Public State & Units",
+            "subtitle_zh": "声明精确整数复式记账资源、每期稀缺容量池、宏观公共公告板（public_state）与量纲类型。",
+            "subtitle_en": "Declares exact-integer double-entry ledgers, capacitated pools, global public_state, and dimensional unit types.",
+            "roots": ["resources", "public_state", "types"],
+            "fields": [
+                _field(
+                    "resources",
+                    "resources",
+                    "资源与账本定义表",
+                    "Resources & Ledgers Registry",
+                    "object",
+                    required=True,
+                    default={
+                        "cash": {
+                            "name": "cash",
+                            "asset": "cash",
+                            "kind": "CONSERVED",
+                            "unit": "CNY_cent",
+                            "scale": 2,
+                            "allow_negative": False,
+                            "initial_balances": {"@treasury": 0},
+                        }
+                    },
+                    ui_tier="quick",
+                    help_zh="至少定义 1 项守恒或容量资源（如现金 cash、股权 shares、商品库存 goods、存款 deposits、号源 slots）。",
+                    help_en="At least one conserved or capacitated ledger (cash, shares, goods, deposits, slots).",
+                    children=[
+                        _field(
+                            "resources.*.name",
+                            "name",
+                            "资源名称",
+                            "Resource Name",
+                            "string",
+                            required=True,
+                            default="cash",
+                            ui_tier="standard",
+                            help_zh="账本唯一键名。",
+                            help_en="Unique ledger identifier.",
+                        ),
+                        _field(
+                            "resources.*.asset",
+                            "asset",
+                            "底层资产符号",
+                            "Underlying Asset Symbol",
+                            "string",
+                            required=False,
+                            default="cash",
+                            ui_tier="expert",
+                            help_zh="关联的底层资产名（多个资金池可共享同一 asset，如 insurance_pool 共享 cash）。",
+                            help_en="Underlying asset symbol shared across accounts/pools.",
+                        ),
+                        _field(
+                            "resources.*.kind",
+                            "kind",
+                            "账本守恒类型",
+                            "Ledger Accounting Kind",
+                            "enum",
+                            required=True,
+                            default="CONSERVED",
+                            enum=["CONSERVED", "CAPACITATED", "MONOTONIC_COUNTER", "EPHEMERAL"],
+                            ui_tier="standard",
+                            help_zh="CONSERVED 严格复式守恒；CAPACITATED 稀缺名额容量；MONOTONIC_COUNTER 单调计数（如曝光量）；EPHEMERAL 临时票据。",
+                            help_en="CONSERVED (double-entry), CAPACITATED (scarce quota), MONOTONIC_COUNTER (impressions), or EPHEMERAL.",
+                        ),
+                        _field(
+                            "resources.*.unit",
+                            "unit",
+                            "计量单位",
+                            "Unit",
+                            "string",
+                            required=False,
+                            default="CNY_cent",
+                            ui_tier="standard",
+                            help_zh="量纲单位（如 CNY_cent、share、slot、unit）。",
+                            help_en="Dimensional unit string (CNY_cent, share, slot, unit).",
+                        ),
+                        _field(
+                            "resources.*.scale",
+                            "scale",
+                            "定点小数位",
+                            "Fixed-Point Scale",
+                            "integer",
+                            required=False,
+                            default=2,
+                            min_val=0,
+                            max_val=8,
+                            ui_tier="expert",
+                            help_zh="整数缩放位数（2 表示 100 = 1.00 元）。",
+                            help_en="Decimal places encoded in exact integer minor units.",
+                        ),
+                        _field(
+                            "resources.*.allow_negative",
+                            "allow_negative",
+                            "允许透支/负余额",
+                            "Allow Negative Balance",
+                            "boolean",
+                            required=False,
+                            default=False,
+                            ui_tier="standard",
+                            help_zh="常规现金/库存为 False；信贷负债或央行发行账户可按需设为 True。",
+                            help_en="Whether accounts may go negative (typically false except credit/central-bank accounts).",
+                        ),
+                        _field(
+                            "resources.*.capacity",
+                            "capacity",
+                            "周期容量上限",
+                            "Capacity Bound",
+                            "integer",
+                            required=False,
+                            default=100,
+                            min_val=0,
+                            ui_tier="standard",
+                            help_zh="仅用于 CAPACITATED 资源：单周期可分配的最大名额数。",
+                            help_en="Maximum allocatable slots per tick for CAPACITATED resources.",
+                        ),
+                        _field(
+                            "resources.*.initial_supply",
+                            "initial_supply",
+                            "初始总供给",
+                            "Initial Supply",
+                            "integer",
+                            required=False,
+                            default=0,
+                            ui_tier="expert",
+                            help_zh="可选的全局初始供给校验锚点。",
+                            help_en="Optional aggregate initial supply check.",
+                        ),
+                        _field(
+                            "resources.*.initial_balances",
+                            "initial_balances",
+                            "系统账户初始余额",
+                            "System Account Initial Balances",
+                            "object",
+                            required=False,
+                            default={"@treasury": 0},
+                            ui_tier="standard",
+                            help_zh="为国库、医保基金池、银行准备金等系统账户设置初始整数余额。",
+                            help_en="Initial integer balances for @treasury, @central_bank, or dedicated pools.",
+                        ),
+                        _field(
+                            "resources.*.decay_bp",
+                            "decay_bp",
+                            "每期折旧率（基点）",
+                            "Per-Tick Decay (bp)",
+                            "integer",
+                            required=False,
+                            default=0,
+                            min_val=0,
+                            max_val=10000,
+                            ui_tier="expert",
+                            help_zh="库存或易腐品每期自动损耗比例（万分比）。",
+                            help_en="Per-tick depreciation rate in basis points.",
+                        ),
+                        _field(
+                            "resources.*.reset_each_tick",
+                            "reset_each_tick",
+                            "每期重置容量",
+                            "Reset Each Tick",
+                            "boolean",
+                            required=False,
+                            default=False,
+                            ui_tier="standard",
+                            help_zh="医院每日号源或每轮放票名额设为 True，每期自动恢复满额。",
+                            help_en="Refills CAPACITATED quota back to full capacity at the start of every tick.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "public_state",
+                    "public_state",
+                    "全局公共状态（宏观公告板）",
+                    "Global Public State",
+                    "object",
+                    required=False,
+                    default={},
+                    ui_tier="standard",
+                    help_zh="存储政策利率、参考价、医保报销比、CPI/GDP 宏观指标等公开状态；仅经由观测白名单向智能体暴露。",
+                    help_en="Shared global variables (policy rates, prices, macro indicators) exposed selectively via observation views.",
+                ),
+                _field(
+                    "types",
+                    "types",
+                    "量纲类型词典",
+                    "Dimensional Unit Types",
+                    "object",
+                    required=False,
+                    default={
+                        "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+                        "bp": {"name": "bp", "kind": "bp", "unit": "bp", "scale": 0, "min_value": 0, "max_value": 10000},
+                    },
+                    ui_tier="expert",
+                    help_zh="供静态编译器第 4 阶段做量纲一致性检查，防止把“元”和“人数”直接相加。",
+                    help_en="Dimensional type registry checked during compiler Stage 4 unit safety verification.",
+                    children=[
+                        _field(
+                            "types.*.kind",
+                            "kind",
+                            "值域类型",
+                            "Value Kind",
+                            "enum",
+                            required=True,
+                            default="fixed",
+                            enum=["fixed", "int", "float", "bool", "str", "enum", "bp", "ratio", "time", "count"],
+                            ui_tier="expert",
+                            help_zh="基础数值或定点数类型。",
+                            help_en="Underlying scalar/fixed-point type kind.",
+                        ),
+                        _field(
+                            "types.*.unit",
+                            "unit",
+                            "物理/经济单位",
+                            "Unit Name",
+                            "string",
+                            required=True,
+                            default="CNY_cent",
+                            ui_tier="expert",
+                            help_zh="量纲标识符。",
+                            help_en="Unit symbol.",
+                        ),
+                        _field(
+                            "types.*.scale",
+                            "scale",
+                            "小数定标位数",
+                            "Scale",
+                            "integer",
+                            required=False,
+                            default=2,
+                            min_val=0,
+                            ui_tier="expert",
+                            help_zh="定点数小数位数。",
+                            help_en="Fixed-point decimal digits.",
+                        ),
+                        _field(
+                            "types.*.min_value",
+                            "min_value",
+                            "下界",
+                            "Min Value",
+                            "number",
+                            required=False,
+                            default=0,
+                            ui_tier="expert",
+                            help_zh="合法最小值。",
+                            help_en="Minimum legal value.",
+                        ),
+                        _field(
+                            "types.*.max_value",
+                            "max_value",
+                            "上界",
+                            "Max Value",
+                            "number",
+                            required=False,
+                            ui_tier="expert",
+                            help_zh="合法最大值（留空表示无上界）。",
+                            help_en="Optional maximum legal value.",
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 5: Multiplex Networks, Exposure Funnel & Observations
+        # ===================================================================
+        {
+            "layer_id": "layer_5_networks",
+            "order": 5,
+            "title_zh": "第 5 层：多层社交网络、曝光漏斗与信息隔离观测",
+            "title_en": "Layer 5: Multiplex Networks, Exposure Funnel & Observations",
+            "subtitle_zh": "定义多图拓扑、送达-注意-吸收三阶段曝光漏斗与角色级信息可见边界（防上帝视角泄漏）。",
+            "subtitle_en": "Defines multiplex graph topologies, 3-stage exposure funnel, and role-scoped observation boundaries.",
+            "roots": ["communication", "observations"],
+            "fields": [
+                _field(
+                    "communication",
+                    "communication",
+                    "多层通信与社交网络",
+                    "Multiplex Communication Networks",
+                    "object",
+                    required=False,
+                    default={
+                        "default_delay": 0,
+                        "exposure_funnel": {
+                            "max_delay_ticks": 4,
+                            "default_attention_slots": 6,
+                            "default_confidence_bound_bp": 7500,
+                            "default_trust_bp": 8000,
+                        },
+                        "layers": {
+                            "social_circle": {
+                                "layer_id": "social_circle",
+                                "generator": "watts_strogatz_small_world",
+                                "representation": "CSR_STATIC",
+                                "directed": False,
+                                "params": {"k": 6, "p_rewire": 0.1},
+                                "p_deliver_bp": 9500,
+                                "delay_ticks": 0,
+                                "fidelity_bp": 9500,
+                            }
+                        },
+                    },
+                    ui_tier="standard",
+                    help_zh="描述公域广播、私域小世界、兴趣社区、KOL 枢纽等并行叠加的通信网络层。",
+                    help_en="Parallel multiplex communication layers and attention-bounded exposure funnel.",
+                    children=[
+                        _field(
+                            "communication.layers",
+                            "layers",
+                            "多层网络拓扑表",
+                            "Multiplex Graph Layers",
+                            "object",
+                            required=False,
+                            default={
+                                "social_circle": {
+                                    "layer_id": "social_circle",
+                                    "generator": "watts_strogatz_small_world",
+                                    "representation": "CSR_STATIC",
+                                    "directed": False,
+                                    "params": {"k": 6, "p_rewire": 0.1},
+                                    "p_deliver_bp": 9500,
+                                    "delay_ticks": 0,
+                                }
+                            },
+                            ui_tier="quick",
+                            help_zh="支持同时挂载多个网络层（如“官方公告广播 + 邻里微信群 + KOL 关注网”）。",
+                            help_en="Named graph layers supporting heterogeneous topologies across social circles.",
+                            children=[
+                                _field(
+                                    "communication.layers.*.layer_id",
+                                    "layer_id",
+                                    "网络层 ID",
+                                    "Layer ID",
+                                    "string",
+                                    required=True,
+                                    default="social_circle",
+                                    ui_tier="standard",
+                                    help_zh="网络层唯一名称，供观测视图与传染核引用。",
+                                    help_en="Unique network layer identifier.",
+                                ),
+                                _field(
+                                    "communication.layers.*.generator",
+                                    "generator",
+                                    "图拓扑生成器",
+                                    "Graph Topology Generator",
+                                    "enum",
+                                    required=True,
+                                    default="watts_strogatz_small_world",
+                                    enum=[
+                                        "broadcast",
+                                        "cliques",
+                                        "sparse_erdos_renyi",
+                                        "sbm_community",
+                                        "power_law_hub",
+                                        "watts_strogatz_small_world",
+                                        "dynamic_rank_exposure",
+                                    ],
+                                    ui_tier="standard",
+                                    help_zh="7 种确定性图生成器：公域广播、全连通小群、稀疏随机图、社区分块 SBM、无标度枢纽、小世界与算法推荐曝光流。",
+                                    help_en="Deterministic topology generator (broadcast, cliques, ER, SBM, power-law hub, small-world, dynamic feed).",
+                                ),
+                                _field(
+                                    "communication.layers.*.representation",
+                                    "representation",
+                                    "底层存储表示",
+                                    "Graph Storage Representation",
+                                    "enum",
+                                    required=False,
+                                    default="CSR_STATIC",
+                                    enum=["IMPLICIT_DESCRIPTOR", "GROUP_MAILBOX", "CSR_STATIC", "EPHEMERAL_TICK"],
+                                    ui_tier="expert",
+                                    help_zh="10 万级大规模仿真中，广播用 IMPLICIT_DESCRIPTOR、小群用 GROUP_MAILBOX 可将边存储降为 O(N)。",
+                                    help_en="Memory representation optimizing large-scale topologies to O(N) when applicable.",
+                                ),
+                                _field(
+                                    "communication.layers.*.directed",
+                                    "directed",
+                                    "是否有向图",
+                                    "Directed Graph",
+                                    "boolean",
+                                    required=False,
+                                    default=False,
+                                    ui_tier="standard",
+                                    help_zh="粉丝关注/官方广播为 True，熟人/同事互助群为 False。",
+                                    help_en="True for follower/broadcast graphs, false for mutual peer ties.",
+                                ),
+                                _field(
+                                    "communication.layers.*.params",
+                                    "params",
+                                    "拓扑参数",
+                                    "Topology Parameters",
+                                    "object",
+                                    required=False,
+                                    default={"k": 6, "p_rewire": 0.1},
+                                    ui_tier="standard",
+                                    help_zh="如 group_size、k、p_rewire、hub_count、intra_p/inter_p 等。",
+                                    help_en="Generator-specific parameters (group_size, k, p_rewire, hub_count).",
+                                ),
+                                _field(
+                                    "communication.layers.*.p_deliver_bp",
+                                    "p_deliver_bp",
+                                    "消息送达率（基点）",
+                                    "Delivery Probability (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=9500,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="曝光漏斗第 1 关：消息成功触达收件箱的概率（10000 = 100%）。",
+                                    help_en="Stage-1 funnel probability of message delivery in basis points.",
+                                ),
+                                _field(
+                                    "communication.layers.*.p_attend_bp",
+                                    "p_attend_bp",
+                                    "注意力点击率（基点）",
+                                    "Attention Probability (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=8000,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="曝光漏斗第 2 关：受众在有限注意力下实际阅读的概率。",
+                                    help_en="Stage-2 funnel probability that the agent attends to the message.",
+                                ),
+                                _field(
+                                    "communication.layers.*.p_absorb_bp",
+                                    "p_absorb_bp",
+                                    "信念吸收率（基点）",
+                                    "Absorption Probability (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=7000,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="曝光漏斗第 3 关：阅读后采信并更新内心信念的概率。",
+                                    help_en="Stage-3 funnel probability of belief update after attention.",
+                                ),
+                                _field(
+                                    "communication.layers.*.delay_ticks",
+                                    "delay_ticks",
+                                    "信息传播延迟（步）",
+                                    "Propagation Delay (Ticks)",
+                                    "integer",
+                                    required=False,
+                                    default=0,
+                                    min_val=0,
+                                    ui_tier="standard",
+                                    help_zh="消息发出后经过多少个 Tick 到达接收方。",
+                                    help_en="Number of ticks before delivered messages enter receiver views.",
+                                ),
+                                _field(
+                                    "communication.layers.*.fidelity_bp",
+                                    "fidelity_bp",
+                                    "信息保真度（基点）",
+                                    "Signal Fidelity (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=9500,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="低于 10000 时表示口口相传中存在噪声或失真。",
+                                    help_en="Information fidelity in basis points (<10000 models rumor distortion).",
+                                ),
+                                _field(
+                                    "communication.layers.*.source_roles",
+                                    "source_roles",
+                                    "发信源角色限制",
+                                    "Allowed Source Roles",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="expert",
+                                    help_zh="限制仅指定角色可在此层发声（如官方媒体或 KOL）。",
+                                    help_en="Optional whitelist of sender roles on this layer.",
+                                ),
+                                _field(
+                                    "communication.layers.*.target_roles",
+                                    "target_roles",
+                                    "接收受众角色限制",
+                                    "Allowed Target Roles",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="expert",
+                                    help_zh="限制仅指定角色接收此层消息。",
+                                    help_en="Optional whitelist of receiver roles on this layer.",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "communication.default_delay",
+                            "default_delay",
+                            "全局默认延迟",
+                            "Default Delay (Ticks)",
+                            "integer",
+                            required=False,
+                            default=0,
+                            min_val=0,
+                            ui_tier="expert",
+                            help_zh="未单设延迟的网络层继承的默认传播时滞。",
+                            help_en="Default propagation delay in ticks for layers without explicit delay.",
+                        ),
+                        _field(
+                            "communication.exposure_funnel",
+                            "exposure_funnel",
+                            "有限注意力曝光漏斗",
+                            "Bounded-Attention Exposure Funnel",
+                            "object",
+                            required=False,
+                            default={
+                                "max_delay_ticks": 4,
+                                "default_attention_slots": 6,
+                                "default_confidence_bound_bp": 7500,
+                                "default_trust_bp": 8000,
+                            },
+                            ui_tier="expert",
+                            help_zh="基于 Simon 有限注意力与 Hegselmann-Krause 有界置信的全局消息过滤参数。",
+                            help_en="Global bounded-attention and bounded-confidence message filtering parameters.",
+                            children=[
+                                _field(
+                                    "communication.exposure_funnel.max_delay_ticks",
+                                    "max_delay_ticks",
+                                    "最大在途时滞",
+                                    "Max In-Flight Delay",
+                                    "integer",
+                                    required=False,
+                                    default=4,
+                                    min_val=0,
+                                    ui_tier="expert",
+                                    help_zh="超过此时滞的过期消息将被自动丢弃。",
+                                    help_en="Maximum in-flight ticks before stale messages expire.",
+                                ),
+                                _field(
+                                    "communication.exposure_funnel.default_attention_slots",
+                                    "default_attention_slots",
+                                    "默认每步注意力槽位",
+                                    "Default Attention Slots",
+                                    "integer",
+                                    required=False,
+                                    default=6,
+                                    min_val=1,
+                                    ui_tier="expert",
+                                    help_zh="每个主体单步最多能处理的消息条数。",
+                                    help_en="Maximum number of messages an agent can process per tick.",
+                                ),
+                                _field(
+                                    "communication.exposure_funnel.default_confidence_bound_bp",
+                                    "default_confidence_bound_bp",
+                                    "默认有界置信阈值（bp）",
+                                    "Default Confidence Bound (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=7500,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="观点差距超出此阈值时受众产生排斥不吸收。",
+                                    help_en="Maximum stance distance (bp) for opinion absorption.",
+                                ),
+                                _field(
+                                    "communication.exposure_funnel.default_trust_bp",
+                                    "default_trust_bp",
+                                    "默认信源信任度（bp）",
+                                    "Default Source Trust (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=8000,
+                                    min_val=0,
+                                    max_val=10000,
+                                    ui_tier="expert",
+                                    help_zh="默认信息来源加权信任系数。",
+                                    help_en="Default source credibility weight in basis points.",
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
+                _field(
+                    "observations",
+                    "observations",
+                    "角色隔离观测视图",
+                    "Role-Scoped Observation Views",
+                    "object",
+                    required=False,
+                    default={
+                        "resident_view": {
+                            "view_id": "resident_view",
+                            "role": "resident",
+                            "public_fields": [],
+                            "self_fields": [],
+                            "ledgers": ["cash"],
+                            "layers": ["social_circle"],
+                            "snapshot_lag": 0,
+                        }
+                    },
+                    ui_tier="standard",
+                    help_zh="严格界定每个角色在 Phase 1 能看到哪些公共状态、自身字段、账本余额与社交层，杜绝信息穿越。",
+                    help_en="Strict white-list of public, self, ledger, and layer data visible to each role in Phase 1.",
+                    children=[
+                        _field(
+                            "observations.*.view_id",
+                            "view_id",
+                            "视图 ID",
+                            "View ID",
+                            "string",
+                            required=True,
+                            default="default_view",
+                            ui_tier="standard",
+                            help_zh="观测视图唯一名称，供 decisions.observation_view 绑定。",
+                            help_en="Observation view identifier referenced by decision specs.",
+                        ),
+                        _field(
+                            "observations.*.role",
+                            "role",
+                            "绑定角色",
+                            "Target Role",
+                            "string",
+                            required=False,
+                            default="resident",
+                            ui_tier="standard",
+                            help_zh="应用本视图的角色名。",
+                            help_en="Role bound to this observation boundary.",
+                        ),
+                        _field(
+                            "observations.*.public_fields",
+                            "public_fields",
+                            "可见公共字段",
+                            "Visible Public Fields",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="允许从 public_state 读取的字段白名单。",
+                            help_en="Whitelist of public_state keys visible to this role.",
+                        ),
+                        _field(
+                            "observations.*.self_fields",
+                            "self_fields",
+                            "可见自身属性",
+                            "Visible Self Attributes",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="允许智能体观测到的自身 attrs 字段。",
+                            help_en="Whitelist of own attrs visible to the agent.",
+                        ),
+                        _field(
+                            "observations.*.neighbor_fields",
+                            "neighbor_fields",
+                            "可见邻居公开属性",
+                            "Visible Neighbor Attributes",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="允许通过网络邻居观测到的公开信号字段。",
+                            help_en="Public attributes observable across network ties.",
+                        ),
+                        _field(
+                            "observations.*.ledgers",
+                            "ledgers",
+                            "可见个人账本",
+                            "Visible Ledgers",
+                            "array",
+                            required=False,
+                            default=["cash"],
+                            ui_tier="standard",
+                            help_zh="主体可读取的自身余额账本列表。",
+                            help_en="Ledger balances exposed to the agent.",
+                        ),
+                        _field(
+                            "observations.*.layers",
+                            "layers",
+                            "接入通信网络层",
+                            "Subscribed Network Layers",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="该角色收听消息的多图网络层 ID 列表。",
+                            help_en="Communication layers delivering messages to this role.",
+                        ),
+                        _field(
+                            "observations.*.snapshot_lag",
+                            "snapshot_lag",
+                            "观测信息滞后（步）",
+                            "Observation Snapshot Lag",
+                            "integer",
+                            required=False,
+                            default=0,
+                            min_val=0,
+                            ui_tier="expert",
+                            help_zh="模拟统计局宏观数据滞后发布（如 lag=1 只能看到上期 CPI/GDP）。",
+                            help_en="Tick lag in observed snapshots (e.g., delayed macroeconomic releases).",
+                        ),
+                        _field(
+                            "observations.*.attention_slots",
+                            "attention_slots",
+                            "视图注意力槽位上限",
+                            "View Attention Slots",
+                            "integer",
+                            required=False,
+                            default=6,
+                            min_val=0,
+                            ui_tier="expert",
+                            help_zh="覆写该角色每期最多接收的消息条数。",
+                            help_en="Role-specific cap on messages surfaced per tick.",
+                        ),
+                        _field(
+                            "observations.*.fidelity_bp",
+                            "fidelity_bp",
+                            "观测保真度（基点）",
+                            "Observation Fidelity (bp)",
+                            "integer",
+                            required=False,
+                            default=10000,
+                            min_val=0,
+                            max_val=10000,
+                            ui_tier="expert",
+                            help_zh="信息观测准确度基点（10000 = 无观测噪声）。",
+                            help_en="Signal fidelity for this view (10000 = noiseless).",
+                        ),
+                        _field(
+                            "observations.*.include_last_outcome",
+                            "include_last_outcome",
+                            "包含上期裁决反馈",
+                            "Include Last Outcome",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="expert",
+                            help_zh="将上期意图是否成交/录取反馈给主体，驱动强化与抱负学习。",
+                            help_en="Includes previous tick resolution outcomes for adaptive learning.",
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 6: Institutions (K1–K14), Combinators, Constraints & Settlement
+        # ===================================================================
+        {
+            "layer_id": "layer_6_institutions",
+            "order": 6,
+            "title_zh": "第 6 层：制度核（K1–K14）、代数合取、准入约束与原子清算",
+            "title_en": "Layer 6: Institutions (K1–K14), Combinators, Constraints & Settlement",
+            "subtitle_zh": "装配确定性制度核与 4 种代数合取子，配置 Phase-3 硬约束（含 v1.2 clamp 截断）、原子结算与守恒不变量。",
+            "subtitle_en": "Assembles K1–K14 kernels and combinators, Phase-3 hard constraints (with v1.2 clamp), atomic settlement, and invariants.",
+            "roots": ["institutions", "constraints", "settlement", "invariants"],
+            "fields": [
+                _field(
+                    "institutions",
+                    "institutions",
+                    "制度清算核与合取流水线",
+                    "Institutions & Kernel Pipelines",
+                    "object",
+                    required=True,
+                    default={
+                        "main_allocator": {
+                            "institution_id": "main_allocator",
+                            "version": 1,
+                            "kernel": "std.allocate.capacity@1",
+                            "intent_types": ["submit_request"],
+                            "resource_scope": ["cash"],
+                            "params": {"capacity": 20, "method": "seeded_lottery"},
+                            "enabled": True,
+                        }
+                    },
+                    ui_tier="quick",
+                    help_zh="定义社会规则的物理法则：从 K1–K14 标准制度核中选择（或用 sequential/parallel/groupby/fixpoint 组合）。",
+                    help_en="Core institutional mechanisms selected from K1–K14 kernels or algebraic combinators.",
+                    children=[
+                        _field(
+                            "institutions.*.institution_id",
+                            "institution_id",
+                            "制度核 ID",
+                            "Institution ID",
+                            "string",
+                            required=True,
+                            default="main_institution",
+                            ui_tier="standard",
+                            help_zh="制度唯一名称，用于 Enact 政策改写与清算顺序引用。",
+                            help_en="Unique institution identifier for settlement order and Enact rule changes.",
+                        ),
+                        _field(
+                            "institutions.*.kernel",
+                            "kernel",
+                            "标准制度核（K1–K14）",
+                            "Canonical Kernel (K1–K14)",
+                            "enum",
+                            required=False,
+                            default="std.allocate.capacity@1",
+                            enum=CANONICAL_KERNEL_ENUM,
+                            ui_tier="standard",
+                            introduced_in="1.2",
+                            help_zh="包含 K1–K11 经典制度核及 v1.2 新增 K12 挂牌市场、K13 资产负债表与信贷、K14 横截面宏观统计聚合。",
+                            help_en="Selects any canonical resolution kernel from K1..K14 (v1.2 adds K12 posted_offer, K13 balance_sheet, K14 cross_section).",
+                        ),
+                        _field(
+                            "institutions.*.version",
+                            "version",
+                            "制度版本号",
+                            "Institution Version",
+                            "integer",
+                            required=False,
+                            default=1,
+                            min_val=1,
+                            ui_tier="expert",
+                            help_zh="每次 Enact 政策改革递增版本号，用于因果对比与审计追踪。",
+                            help_en="Monotonically incremented on Enact policy reforms.",
+                        ),
+                        _field(
+                            "institutions.*.intent_types",
+                            "intent_types",
+                            "受理意图类型",
+                            "Accepted Intent Types",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="声明该制度核路由接收哪些智能体动作意图。",
+                            help_en="Intent types routed into this institution.",
+                        ),
+                        _field(
+                            "institutions.*.resource_scope",
+                            "resource_scope",
+                            "资源能力边界",
+                            "Resource Capability Scope",
+                            "array",
+                            required=False,
+                            default=["cash"],
+                            ui_tier="standard",
+                            help_zh="最小权限声明：编译器与运行时 Reference Monitor 禁止制度核触碰范围外账本。",
+                            help_en="Capability boundary enforced by compiler and Phase-4 Reference Monitor.",
+                        ),
+                        _field(
+                            "institutions.*.params",
+                            "params",
+                            "制度核参数",
+                            "Kernel Parameters",
+                            "object",
+                            required=False,
+                            default={},
+                            ui_tier="standard",
+                            help_zh="具体制度规则参数（如容量、手续费率、利率、准备金率、挂牌撮合模式等）。",
+                            help_en="Kernel-specific configuration parameters.",
+                        ),
+                        _field(
+                            "institutions.*.tie_break",
+                            "tie_break",
+                            "并列打破策略",
+                            "Tie-Break Rule",
+                            "enum",
+                            required=False,
+                            default="addressed_rng",
+                            enum=["addressed_rng", "agent_id_asc", "logical_seq", "pro_rata"],
+                            ui_tier="expert",
+                            help_zh="同分/同价竞争时的确定性打破规则。",
+                            help_en="Deterministic tie-breaking rule under equal priority or price.",
+                        ),
+                        _field(
+                            "institutions.*.phase",
+                            "phase",
+                            "归属执行阶段",
+                            "Execution Phase",
+                            "string",
+                            required=False,
+                            default="resolve",
+                            ui_tier="expert",
+                            help_zh="默认在 resolve 阶段执行。",
+                            help_en="Execution phase name (defaults to resolve).",
+                        ),
+                        _field(
+                            "institutions.*.stage_id",
+                            "stage_id",
+                            "绑定单周期子阶段（v1.2）",
+                            "Bound Intra-Tick Stage (v1.2)",
+                            "string",
+                            required=False,
+                            default="",
+                            ui_tier="expert",
+                            introduced_in="1.2",
+                            help_zh="将制度核绑定至 clock.stages 中的具体子阶段。",
+                            help_en="Binds institution execution to a specific clock.stages entry.",
+                        ),
+                        _field(
+                            "institutions.*.staleness_class",
+                            "staleness_class",
+                            "分布式一致性类别",
+                            "Distributed Staleness Class",
+                            "enum",
+                            required=False,
+                            default="STRICT_LOGICAL_BATCH",
+                            enum=[
+                                "STRICT_LOGICAL_BATCH",
+                                "EXPLICIT_ORDER",
+                                "STRICT_CONSISTENT_OR_QUOTA",
+                                "DYNAMIC_TIGHTEN",
+                                "BOUNDED_STALENESS_OK",
+                            ],
+                            ui_tier="expert",
+                            help_zh="供分布式 Lowering 调度器自动推导分片同步策略。",
+                            help_en="Mechanism-aware consistency class for distributed execution lowering.",
+                        ),
+                        _field(
+                            "institutions.*.enabled",
+                            "enabled",
+                            "是否启用",
+                            "Enabled",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="standard",
+                            help_zh="可一键关闭特定制度核以执行消融实验。",
+                            help_en="Enables or disables this institution for ablation runs.",
+                        ),
+                        _field(
+                            "institutions.*.combinator",
+                            "combinator",
+                            "代数合取组合子",
+                            "Algebraic Combinator",
+                            "object",
+                            required=False,
+                            ui_tier="expert",
+                            help_zh="使用 sequential、parallel、groupby 或 fixpoint 将多个制度核无胶水代码地组合。",
+                            help_en="Composes kernels via sequential, parallel, groupby, or bounded fixpoint combinators.",
+                            children=[
+                                _field(
+                                    "institutions.*.combinator.op",
+                                    "op",
+                                    "合取运算符",
+                                    "Combinator Operator",
+                                    "enum",
+                                    required=True,
+                                    default="sequential",
+                                    enum=["sequential", "parallel", "groupby", "fixpoint"],
+                                    ui_tier="expert",
+                                    help_zh="sequential 串联、parallel 并联、groupby 分组并行（如按医院分诊）、fixpoint 有界不动点迭代。",
+                                    help_en="Combinator operator: sequential, parallel, groupby, or fixpoint.",
+                                ),
+                                _field(
+                                    "institutions.*.combinator.adapter",
+                                    "adapter",
+                                    "串联意图适配器",
+                                    "Sequential Adapter",
+                                    "enum",
+                                    required=False,
+                                    default="allocated_only",
+                                    enum=[
+                                        "passthrough",
+                                        "allocated_only",
+                                        "admitted_only",
+                                        "matched_only",
+                                        "passed_only",
+                                        "verified_only",
+                                    ],
+                                    ui_tier="expert",
+                                    help_zh="控制前级核哪些成功意图流向后级核（如仅挂上号的患者进入医保报销）。",
+                                    help_en="Filters which intents flow from step i to step i+1 in sequential pipelines.",
+                                ),
+                                _field(
+                                    "institutions.*.combinator.key",
+                                    "key",
+                                    "分组键名",
+                                    "GroupBy Key",
+                                    "string",
+                                    required=False,
+                                    default="provider_id",
+                                    ui_tier="expert",
+                                    help_zh="groupby 合取子拆分意图的 payload 字段名。",
+                                    help_en="Intent payload key used to partition intents in groupby.",
+                                ),
+                                _field(
+                                    "institutions.*.combinator.max_microsteps",
+                                    "max_microsteps",
+                                    "不动点最大迭代步",
+                                    "Fixpoint Max Microsteps",
+                                    "integer",
+                                    required=False,
+                                    default=8,
+                                    min_val=1,
+                                    ui_tier="expert",
+                                    help_zh="fixpoint 合取子的确定性终止上限。",
+                                    help_en="Deterministic iteration cap for fixpoint combinator.",
+                                ),
+                                _field(
+                                    "institutions.*.combinator.converged_expr",
+                                    "converged_expr",
+                                    "收敛判定表达式",
+                                    "Convergence SafeExpr",
+                                    "safe_expr",
+                                    required=False,
+                                    default="true",
+                                    ui_tier="expert",
+                                    help_zh="纯终止 SafeExpr 布尔表达式，满足即结束不动点循环。",
+                                    help_en="Terminating SafeExpr boolean predicate signaling convergence.",
+                                ),
+                                _field(
+                                    "institutions.*.combinator.overflow",
+                                    "overflow",
+                                    "超限处置策略",
+                                    "Overflow Policy",
+                                    "enum",
+                                    required=False,
+                                    default="abort_with_trace",
+                                    enum=["abort_with_trace", "return_last"],
+                                    ui_tier="expert",
+                                    help_zh="达到 max_microsteps 未收敛时报错留痕或返回末次结果。",
+                                    help_en="Behavior when max_microsteps is reached without convergence.",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "institutions.*.macro",
+                            "macro",
+                            "L1 卫生领域宏引用",
+                            "L1 Hygienic Macro Reference",
+                            "string",
+                            required=False,
+                            default="",
+                            ui_tier="expert",
+                            help_zh="引用内置宏（如 macro.stock_call_auction@1），编译期自动脱糖为 L0 标准核。",
+                            help_en="Invokes a hygienic L1 domain macro desugared at compile time.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "constraints",
+                    "constraints",
+                    "准入硬约束、软成本与元规则",
+                    "Hard Gates, Soft Costs & Meta-Rules",
+                    "object",
+                    required=False,
+                    default={"hard": [], "soft": [], "meta_rules": []},
+                    ui_tier="standard",
+                    help_zh="在 Phase 3 (Admit) 统一对意图执行合法性拦截、数值夹紧（v1.2 clamp）或软摩擦成本计费。",
+                    help_en="Phase-3 intent admission gates (reject/clamp/sanitize), soft penalty costs, and versioned meta-rules.",
+                    children=[
+                        _field(
+                            "constraints.hard",
+                            "hard",
+                            "Phase-3 硬准入约束（支持 v1.2 clamp）",
+                            "Phase-3 Hard Constraints (incl. v1.2 clamp)",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            introduced_in="1.2",
+                            help_zh="校验意图参数（如余额充足、涨跌停价格带、合规加班工时）；v1.2 支持 on_violation=\"clamp\" 自动将越界数值截断到可行区间！",
+                            help_en="SafeExpr admission gates; v1.2 on_violation='clamp' clamps out-of-range numeric payloads instead of dropping intents.",
+                            children=[
+                                _field(
+                                    "constraints.hard[].id",
+                                    "id",
+                                    "约束 ID",
+                                    "Constraint ID",
+                                    "string",
+                                    required=False,
+                                    default="gate_1",
+                                    ui_tier="standard",
+                                    help_zh="硬约束唯一标识。",
+                                    help_en="Unique identifier for audit logs.",
+                                ),
+                                _field(
+                                    "constraints.hard[].expr",
+                                    "expr",
+                                    "SafeExpr 校验表达式",
+                                    "SafeExpr Predicate",
+                                    "safe_expr",
+                                    required=True,
+                                    default="intent.qty > 0",
+                                    ui_tier="standard",
+                                    help_zh="无副作用、必终止表达式（例如 intent.withdraw_cent <= balances.cash）。",
+                                    help_en="Pure terminating SafeExpr boolean guard.",
+                                ),
+                                _field(
+                                    "constraints.hard[].on_violation",
+                                    "on_violation",
+                                    "违规处置模式（含 clamp）",
+                                    "On-Violation Action (incl. clamp)",
+                                    "enum",
+                                    required=False,
+                                    default="reject",
+                                    enum=["reject", "clamp", "abort", "sanitize"],
+                                    ui_tier="standard",
+                                    introduced_in="1.2",
+                                    help_zh="reject 拒绝该意图；clamp（v1.2）将越界数值平滑夹紧至 [clamp_min_expr, clamp_max_expr] 后放行；sanitize 清洗；abort 立即中止。",
+                                    help_en="Action on violation: reject intent, clamp numeric payload into feasible bounds (v1.2), sanitize, or abort run.",
+                                ),
+                                _field(
+                                    "constraints.hard[].clamp_field",
+                                    "clamp_field",
+                                    "夹紧目标字段（v1.2）",
+                                    "Clamp Target Payload Field (v1.2)",
+                                    "string",
+                                    required=False,
+                                    default="",
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="当 on_violation=clamp 时，指定需要截断修正的 intent payload 字段名。",
+                                    help_en="Numeric payload field clamped when on_violation is 'clamp'.",
+                                ),
+                                _field(
+                                    "constraints.hard[].clamp_min_expr",
+                                    "clamp_min_expr",
+                                    "夹紧下界表达式（v1.2）",
+                                    "Clamp Lower Bound Expr (v1.2)",
+                                    "safe_expr",
+                                    required=False,
+                                    default="0",
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="计算允许最小值的 SafeExpr 表达式。",
+                                    help_en="SafeExpr computing the inclusive lower clamp bound.",
+                                ),
+                                _field(
+                                    "constraints.hard[].clamp_max_expr",
+                                    "clamp_max_expr",
+                                    "夹紧上界表达式（v1.2）",
+                                    "Clamp Upper Bound Expr (v1.2)",
+                                    "safe_expr",
+                                    required=False,
+                                    default="balances.cash",
+                                    ui_tier="expert",
+                                    introduced_in="1.2",
+                                    help_zh="计算允许最大值的 SafeExpr 表达式（如账户余额或涨停价）。",
+                                    help_en="SafeExpr computing the inclusive upper clamp bound.",
+                                ),
+                                _field(
+                                    "constraints.hard[].roles",
+                                    "roles",
+                                    "适用角色",
+                                    "Scoped Roles",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="expert",
+                                    help_zh="留空则对所有角色生效。",
+                                    help_en="Roles governed by this gate (empty = all roles).",
+                                ),
+                                _field(
+                                    "constraints.hard[].intent_types",
+                                    "intent_types",
+                                    "适用意图类型",
+                                    "Scoped Intent Types",
+                                    "array",
+                                    required=False,
+                                    default=[],
+                                    ui_tier="expert",
+                                    help_zh="仅拦截指定意图类型。",
+                                    help_en="Intent types checked by this gate.",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "constraints.soft",
+                            "soft",
+                            "软摩擦与惩罚成本",
+                            "Soft Penalty Costs",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="不拦截行为，但按公式扣除交易税、环保罚金或社会声誉成本。",
+                            help_en="Non-blocking friction costs or penalties posted to a penalty system account.",
+                            children=[
+                                _field(
+                                    "constraints.soft[].id",
+                                    "id",
+                                    "软约束 ID",
+                                    "Soft Cost ID",
+                                    "string",
+                                    required=False,
+                                    default="cost_1",
+                                    ui_tier="expert",
+                                    help_zh="软约束标识。",
+                                    help_en="Identifier of the soft cost rule.",
+                                ),
+                                _field(
+                                    "constraints.soft[].expr",
+                                    "expr",
+                                    "成本公式",
+                                    "Cost SafeExpr",
+                                    "safe_expr",
+                                    required=True,
+                                    default="0",
+                                    ui_tier="expert",
+                                    help_zh="计算惩罚额的 SafeExpr。",
+                                    help_en="SafeExpr computing penalty magnitude.",
+                                ),
+                                _field(
+                                    "constraints.soft[].weight_bp",
+                                    "weight_bp",
+                                    "惩罚权重（基点）",
+                                    "Weight (bp)",
+                                    "integer",
+                                    required=False,
+                                    default=1000,
+                                    ui_tier="expert",
+                                    help_zh="成本缩放基点。",
+                                    help_en="Basis-point scaling weight.",
+                                ),
+                                _field(
+                                    "constraints.soft[].asset",
+                                    "asset",
+                                    "扣费资产",
+                                    "Charged Asset",
+                                    "string",
+                                    required=False,
+                                    default="cash",
+                                    ui_tier="expert",
+                                    help_zh="扣减的守恒账本名。",
+                                    help_en="Conserved asset charged for this penalty.",
+                                ),
+                                _field(
+                                    "constraints.soft[].penalty_account",
+                                    "penalty_account",
+                                    "罚金接收账户",
+                                    "Penalty Account",
+                                    "string",
+                                    required=False,
+                                    default="@sink",
+                                    ui_tier="expert",
+                                    help_zh="接收罚金的系统账户（如 @tax_pool 或 @sink）。",
+                                    help_en="System account receiving posted penalty fees.",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "constraints.meta_rules",
+                            "meta_rules",
+                            "版本化制度元规则",
+                            "Versioned Meta-Rules",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="定义在特定周期或条件下自动修订制度参数的治理元规则。",
+                            help_en="Governance meta-rules modifying institutional parameters under declared conditions.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "settlement",
+                    "settlement",
+                    "原子复式清算配置",
+                    "Atomic Double-Entry Settlement",
+                    "object",
+                    required=False,
+                    default={
+                        "mode": "double_entry_strict",
+                        "clearing_order": "declaration_order",
+                        "default_treasury_account": "@treasury",
+                        "default_escrow_account": "@escrow",
+                        "default_sink_account": "@sink",
+                        "fail_on_invariant_violation": True,
+                        "atomic": True,
+                    },
+                    ui_tier="standard",
+                    help_zh="控制 Phase 5 所有账本记账分录与状态突变的原子提交、回滚策略及清算次序。",
+                    help_en="Controls Phase-5 atomic commit, rollback, and clearing sequence across institutions.",
+                    children=[
+                        _field(
+                            "settlement.mode",
+                            "mode",
+                            "清算模式",
+                            "Settlement Mode",
+                            "enum",
+                            required=False,
+                            default="double_entry_strict",
+                            enum=["atomic_batch", "double_entry_strict", "escrow_release", "phased_commit"],
+                            ui_tier="standard",
+                            help_zh="推荐使用 double_entry_strict 以保证每笔转账零漂移复式平衡。",
+                            help_en="double_entry_strict enforces exact zero-sum journal postings.",
+                        ),
+                        _field(
+                            "settlement.clearing_order",
+                            "clearing_order",
+                            "多制度核清算次序",
+                            "Clearing Order",
+                            "enum",
+                            required=False,
+                            default="declaration_order",
+                            enum=["declaration_order", "topological", "lexicographical"],
+                            ui_tier="expert",
+                            help_zh="确定多制度核之间的稳定结算顺序（也可传入显式 institution_id 数组）。",
+                            help_en="Order in which multiple institutions settle (or explicit list of institution IDs).",
+                        ),
+                        _field(
+                            "settlement.default_treasury_account",
+                            "default_treasury_account",
+                            "默认国库账户",
+                            "Default Treasury Account",
+                            "string",
+                            required=False,
+                            default="@treasury",
+                            ui_tier="expert",
+                            help_zh="默认财政/收费对手方系统账户。",
+                            help_en="Default system treasury account.",
+                        ),
+                        _field(
+                            "settlement.default_escrow_account",
+                            "default_escrow_account",
+                            "默认托管账户",
+                            "Default Escrow Account",
+                            "string",
+                            required=False,
+                            default="@escrow",
+                            ui_tier="expert",
+                            help_zh="议价、拍卖或撮合锁定资金的默认托管账户。",
+                            help_en="Default escrow system account.",
+                        ),
+                        _field(
+                            "settlement.default_sink_account",
+                            "default_sink_account",
+                            "默认损耗/销毁账户",
+                            "Default Sink Account",
+                            "string",
+                            required=False,
+                            default="@sink",
+                            ui_tier="expert",
+                            help_zh="消耗、罚金或折旧资产的默认归集系统账户。",
+                            help_en="Default sink system account.",
+                        ),
+                        _field(
+                            "settlement.fail_on_invariant_violation",
+                            "fail_on_invariant_violation",
+                            "违反不变量时快速熔断",
+                            "Fail Fast on Invariant Violation",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="standard",
+                            help_zh="开启后任何守恒或非负违规都会原子回滚并抛出审计错误。",
+                            help_en="Aborts and rolls back atomically on any fatal invariant violation.",
+                        ),
+                        _field(
+                            "settlement.atomic",
+                            "atomic",
+                            "全周期事务原子性",
+                            "Atomic Commit",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="expert",
+                            help_zh="保证单周期全部突变要么全成功，要么全回滚。",
+                            help_en="All-or-nothing transactional commit semantics.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "invariants",
+                    "invariants",
+                    "运行时形式化不变量",
+                    "Runtime Formal Invariants",
+                    "array",
+                    required=False,
+                    default=[
+                        {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                        {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                    ],
+                    ui_tier="standard",
+                    help_zh="每步提交前由引擎自动执行的 Assert 守恒检查（借贷平衡、非负、容量上界或自定义公式）。",
+                    help_en="Formal assertions verified before every tick commit (balanced_journal, nonnegative, capacity_bound, custom_assert).",
+                    children=[
+                        _field(
+                            "invariants[].invariant_id",
+                            "invariant_id",
+                            "不变量 ID",
+                            "Invariant ID",
+                            "string",
+                            required=False,
+                            default="inv_cash_balanced",
+                            ui_tier="standard",
+                            help_zh="不变量审计标识。",
+                            help_en="Unique invariant identifier.",
+                        ),
+                        _field(
+                            "invariants[].kind",
+                            "kind",
+                            "校验类型",
+                            "Invariant Kind",
+                            "enum",
+                            required=True,
+                            default="balanced_journal",
+                            enum=["balanced_journal", "nonnegative", "capacity_bound", "custom_assert"],
+                            ui_tier="standard",
+                            help_zh="balanced_journal 复式零和；nonnegative 非负余额；capacity_bound 容量不超发；custom_assert 自定义表达式。",
+                            help_en="Assertion kind: double-entry balance, non-negativity, capacity bound, or custom SafeExpr.",
+                        ),
+                        _field(
+                            "invariants[].asset",
+                            "asset",
+                            "检查资产名",
+                            "Target Asset",
+                            "string",
+                            required=False,
+                            default="cash",
+                            ui_tier="standard",
+                            help_zh="被校验的账本名称。",
+                            help_en="Asset or resource verified by this invariant.",
+                        ),
+                        _field(
+                            "invariants[].expr",
+                            "expr",
+                            "自定义断言公式",
+                            "Custom Assert SafeExpr",
+                            "safe_expr",
+                            required=False,
+                            default="",
+                            ui_tier="expert",
+                            help_zh="kind=custom_assert 时必填的布尔 SafeExpr。",
+                            help_en="Required SafeExpr predicate when kind is custom_assert.",
+                        ),
+                        _field(
+                            "invariants[].severity",
+                            "severity",
+                            "严重级别",
+                            "Severity",
+                            "enum",
+                            required=False,
+                            default="fatal",
+                            enum=["fatal", "error", "warn"],
+                            ui_tier="standard",
+                            help_zh="fatal 将立即触发原子回滚。",
+                            help_en="fatal triggers atomic rollback; warn records an audit warning.",
+                        ),
+                        _field(
+                            "invariants[].check_every_tick",
+                            "check_every_tick",
+                            "每步强制检查",
+                            "Check Every Tick",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="expert",
+                            help_zh="是否每个仿真周期均执行断言。",
+                            help_en="Whether to evaluate this invariant on every tick.",
+                        ),
+                    ],
+                ),
+            ],
+        },
+        # ===================================================================
+        # LAYER 7: Cognitive Decisions, Policy Shocks & Evaluation
+        # ===================================================================
+        {
+            "layer_id": "layer_7_cognition_eval",
+            "order": 7,
+            "title_zh": "第 7 层：认知决策、动作意图、政策冲击与实验评估",
+            "title_en": "Layer 7: Cognitive Decisions, Policy Shocks & Evaluation",
+            "subtitle_zh": "定义动作契约（intents）、B1–B13 行为代数或 LLM 混合决策、定时/条件政策冲击（Enact）与反事实评估指标。",
+            "subtitle_en": "Defines typed intents, B1–B13 declarative or LLM-hybrid decisions, scheduled/triggered shocks, and evaluation metrics.",
+            "roots": ["intents", "decisions", "events", "evaluation"],
+            "fields": [
+                _field(
+                    "intents",
+                    "intents",
+                    "动作意图契约表",
+                    "Typed Action Intent Schemas",
+                    "object",
+                    required=False,
+                    default={
+                        "submit_request": {
+                            "intent_type": "submit_request",
+                            "allowed_roles": ["resident", "institution_hub"],
+                            "fields": {"qty": {"type": "int", "min": 1, "required": True}},
+                        }
+                    },
+                    ui_tier="standard",
+                    help_zh="规定每个角色可以提交哪些强类型动作及其 payload 字段约束。",
+                    help_en="Strongly typed action contracts constraining role permissions and payload schemas.",
+                    children=[
+                        _field(
+                            "intents.*.intent_type",
+                            "intent_type",
+                            "意图类型名",
+                            "Intent Type",
+                            "string",
+                            required=True,
+                            default="submit_request",
+                            ui_tier="standard",
+                            help_zh="动作唯一名称（如 seek_care、place_order、withdraw_deposit）。",
+                            help_en="Canonical action intent name.",
+                        ),
+                        _field(
+                            "intents.*.allowed_roles",
+                            "allowed_roles",
+                            "允许提交的角色",
+                            "Allowed Roles",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="仅列表中的角色可合法提交该意图，防止越权操作。",
+                            help_en="Roles permitted to emit this intent type.",
+                        ),
+                        _field(
+                            "intents.*.fields",
+                            "fields",
+                            "载荷字段类型定义",
+                            "Payload Fields Schema",
+                            "object",
+                            required=False,
+                            default={},
+                            ui_tier="standard",
+                            help_zh="定义每个字段的类型、单位、上下界与是否必填。",
+                            help_en="Typed field definitions (type, unit, min, max, required).",
+                        ),
+                        _field(
+                            "intents.*.preconditions",
+                            "preconditions",
+                            "前置条件表达式",
+                            "Precondition SafeExprs",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="提交前必须满足的 SafeExpr 列表。",
+                            help_en="List of SafeExpr guards checked prior to submission.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "decisions",
+                    "decisions",
+                    "认知与行为决策策略",
+                    "Cognitive & Behavioral Decisions",
+                    "object",
+                    required=False,
+                    default={
+                        "resident_decision": {
+                            "decision_id": "resident_decision",
+                            "role": "resident",
+                            "cognitive_mode": "declarative_algebra",
+                            "observation_view": "resident_view",
+                            "allowed_intents": ["submit_request"],
+                            "action_space": {
+                                "generator": "static_list",
+                                "candidates": [
+                                    {"action_id": "participate", "intent_type": "submit_request", "payload": {"qty": 1}, "outcomes": [{"prob": 0.6, "payoff": 10.0}, {"prob": 0.4, "payoff": -2.0}]},
+                                    {"action_id": "wait", "intent_type": "submit_request", "payload": {"qty": 1}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]},
+                                ],
+                            },
+                            "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 2.0, "choice": "logit"},
+                        }
+                    },
+                    ui_tier="standard",
+                    help_zh="将角色与观察视图绑定到纯声明式心理学模型（B1–B13）、快慢双系统或 LLM Oracle。",
+                    help_en="Binds each role and observation view to declarative psychology presets (B1–B13), dual-system policies, or LLM oracles.",
+                    children=[
+                        _field(
+                            "decisions.*.decision_id",
+                            "decision_id",
+                            "决策器 ID",
+                            "Decision ID",
+                            "string",
+                            required=True,
+                            default="default_decision",
+                            ui_tier="standard",
+                            help_zh="决策模块唯一名称。",
+                            help_en="Unique decision module identifier.",
+                        ),
+                        _field(
+                            "decisions.*.role",
+                            "role",
+                            "负责角色",
+                            "Target Role",
+                            "string",
+                            required=False,
+                            default="resident",
+                            ui_tier="standard",
+                            help_zh="执行本决策策略的社会角色。",
+                            help_en="Role governed by this decision policy.",
+                        ),
+                        _field(
+                            "decisions.*.cognitive_mode",
+                            "cognitive_mode",
+                            "认知计算范式",
+                            "Cognitive Mode",
+                            "enum",
+                            required=False,
+                            default="declarative_algebra",
+                            enum=[
+                                "declarative_algebra",
+                                "dual_system",
+                                "system1_heuristic",
+                                "system2_deliberative",
+                                "rule_based",
+                                "prospect_theory",
+                                "llm_oracle",
+                                "replay_tape",
+                            ],
+                            ui_tier="standard",
+                            help_zh="declarative_algebra 零 Python 纯 JSON 心理学算子；dual_system 快慢思考路由；llm_oracle 接入大模型并支持 R1 磁带回放。",
+                            help_en="Decision paradigm: pure declarative behavior algebra, fast/slow dual-system, rule-based, LLM oracle, or tape replay.",
+                        ),
+                        _field(
+                            "decisions.*.observation_view",
+                            "observation_view",
+                            "绑定观测视图",
+                            "Bound Observation View",
+                            "string",
+                            required=False,
+                            default="default_view",
+                            ui_tier="standard",
+                            help_zh="指向 Layer 5 中声明的 view_id。",
+                            help_en="References an observation view from Layer 5.",
+                        ),
+                        _field(
+                            "decisions.*.allowed_intents",
+                            "allowed_intents",
+                            "可输出意图列表",
+                            "Allowed Intents",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="限制本决策器可产出的意图名称集合。",
+                            help_en="Intent types this decision policy may emit.",
+                        ),
+                        _field(
+                            "decisions.*.action_space",
+                            "action_space",
+                            "候选动作空间",
+                            "Candidate Action Space",
+                            "object",
+                            required=False,
+                            default={"generator": "static_list", "candidates": []},
+                            ui_tier="standard",
+                            help_zh="声明离散候选动作列表或参数化生成器。",
+                            help_en="Static or parameterized candidate action generator.",
+                        ),
+                        _field(
+                            "decisions.*.strategy",
+                            "strategy",
+                            "心理学/博弈策略算子树",
+                            "Behavioral Strategy Tree",
+                            "object",
+                            required=False,
+                            default={"op": "preset.expected_utility_logit@1", "temperature": 1.0, "choice": "logit"},
+                            ui_tier="standard",
+                            help_zh="支持直接选用 B1–B13 心理学预设（如前景理论、Level-k、规范从众、EWA 学习）。",
+                            help_en="B1–B13 behavioral preset or custom typed std.* operator tree.",
+                        ),
+                        _field(
+                            "decisions.*.learning",
+                            "learning",
+                            "跨期自适应学习规则",
+                            "Adaptive Learning Transitions",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="在每期末依据成交反馈更新抱负水平、EWA 吸引力或贝叶斯信念。",
+                            help_en="Phase-5 belief, aspiration, or reinforcement learning updates.",
+                        ),
+                        _field(
+                            "decisions.*.enabled",
+                            "enabled",
+                            "是否启用",
+                            "Enabled",
+                            "boolean",
+                            required=False,
+                            default=True,
+                            ui_tier="expert",
+                            help_zh="控制决策器启停。",
+                            help_en="Enables or disables this decision specification.",
+                        ),
+                    ],
+                ),
+                _field(
+                    "events",
+                    "events",
+                    "外生政策冲击与内生触发事件",
+                    "Policy Shocks & Triggered Events",
+                    "array",
+                    required=False,
+                    default=[],
+                    ui_tier="quick",
+                    help_zh="配置定时政策改革（如第 5 天央行加息、医保提标、实名抽签切换）或满足阈值自动触发的应急熔断。",
+                    help_en="Scheduled Enact policy shocks, broadcasts, and condition-triggered circuit breakers.",
+                    children=[
+                        _field(
+                            "events[].event_id",
+                            "event_id",
+                            "事件 ID",
+                            "Event ID",
+                            "string",
+                            required=False,
+                            default="policy_shock_1",
+                            ui_tier="standard",
+                            help_zh="事件唯一标识。",
+                            help_en="Unique event identifier.",
+                        ),
+                        _field(
+                            "events[].kind",
+                            "kind",
+                            "事件触发类型",
+                            "Event Kind",
+                            "enum",
+                            required=True,
+                            default="emit",
+                            enum=["emit", "sample", "trigger_emit"],
+                            ui_tier="standard",
+                            help_zh="emit 定时确定触发；sample 按概率随机采样；trigger_emit 满足 SafeExpr 条件时内生触发。",
+                            help_en="emit (scheduled), sample (stochastic), or trigger_emit (condition-triggered).",
+                        ),
+                        _field(
+                            "events[].topic",
+                            "topic",
+                            "事件主题",
+                            "Event Topic",
+                            "string",
+                            required=True,
+                            default="enact_rule",
+                            ui_tier="standard",
+                            help_zh="常用主题：enact_rule（制度规则切换）、broadcast（公域广播通知）、liquidity_injection（流动性注入）。",
+                            help_en="Topic such as enact_rule, broadcast, or shock_patch.",
+                        ),
+                        _field(
+                            "events[].tick",
+                            "tick",
+                            "触发周期",
+                            "Trigger Tick",
+                            "integer",
+                            required=False,
+                            default=5,
+                            min_val=0,
+                            ui_tier="standard",
+                            help_zh="政策干预生效的逻辑周期编号。",
+                            help_en="Tick at which a scheduled event fires.",
+                        ),
+                        _field(
+                            "events[].condition",
+                            "condition",
+                            "内生触发条件",
+                            "Trigger Condition SafeExpr",
+                            "safe_expr",
+                            required=False,
+                            default="",
+                            ui_tier="expert",
+                            help_zh="kind=trigger_emit 时的布尔条件（如挤兑率超过 30% 自动触发央行托底）。",
+                            help_en="Boolean SafeExpr firing a trigger_emit event.",
+                        ),
+                        _field(
+                            "events[].probability_bp",
+                            "probability_bp",
+                            "触发概率（基点）",
+                            "Probability (bp)",
+                            "integer",
+                            required=False,
+                            default=10000,
+                            min_val=0,
+                            max_val=10000,
+                            ui_tier="expert",
+                            help_zh="kind=sample 时的每期采样概率（10000 = 100%）。",
+                            help_en="Per-tick probability in basis points for sample events.",
+                        ),
+                        _field(
+                            "events[].payload",
+                            "payload",
+                            "事件载荷内容",
+                            "Event Payload",
+                            "object",
+                            required=False,
+                            default={},
+                            ui_tier="standard",
+                            help_zh="包含目标制度新参数、public_state 补丁或广播文本。",
+                            help_en="Rule patch, public_state delta, or broadcast message body.",
+                        ),
+                        _field(
+                            "events[].target_phase",
+                            "target_phase",
+                            "生效阶段索引",
+                            "Target Phase Index",
+                            "integer",
+                            required=False,
+                            default=0,
+                            min_val=0,
+                            max_val=6,
+                            ui_tier="expert",
+                            help_zh="0=Activate（规则生效），1=Observe（消息广播）。",
+                            help_en="Phase index (0=Activate for Enact, 1=Observe for broadcasts).",
+                        ),
+                    ],
+                ),
+                _field(
+                    "evaluation",
+                    "evaluation",
+                    "实验评估指标与反事实对照",
+                    "Evaluation Metrics & Counterfactuals",
+                    "object",
+                    required=False,
+                    default={"metrics": [], "sample_every_ticks": 1, "checkpoints": [], "counterfactuals": [], "hypotheses": []},
+                    ui_tier="standard",
+                    help_zh="配置每期采集的宏观/个体指标、零拷贝分叉检查点与 CRN 反事实对照实验方案。",
+                    help_en="Configures per-tick KPIs, fork checkpoints, hypotheses, and CRN counterfactual experiments.",
+                    children=[
+                        _field(
+                            "evaluation.metrics",
+                            "metrics",
+                            "追踪指标列表",
+                            "Tracked Metrics",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="standard",
+                            help_zh="定义每步自动计算的 SafeExpr 或聚合统计量（均值、基尼系数、P95 等）。",
+                            help_en="Per-tick metric definitions computed over state and ledgers.",
+                            children=[
+                                _field(
+                                    "evaluation.metrics[].metric_id",
+                                    "metric_id",
+                                    "指标 ID",
+                                    "Metric ID",
+                                    "string",
+                                    required=False,
+                                    default="metric_1",
+                                    ui_tier="standard",
+                                    help_zh="指标唯一标识。",
+                                    help_en="Metric identifier.",
+                                ),
+                                _field(
+                                    "evaluation.metrics[].expr",
+                                    "expr",
+                                    "指标公式",
+                                    "Metric SafeExpr",
+                                    "safe_expr",
+                                    required=False,
+                                    default="",
+                                    ui_tier="standard",
+                                    help_zh="用于读取 public_state 或账本余额的 SafeExpr。",
+                                    help_en="SafeExpr reading public state or balances.",
+                                ),
+                                _field(
+                                    "evaluation.metrics[].aggregation",
+                                    "aggregation",
+                                    "横截面聚合函数",
+                                    "Aggregation Operator",
+                                    "enum",
+                                    required=False,
+                                    default="mean",
+                                    enum=["sum", "mean", "min", "max", "gini", "count", "std", "p50", "p95", "custom"],
+                                    ui_tier="standard",
+                                    help_zh="支持求和、均值、基尼系数与分位数统计。",
+                                    help_en="Cross-sectional aggregator (sum, mean, gini, p50, p95, etc.).",
+                                ),
+                            ],
+                        ),
+                        _field(
+                            "evaluation.sample_every_ticks",
+                            "sample_every_ticks",
+                            "采样间隔（步）",
+                            "Sample Every N Ticks",
+                            "integer",
+                            required=False,
+                            default=1,
+                            min_val=1,
+                            ui_tier="expert",
+                            help_zh="每 N 个 Tick 记录一次完整指标快照。",
+                            help_en="Metric sampling frequency in ticks.",
+                        ),
+                        _field(
+                            "evaluation.checkpoints",
+                            "checkpoints",
+                            "零拷贝分叉检查点",
+                            "Zero-Copy Fork Checkpoints",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="指定生成持久化语义快照的 Tick 列表，用于后续秒级反事实分叉。",
+                            help_en="Tick numbers where semantic snapshots are checkpointed for counterfactual forking.",
+                        ),
+                        _field(
+                            "evaluation.counterfactuals",
+                            "counterfactuals",
+                            "CRN 反事实对照实验组",
+                            "CRN Counterfactual Treatments",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="在保持 AddressedRNG 随机耦合不变的前提下，对比不同政策冲击的因果净效应 Δ(t)。",
+                            help_en="Paired counterfactual treatment definitions sharing AddressedRNG coupling.",
+                        ),
+                        _field(
+                            "evaluation.hypotheses",
+                            "hypotheses",
+                            "研究假设清单",
+                            "Research Hypotheses",
+                            "array",
+                            required=False,
+                            default=[],
+                            ui_tier="expert",
+                            help_zh="记录预期因果方向与统计检验阈值。",
+                            help_en="Structured scientific hypotheses validated against simulation outputs.",
+                        ),
+                    ],
+                ),
+            ],
+        },
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 6 Complete Ready-to-Run World Presets (WonderEcon + AGIL A/G/I/L)
+# ---------------------------------------------------------------------------
+
+PRESETS: dict[str, dict[str, Any]] = {
+    # -----------------------------------------------------------------------
+    # Preset 1: WonderEcon 5-Market Macroeconomics (v1.2 Flagship)
+    # -----------------------------------------------------------------------
+    "wonderecon_macro": {
+        "preset_id": "wonderecon_macro",
+        "title_zh": "WonderEcon 五市场宏观经济（央行加息 + 股市/商品/信贷/劳动力）",
+        "title_en": "WonderEcon 5-Market Macroeconomics (Rate Hike + Equity/Goods/Credit/Labor)",
+        "agil_domain": "macro",
+        "difficulty": "expert",
+        "tags": ["WonderEcon", "v1.2", "clock.stages", "K3", "K12", "K13", "K14", "clamp", "macro"],
+        "highlight_kernels": [
+            "std.match.posted_offer@1",
+            "std.auction.uniform_call@1",
+            "std.finance.balance_sheet@1",
+            "std.aggregate.cross_section@1",
+        ],
+        "summary_zh": "完整呈现 v1.2 五市场单周期多阶段宏观闭环：央行定息 → 劳动力挂牌招聘（K12）→ 消费品挂牌交易（K12）→ 股票集合竞价（K3）与银行信贷核算（K13）→ 横截面 GDP/CPI/失业率聚合（K14），第 6 期实施央行 +100bp 加息冲击。",
+        "summary_en": "Flagship SocietyIR v1.2 5-market macroeconomy with intra-tick clock.stages, K12 posted-offer labor & goods markets, K3 equity auction, K13 bank balance sheets, K14 GDP/CPI/unemployment aggregation, Phase-3 clamp bounds, and a Tick-6 +100bp central-bank rate hike.",
+        "form_values": {
+            "ir_version": "1.2",
+            "semantic_profile": {
+                "profile_id": "societyir.strict_conservation.v1",
+                "strict_conservation": True,
+                "allow_oracle": True,
+                "version": "1.2",
+            },
+            "metadata": {
+                "world_id": "wonderecon_five_market_macro_v12",
+                "title": "WonderEcon 五市场宏观经济与央行加息传导实验",
+                "description": "SocietyIR v1.2 五市场宏观仿真：央行货币政策、K12 劳动力与消费品挂牌市场、K3 股票集合竞价、K13 商业银行资产负债表与信贷约束、K14 宏观横截面核算闭环。",
+                "domain": "macro",
+                "version": "1.2.0",
+                "authors": ["SocietyIR Macro Lab"],
+                "tags": ["WonderEcon", "macro", "monetary_policy", "K3", "K12", "K13", "K14", "v1.2"],
+                "root_seed": 20261201,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "deposits": 2, "loans": 2, "goods": 0, "shares": 0},
+                "system_accounts": ["@treasury", "@escrow", "@sink", "@central_bank"],
+            },
+            "clock": {
+                "unit": "month",
+                "total_ticks": 12,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 16,
+                "stages": [
+                    {"stage_id": "monetary_policy", "name": "央行利率与准备金设定", "active_roles": ["central_bank"], "institutions": ["banking_credit_sheet"], "barrier": "strict_commit"},
+                    {"stage_id": "labor_market", "name": "劳动力挂牌招聘与发薪", "active_roles": ["household", "firm"], "institutions": ["labor_posted_market"], "barrier": "strict_commit"},
+                    {"stage_id": "goods_market", "name": "消费品挂牌定价与零售", "active_roles": ["household", "firm"], "institutions": ["goods_posted_market"], "barrier": "strict_commit"},
+                    {"stage_id": "equity_credit", "name": "股票集合竞价与银行信贷清算", "active_roles": ["household", "firm", "commercial_bank"], "institutions": ["equity_call_auction", "banking_credit_sheet"], "barrier": "strict_commit"},
+                    {"stage_id": "macro_accounting", "name": "GDP/CPI/失业率横截面聚合", "active_roles": ["central_bank"], "institutions": ["macro_cross_section"], "barrier": "snapshot_refresh"},
+                ],
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 222,
+                "roles": {
+                    "household": {"role_id": "household", "name": "居民家庭", "quota": 200, "is_hub": False, "initial_balances": {"cash": 180000, "deposits": 250000, "shares": 20}},
+                    "firm": {"role_id": "firm", "name": "实体生产企业", "quota": 18, "is_hub": True, "initial_balances": {"cash": 1200000, "goods": 200, "loans": 300000}},
+                    "commercial_bank": {"role_id": "commercial_bank", "name": "商业银行", "quota": 3, "is_hub": True, "initial_balances": {"cash": 8000000}},
+                    "central_bank": {"role_id": "central_bank", "name": "中央银行", "quota": 1, "is_hub": True, "initial_balances": {"cash": 50000000}},
+                },
+                "persona_pool_binding": {
+                    "enabled": True,
+                    "pool_id": "wonderecon_household_cn_2026",
+                    "source_uri": "societyir/personas/wonderecon_households.jsonl",
+                    "sampling_mode": "stratified_quota",
+                    "role_archetype_map": {"household": "urban_consumer_worker", "firm": "sme_manufacturer"},
+                    "inject_fields": ["age_group", "income_tier", "mpc_bp", "risk_tolerance"],
+                },
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+                "goods": {"name": "goods", "kind": "count", "unit": "good_unit", "scale": 0, "min_value": 0},
+                "shares": {"name": "shares", "kind": "count", "unit": "share", "scale": 0, "min_value": 0},
+                "bp": {"name": "bp", "kind": "bp", "unit": "bp", "scale": 0, "min_value": 0, "max_value": 10000},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False, "initial_balances": {"@treasury": 10000000, "@central_bank": 50000000}},
+                "deposits": {"name": "deposits", "asset": "deposits", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False, "initial_balances": {"@central_bank": 0}},
+                "loans": {"name": "loans", "asset": "loans", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": True, "initial_balances": {"@central_bank": 0}},
+                "goods": {"name": "goods", "asset": "goods", "kind": "CONSERVED", "unit": "good_unit", "scale": 0, "allow_negative": False, "decay_bp": 500},
+                "shares": {"name": "shares", "asset": "shares", "kind": "CONSERVED", "unit": "share", "scale": 0, "allow_negative": False},
+            },
+            "public_state": {
+                "policy_rate_bp": 300,
+                "reserve_ratio_bp": 1000,
+                "cpi_index_bp": 10000,
+                "nominal_gdp_cent": 0,
+                "unemployment_rate_bp": 450,
+                "equity_ref_price": 10000,
+                "avg_goods_price": 5000,
+                "avg_wage_cent": 65000,
+            },
+            "communication": {
+                "default_delay": 0,
+                "exposure_funnel": {"max_delay_ticks": 2, "default_attention_slots": 6, "default_confidence_bound_bp": 8000, "default_trust_bp": 8500},
+                "layers": {
+                    "pboc_bulletins": {"layer_id": "pboc_bulletins", "generator": "broadcast", "representation": "IMPLICIT_DESCRIPTOR", "directed": True, "source_roles": ["central_bank"], "p_deliver_bp": 10000, "delay_ticks": 0},
+                    "household_network": {"layer_id": "household_network", "generator": "watts_strogatz_small_world", "representation": "CSR_STATIC", "directed": False, "params": {"k": 6, "p_rewire": 0.12}, "p_deliver_bp": 9500, "delay_ticks": 0},
+                },
+            },
+            "observations": {
+                "household_view": {"view_id": "household_view", "role": "household", "public_fields": ["policy_rate_bp", "cpi_index_bp", "unemployment_rate_bp", "avg_goods_price", "avg_wage_cent", "equity_ref_price"], "self_fields": ["income_tier", "mpc_bp"], "ledgers": ["cash", "deposits", "shares"], "layers": ["pboc_bulletins", "household_network"]},
+                "firm_view": {"view_id": "firm_view", "role": "firm", "public_fields": ["policy_rate_bp", "cpi_index_bp", "avg_goods_price", "avg_wage_cent"], "ledgers": ["cash", "goods", "loans"], "layers": ["pboc_bulletins"]},
+                "bank_view": {"view_id": "bank_view", "role": "commercial_bank", "public_fields": ["policy_rate_bp", "reserve_ratio_bp", "nominal_gdp_cent"], "ledgers": ["cash", "deposits", "loans"], "layers": ["pboc_bulletins"]},
+                "cb_view": {"view_id": "cb_view", "role": "central_bank", "public_fields": ["policy_rate_bp", "reserve_ratio_bp", "cpi_index_bp", "nominal_gdp_cent", "unemployment_rate_bp"], "ledgers": ["cash"], "layers": ["pboc_bulletins"]},
+            },
+            "intents": {
+                "post_labor_offer": {"intent_type": "post_labor_offer", "allowed_roles": ["firm"], "fields": {"wage_cent": {"type": "int", "min": 1000, "required": True}, "slots": {"type": "int", "min": 1, "required": True}}},
+                "apply_labor": {"intent_type": "apply_labor", "allowed_roles": ["household"], "fields": {"min_wage_cent": {"type": "int", "min": 0, "required": True}, "qty": {"type": "int", "min": 1, "required": True}}},
+                "post_goods_offer": {"intent_type": "post_goods_offer", "allowed_roles": ["firm"], "fields": {"price_cent": {"type": "int", "min": 100, "required": True}, "qty": {"type": "int", "min": 1, "required": True}}},
+                "buy_goods": {"intent_type": "buy_goods", "allowed_roles": ["household"], "fields": {"max_price_cent": {"type": "int", "min": 100, "required": True}, "qty": {"type": "int", "min": 1, "required": True}}},
+                "trade_equity": {"intent_type": "trade_equity", "allowed_roles": ["household", "firm"], "fields": {"side": {"type": "str", "required": True}, "price_cent": {"type": "int", "min": 1, "required": True}, "qty": {"type": "int", "min": 1, "required": True}}},
+                "credit_action": {"intent_type": "credit_action", "allowed_roles": ["household", "firm", "commercial_bank", "central_bank"], "fields": {"op": {"type": "str", "required": True}, "amount_cent": {"type": "int", "min": 0, "required": True}}},
+            },
+            "decisions": {
+                "household_macro_decision": {
+                    "decision_id": "household_macro_decision",
+                    "role": "household",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "household_view",
+                    "allowed_intents": ["apply_labor", "buy_goods", "trade_equity", "credit_action"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "consume_normal", "intent_type": "buy_goods", "payload": {"max_price_cent": 5500, "qty": 3}, "outcomes": [{"prob": 0.8, "payoff": 14.0}, {"prob": 0.2, "payoff": -2.0}]},
+                            {"action_id": "save_defensive", "intent_type": "credit_action", "payload": {"op": "deposit", "amount_cent": 15000}, "outcomes": [{"prob": 1.0, "payoff": 8.5}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.prospect_theory@1", "loss_aversion": 2.15, "temperature": 2.5, "choice": "logit"},
+                },
+                "firm_macro_decision": {
+                    "decision_id": "firm_macro_decision",
+                    "role": "firm",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "firm_view",
+                    "allowed_intents": ["post_labor_offer", "post_goods_offer", "credit_action"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "expand_output", "intent_type": "post_goods_offer", "payload": {"price_cent": 5100, "qty": 35}, "outcomes": [{"prob": 0.7, "payoff": 24.0}, {"prob": 0.3, "payoff": -6.0}]},
+                            {"action_id": "hold_inventory", "intent_type": "post_goods_offer", "payload": {"price_cent": 5400, "qty": 20}, "outcomes": [{"prob": 0.85, "payoff": 14.0}, {"prob": 0.15, "payoff": -1.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 3.0, "choice": "logit"},
+                },
+            },
+            "constraints": {
+                "hard": [
+                    {
+                        "id": "clamp_equity_price_band",
+                        "kind": "hard",
+                        "expr": "intent.price_cent >= mul_bp(public.equity_ref_price, 9000) and intent.price_cent <= mul_bp(public.equity_ref_price, 11000)",
+                        "on_violation": "clamp",
+                        "clamp_field": "price_cent",
+                        "clamp_min_expr": "mul_bp(public.equity_ref_price, 9000)",
+                        "clamp_max_expr": "mul_bp(public.equity_ref_price, 11000)",
+                        "intent_types": ["trade_equity"],
+                    },
+                    {
+                        "id": "clamp_goods_affordability",
+                        "kind": "hard",
+                        "expr": "intent.qty * intent.max_price_cent <= balances.cash",
+                        "on_violation": "clamp",
+                        "clamp_field": "qty",
+                        "clamp_min_expr": "0",
+                        "clamp_max_expr": "balances.cash // max(1, intent.max_price_cent)",
+                        "intent_types": ["buy_goods"],
+                    },
+                ],
+                "soft": [],
+                "meta_rules": [],
+            },
+            "institutions": {
+                "labor_posted_market": {
+                    "institution_id": "labor_posted_market",
+                    "version": 1,
+                    "kernel": "std.match.posted_offer@1",
+                    "stage_id": "labor_market",
+                    "intent_types": ["post_labor_offer", "apply_labor"],
+                    "resource_scope": ["cash"],
+                    "params": {"cash_asset": "cash", "visit_order": "addressed_rng", "allow_partial_fill": False},
+                },
+                "goods_posted_market": {
+                    "institution_id": "goods_posted_market",
+                    "version": 1,
+                    "kernel": "std.match.posted_offer@1",
+                    "stage_id": "goods_market",
+                    "intent_types": ["post_goods_offer", "buy_goods"],
+                    "resource_scope": ["cash", "goods"],
+                    "params": {"cash_asset": "cash", "good_asset": "goods", "visit_order": "lowest_price_first", "tax_bp": 500, "tax_account": "@treasury"},
+                },
+                "equity_call_auction": {
+                    "institution_id": "equity_call_auction",
+                    "version": 1,
+                    "kernel": "std.auction.uniform_call@1",
+                    "stage_id": "equity_credit",
+                    "intent_types": ["trade_equity"],
+                    "resource_scope": ["cash", "shares"],
+                    "params": {"cash_asset": "cash", "security_asset": "shares", "price_band_bp": 1000, "tick_size": 10},
+                },
+                "banking_credit_sheet": {
+                    "institution_id": "banking_credit_sheet",
+                    "version": 1,
+                    "kernel": "std.finance.balance_sheet@1",
+                    "stage_id": "equity_credit",
+                    "intent_types": ["credit_action"],
+                    "resource_scope": ["cash", "deposits", "loans"],
+                    "params": {"cash_asset": "cash", "deposit_asset": "deposits", "loan_asset": "loans", "policy_rate_bp": 300, "reserve_ratio_bp": 1000, "backstop_account": "@central_bank"},
+                },
+                "macro_cross_section": {
+                    "institution_id": "macro_cross_section",
+                    "version": 1,
+                    "kernel": "std.aggregate.cross_section@1",
+                    "stage_id": "macro_accounting",
+                    "intent_types": [],
+                    "resource_scope": ["cash", "goods"],
+                    "params": {
+                        "write_public_state": True,
+                        "aggregations": ["nominal_gdp_cent", "cpi_index_bp", "unemployment_rate_bp", "wealth_gini_bp"],
+                    },
+                },
+            },
+            "events": [
+                {
+                    "event_id": "tick6_pboc_rate_hike_100bp",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 6,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "banking_credit_sheet",
+                        "version": 2,
+                        "params": {"policy_rate_bp": 400, "reserve_ratio_bp": 1100},
+                        "public_state": {"policy_rate_bp": 400, "reserve_ratio_bp": 1100},
+                    },
+                },
+                {
+                    "event_id": "tick6_pboc_hike_bulletin",
+                    "kind": "emit",
+                    "topic": "broadcast",
+                    "tick": 6,
+                    "target_phase": 1,
+                    "payload": {"sender_id": "@central_bank", "layer_id": "pboc_bulletins", "notice": "Central Bank raises policy rate by +100bp (3.00% -> 4.00%) to anchor inflation expectations."},
+                },
+            ],
+            "settlement": {
+                "mode": "double_entry_strict",
+                "clearing_order": ["labor_posted_market", "goods_posted_market", "equity_call_auction", "banking_credit_sheet", "macro_cross_section"],
+                "default_treasury_account": "@treasury",
+                "default_escrow_account": "@escrow",
+                "default_sink_account": "@sink",
+                "fail_on_invariant_violation": True,
+                "atomic": True,
+            },
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_goods_nonneg", "kind": "nonnegative", "asset": "goods", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_shares_balanced", "kind": "balanced_journal", "asset": "shares", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "policy_rate_bp", "expr": "public.policy_rate_bp", "aggregation": "custom"},
+                    {"metric_id": "cpi_index_bp", "expr": "public.cpi_index_bp", "aggregation": "custom"},
+                    {"metric_id": "nominal_gdp_cent", "expr": "public.nominal_gdp_cent", "aggregation": "custom"},
+                    {"metric_id": "unemployment_rate_bp", "expr": "public.unemployment_rate_bp", "aggregation": "custom"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [5, 11],
+                "counterfactuals": [
+                    {"id": "cf_hold_rates", "fork_tick": 5, "description": "维持 300bp 基准利率不变（对照第 6 期 +100bp 加息组）"}
+                ],
+            },
+        },
+    },
+    # -----------------------------------------------------------------------
+    # Preset 2: Medical Insurance Reform & Tiered Care (AGIL-G)
+    # -----------------------------------------------------------------------
+    "medical_insurance": {
+        "preset_id": "medical_insurance",
+        "title_zh": "医保门诊改革与分级诊疗（AGIL-G）",
+        "title_en": "Medical Insurance Reform & Tiered Care (AGIL-G)",
+        "agil_domain": "G",
+        "difficulty": "standard",
+        "tags": ["AGIL-G", "healthcare", "K2", "K1", "sequential_combinator", "Enact"],
+        "highlight_kernels": ["std.allocate.capacity@1", "std.formula_budgeted@1"],
+        "summary_zh": "高/中/低收入分层居民在社区卫生院与三甲医院之间选择就医：串联 GroupBy(K2 医院分诊号源) → K1 医保基金池报销核算，第 5 天通过 Enact 政策将报销比例由 70% 提升至 80%。",
+        "summary_en": "Stratified urban/rural residents choose between clinics and tertiary hospitals under sequential GroupBy(K2 capacity) -> K1 budgeted reimbursement with a Day-5 70%->80% reform.",
+        "form_values": {
+            "ir_version": "1.1",
+            "semantic_profile": {"profile_id": "societyir.strict_conservation.v1", "strict_conservation": True, "allow_oracle": True, "version": "1.1"},
+            "metadata": {
+                "world_id": "preset_medical_insurance_tiered_v1",
+                "title": "医保门诊改革与分级诊疗仿真实验（AGIL-G）",
+                "description": "评估医保报销比例提升（70% -> 80%）对不同收入阶层就医分流、三甲医院挤兑率与医保基金池可持续性的净因果效应。",
+                "domain": "G",
+                "version": "1.1.0",
+                "authors": ["SocietyIR Research Group"],
+                "tags": ["AGIL-G", "medical_insurance", "K2", "K1", "CRN"],
+                "root_seed": 202602,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "hospital_slots": 0},
+                "system_accounts": ["@treasury", "@sink", "@nhsa"],
+            },
+            "clock": {
+                "unit": "day",
+                "total_ticks": 10,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 8,
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 120,
+                "roles": {
+                    "urban_high": {"role_id": "urban_high", "name": "城镇高收入居民", "quota": 30, "is_hub": False, "initial_balances": {"cash": 220000}},
+                    "urban_mid": {"role_id": "urban_mid", "name": "城镇中等收入居民", "quota": 48, "is_hub": False, "initial_balances": {"cash": 80000}},
+                    "rural_low": {"role_id": "rural_low", "name": "县域低收入居民", "quota": 42, "is_hub": False, "initial_balances": {"cash": 32000}},
+                },
+                "strata": [
+                    {"name": "urban_high", "role": "urban_high", "prefix": "uh", "weight": 30, "attributes": {"severity_bp": 5200, "rem_deductible_cent": 2000, "rem_cap_cent": 500000}},
+                    {"name": "urban_mid", "role": "urban_mid", "prefix": "um", "weight": 48, "attributes": {"severity_bp": 5500, "rem_deductible_cent": 2000, "rem_cap_cent": 500000}},
+                    {"name": "rural_low", "role": "rural_low", "prefix": "rl", "weight": 42, "attributes": {"severity_bp": 6000, "rem_deductible_cent": 2000, "rem_cap_cent": 500000}},
+                ],
+                "initial_balances": {"cash": 80000},
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+                "slot": {"name": "slot", "kind": "count", "unit": "slot", "scale": 0, "min_value": 0},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False, "initial_balances": {"@treasury": 0, "insurance_pool": 12000000}},
+                "hospital_slots": {"name": "hospital_slots", "asset": "slot", "kind": "CAPACITATED", "unit": "slot", "capacity": 45, "reset_each_tick": True},
+            },
+            "public_state": {"reimbursement_rate_bp": 7000, "copay_rate": 0.3, "tertiary_fee_cent": 18000, "clinic_fee_cent": 8000},
+            "communication": {
+                "default_delay": 0,
+                "exposure_funnel": {"max_delay_ticks": 3, "default_attention_slots": 5, "default_confidence_bound_bp": 8000, "default_trust_bp": 8500},
+                "layers": {
+                    "nhsa_policy_notices": {"layer_id": "nhsa_policy_notices", "generator": "broadcast", "representation": "IMPLICIT_DESCRIPTOR", "directed": True, "p_deliver_bp": 10000, "delay_ticks": 0},
+                    "neighborhood_cliques": {"layer_id": "neighborhood_cliques", "generator": "cliques", "representation": "GROUP_MAILBOX", "directed": False, "params": {"group_size": 4}, "p_deliver_bp": 9600, "delay_ticks": 0},
+                },
+            },
+            "observations": {
+                "resident_care_view": {"view_id": "resident_care_view", "roles": ["urban_high", "urban_mid", "rural_low"], "public_fields": ["reimbursement_rate_bp", "copay_rate", "tertiary_fee_cent", "clinic_fee_cent"], "self_fields": ["severity_bp", "rem_deductible_cent"], "ledgers": ["cash"], "layers": ["nhsa_policy_notices", "neighborhood_cliques"]},
+            },
+            "intents": {
+                "seek_care": {
+                    "intent_type": "seek_care",
+                    "allowed_roles": ["urban_high", "urban_mid", "rural_low"],
+                    "fields": {
+                        "provider_id": {"type": "str", "required": True},
+                        "bill_cent": {"type": "int", "min": 1, "required": True},
+                        "qty": {"type": "int", "min": 1, "required": True},
+                        "severity_bp": {"type": "int", "min": 0, "max": 10000, "required": True},
+                    },
+                },
+            },
+            "decisions": {
+                "urban_high_care": {
+                    "decision_id": "urban_high_care",
+                    "role": "urban_high",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "resident_care_view",
+                    "allowed_intents": ["seek_care"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "visit_tertiary", "intent_type": "seek_care", "payload": {"provider_id": "hosp_tier3", "bill_cent": 18000, "qty": 1, "severity_bp": 5600}, "outcomes": [{"prob": 0.75, "payoff": 42.0}, {"prob": 0.25, "payoff": -8.0}]},
+                            {"action_id": "visit_clinic", "intent_type": "seek_care", "payload": {"provider_id": "clinic_tier1", "bill_cent": 8000, "qty": 1, "severity_bp": 5000}, "outcomes": [{"prob": 0.92, "payoff": 24.0}, {"prob": 0.08, "payoff": -2.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 8.0, "choice": "logit"},
+                },
+                "urban_mid_care": {
+                    "decision_id": "urban_mid_care",
+                    "role": "urban_mid",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "resident_care_view",
+                    "allowed_intents": ["seek_care"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "visit_tertiary", "intent_type": "seek_care", "payload": {"provider_id": "hosp_tier3", "bill_cent": 18000, "qty": 1, "severity_bp": 5800}, "outcomes": [{"prob": 0.65, "payoff": 30.0}, {"prob": 0.35, "payoff": -12.0}]},
+                            {"action_id": "visit_clinic", "intent_type": "seek_care", "payload": {"provider_id": "clinic_tier1", "bill_cent": 8000, "qty": 1, "severity_bp": 5200}, "outcomes": [{"prob": 0.92, "payoff": 28.0}, {"prob": 0.08, "payoff": -3.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 6.0, "choice": "logit"},
+                },
+                "rural_low_care": {
+                    "decision_id": "rural_low_care",
+                    "role": "rural_low",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "resident_care_view",
+                    "allowed_intents": ["seek_care"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "visit_clinic", "intent_type": "seek_care", "payload": {"provider_id": "clinic_tier1", "bill_cent": 8000, "qty": 1, "severity_bp": 6000}, "outcomes": [{"prob": 0.90, "payoff": 32.0}, {"prob": 0.10, "payoff": -4.0}]},
+                            {"action_id": "visit_tertiary", "intent_type": "seek_care", "payload": {"provider_id": "hosp_tier3", "bill_cent": 18000, "qty": 1, "severity_bp": 6200}, "outcomes": [{"prob": 0.55, "payoff": 24.0}, {"prob": 0.45, "payoff": -18.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.prospect_theory@1", "loss_aversion": 2.35, "temperature": 6.0, "choice": "logit"},
+                },
+            },
+            "institutions": {
+                "medical_care_pipeline": {
+                    "institution_id": "medical_care_pipeline",
+                    "version": 1,
+                    "intent_types": ["seek_care"],
+                    "combinator": {
+                        "op": "sequential",
+                        "adapter": "allocated_only",
+                        "steps": [
+                            {"combinator": {"op": "groupby", "key": "provider_id", "inner": "std.allocate.capacity@1"}},
+                            {"kernel": "std.formula_budgeted@1"},
+                        ],
+                    },
+                    "resource_scope": ["cash", "hospital_slots"],
+                    "params": {
+                        "k1": {"method": "seeded_lottery", "score_field": "severity_bp", "allow_partial": False, "capacity": 15, "per_group": {"hosp_tier3": {"capacity": 18}, "clinic_tier1": {"capacity": 27}}},
+                        "k2": {"mode": "medical_reimbursement", "asset": "cash", "fund_account": "insurance_pool", "treasury_account": "@treasury", "default_deductible_cent": 2000, "default_copay_bp": 3000, "default_annual_cap_cent": 500000, "insolvency_policy": "PRO_RATA_HAIRCUT"},
+                    },
+                }
+            },
+            "events": [
+                {
+                    "event_id": "day5_nhsa_reimbursement_reform",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 5,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "medical_care_pipeline",
+                        "version": 2,
+                        "params": {"k2": {"default_copay_bp": 2000}},
+                        "public_state": {"reimbursement_rate_bp": 8000, "copay_rate": 0.2},
+                    },
+                }
+            ],
+            "settlement": {"mode": "double_entry_strict", "clearing_order": ["medical_care_pipeline"], "default_treasury_account": "@treasury", "default_sink_account": "@sink", "fail_on_invariant_violation": True, "atomic": True},
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "insurance_pool_balance", "expr": "balances.cash.insurance_pool", "aggregation": "custom"},
+                    {"metric_id": "reimbursement_rate_bp", "expr": "public.reimbursement_rate_bp", "aggregation": "custom"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [4],
+            },
+        },
+    },
+    # -----------------------------------------------------------------------
+    # Preset 3: Xiaohongshu Viral Feed & Recommendation (AGIL-L)
+    # -----------------------------------------------------------------------
+    "xiaohongshu_feed": {
+        "preset_id": "xiaohongshu_feed",
+        "title_zh": "小红书爆款传播与算法推荐（AGIL-L）",
+        "title_en": "Xiaohongshu Viral Feed & Algorithmic Recommendation (AGIL-L)",
+        "agil_domain": "L",
+        "difficulty": "standard",
+        "tags": ["AGIL-L", "xiaohongshu", "K6", "K8", "viral_pool", "multiplex"],
+        "highlight_kernels": ["std.rank.feed_exposure@1", "std.flow.contagion@1"],
+        "summary_zh": "模拟小红书种草生态中的本地白领、KOL 博主、大学生与水军：通过 3 层关注/兴趣/算法多图网络、K6 阶梯流量池推荐排序与 K8 话题种草传染，测试地域标签加权算法 A/B 切换。",
+        "summary_en": "Models Xiaohongshu creators, local professionals, students, and astroturfers across a 3-layer multiplex graph with K6 feed ranking, viral traffic-pool promotion, and K8 contagion.",
+        "form_values": {
+            "ir_version": "1.1",
+            "semantic_profile": {"profile_id": "societyir.strict_conservation.v1", "strict_conservation": True, "allow_oracle": True, "version": "1.1"},
+            "metadata": {
+                "world_id": "preset_xiaohongshu_viral_feed_v1",
+                "title": "小红书爆款种草传播与算法推荐流量池实验（AGIL-L）",
+                "description": "基于 K6 纯整数基点信息流排序与 K8 话题传染，研究平台提高本地地域标签权重对爆款长尾分布与水军刷量的抑制作用。",
+                "domain": "L",
+                "version": "1.1.0",
+                "authors": ["SocietyIR Benchmark Suite"],
+                "tags": ["AGIL-L", "K6", "K8", "xiaohongshu", "feed_ranking"],
+                "root_seed": 202603,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "exposure_count": 0},
+                "system_accounts": ["@treasury", "@sink"],
+            },
+            "clock": {
+                "unit": "hour",
+                "total_ticks": 10,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 8,
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 80,
+                "roles": {
+                    "lifestyle_kol": {"role_id": "lifestyle_kol", "name": "生活方式种草 KOL", "quota": 8, "is_hub": True, "initial_balances": {"cash": 100000}},
+                    "local_white_collar": {"role_id": "local_white_collar", "name": "本地年轻白领", "quota": 36, "is_hub": False, "initial_balances": {"cash": 50000}},
+                    "trend_student": {"role_id": "trend_student", "name": "追潮大学生", "quota": 24, "is_hub": False, "initial_balances": {"cash": 20000}},
+                    "marketing_seed": {"role_id": "marketing_seed", "name": "商业种草水军", "quota": 12, "is_hub": False, "initial_balances": {"cash": 30000}},
+                },
+                "strata": [
+                    {"name": "kol", "role": "lifestyle_kol", "prefix": "kol", "weight": 8, "attributes": {"adopted": True, "geo_tag": "shenzhen", "attention_slots": 9}},
+                    {"name": "white_collar", "role": "local_white_collar", "prefix": "wc", "weight": 36, "attributes": {"adopted": False, "geo_tag": "shenzhen", "attention_slots": 6}},
+                    {"name": "student", "role": "trend_student", "prefix": "stu", "weight": 24, "attributes": {"adopted": False, "geo_tag": "guangzhou", "attention_slots": 8}},
+                    {"name": "seed", "role": "marketing_seed", "prefix": "seed", "weight": 12, "attributes": {"adopted": True, "geo_tag": "remote", "attention_slots": 7}},
+                ],
+                "initial_balances": {"cash": 40000},
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+                "exposure": {"name": "exposure", "kind": "count", "unit": "exposure", "scale": 0, "min_value": 0},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False},
+                "feed_impressions": {"name": "feed_impressions", "asset": "exposure", "kind": "MONOTONIC_COUNTER", "unit": "exposure", "allow_negative": False},
+            },
+            "public_state": {"geo_boost_bp": 1500, "viral_threshold_likes": 12, "adopted_fraction_bp": 2500, "topic_heat_norm": 0.25},
+            "communication": {
+                "default_delay": 0,
+                "exposure_funnel": {"max_delay_ticks": 3, "default_attention_slots": 6, "default_confidence_bound_bp": 7500, "default_trust_bp": 7800},
+                "layers": {
+                    "kol_follower_graph": {"layer_id": "kol_follower_graph", "generator": "power_law_hub", "representation": "CSR_STATIC", "directed": True, "params": {"hub_count": 8, "avg_degree": 6}, "p_deliver_bp": 9500, "delay_ticks": 0},
+                    "interest_circles": {"layer_id": "interest_circles", "generator": "sbm_community", "representation": "CSR_STATIC", "directed": False, "params": {"num_communities": 4, "p_in": 0.35, "p_out": 0.04}, "p_deliver_bp": 9200, "delay_ticks": 0},
+                    "algo_feed_exposure": {"layer_id": "algo_feed_exposure", "generator": "dynamic_rank_exposure", "representation": "EPHEMERAL_TICK", "directed": True, "p_deliver_bp": 9000, "delay_ticks": 0},
+                },
+            },
+            "observations": {
+                "feed_user_view": {"view_id": "feed_user_view", "roles": ["lifestyle_kol", "local_white_collar", "trend_student", "marketing_seed"], "public_fields": ["geo_boost_bp", "adopted_fraction_bp", "topic_heat_norm"], "self_fields": ["adopted", "geo_tag"], "layers": ["kol_follower_graph", "interest_circles", "algo_feed_exposure"]},
+            },
+            "intents": {
+                "publish_note": {
+                    "intent_type": "publish_note",
+                    "allowed_roles": ["lifestyle_kol", "local_white_collar", "trend_student", "marketing_seed"],
+                    "fields": {"quality_bp": {"type": "int", "min": 0, "max": 10000, "required": True}, "geo_match_bp": {"type": "int", "min": 0, "max": 10000, "required": True}},
+                },
+                "engage_pulse": {"intent_type": "engage_pulse", "allowed_roles": ["lifestyle_kol", "local_white_collar", "trend_student", "marketing_seed"]},
+            },
+            "decisions": {
+                "creator_publish_decision": {
+                    "decision_id": "creator_publish_decision",
+                    "role": "lifestyle_kol",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "feed_user_view",
+                    "allowed_intents": ["publish_note"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "deep_local_guide", "intent_type": "publish_note", "payload": {"quality_bp": 8800, "geo_match_bp": 9500}, "outcomes": [{"prob": 0.75, "payoff": 30.0}, {"prob": 0.25, "payoff": 4.0}]},
+                            {"action_id": "quick_trend_post", "intent_type": "publish_note", "payload": {"quality_bp": 6200, "geo_match_bp": 4500}, "outcomes": [{"prob": 0.55, "payoff": 18.0}, {"prob": 0.45, "payoff": 2.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 5.0, "choice": "logit"},
+                },
+                "audience_engage_decision": {
+                    "decision_id": "audience_engage_decision",
+                    "roles": ["local_white_collar", "trend_student", "marketing_seed"],
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "feed_user_view",
+                    "allowed_intents": ["publish_note"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "repost_seed", "intent_type": "publish_note", "payload": {"quality_bp": 6500, "geo_match_bp": 8000}, "features": {"public_expression": 0.85}},
+                            {"action_id": "lurk_only", "intent_type": "publish_note", "payload": {"quality_bp": 2000, "geo_match_bp": 2000}, "features": {"public_expression": 0.15}},
+                        ],
+                    },
+                    "strategy": {
+                        "op": "preset.social_conformity@1",
+                        "mechanism": "normative_conformity",
+                        "private_belief": 0.45,
+                        "observed_majority_expr": "public.topic_heat_norm",
+                        "conformity_weight": 2.0,
+                        "authenticity_weight": 0.8,
+                        "choice": "logit",
+                        "temperature": 1.5,
+                    },
+                },
+            },
+            "institutions": {
+                "xhs_feed_ranker": {
+                    "institution_id": "xhs_feed_ranker",
+                    "version": 1,
+                    "kernel": "std.rank.feed_exposure@1",
+                    "intent_types": ["publish_note"],
+                    "resource_scope": ["feed_impressions"],
+                    "params": {"feed_slots": 6, "weights_bp": {"quality_bp": 6000, "geo_match_bp": 4000}, "layer_id": "algo_feed_exposure"},
+                },
+                "topic_viral_contagion": {
+                    "institution_id": "topic_viral_contagion",
+                    "version": 1,
+                    "kernel": "std.flow.contagion@1",
+                    "intent_types": ["engage_pulse"],
+                    "resource_scope": [],
+                    "params": {"layer_id": "interest_circles", "state_field": "adopted", "threshold_count": 2, "public_fraction_key": "adopted_fraction_bp"},
+                },
+            },
+            "events": [
+                {
+                    "event_id": "tick4_boost_local_geo_weight",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 4,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "xhs_feed_ranker",
+                        "version": 2,
+                        "params": {"weights_bp": {"quality_bp": 4000, "geo_match_bp": 6000}},
+                        "public_state": {"geo_boost_bp": 3500},
+                    },
+                }
+            ],
+            "settlement": {"mode": "double_entry_strict", "clearing_order": ["xhs_feed_ranker", "topic_viral_contagion"], "fail_on_invariant_violation": True, "atomic": True},
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "adopted_fraction_bp", "expr": "public.adopted_fraction_bp", "aggregation": "custom"},
+                    {"metric_id": "geo_boost_bp", "expr": "public.geo_boost_bp", "aggregation": "custom"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [3],
+            },
+        },
+    },
+    # -----------------------------------------------------------------------
+    # Preset 4: Commercial Bank Liquidity Run & Central Bank Backstop (AGIL-A, v1.2)
+    # -----------------------------------------------------------------------
+    "bank_run_panic": {
+        "preset_id": "bank_run_panic",
+        "title_zh": "商业银行流动性挤兑与央行托底（AGIL-A）",
+        "title_en": "Commercial Bank Liquidity Run & Central Bank Backstop (AGIL-A)",
+        "agil_domain": "A",
+        "difficulty": "standard",
+        "tags": ["AGIL-A", "bank_run", "v1.2", "K8", "K13", "K14", "clamp", "backstop"],
+        "highlight_kernels": ["std.flow.contagion@1", "std.finance.balance_sheet@1", "std.aggregate.cross_section@1"],
+        "summary_zh": "储户在社交社区与财经媒体枢纽间经历恐慌复杂传染（K8），触发集中取现队列并冲击商业银行资产负债表准备金（K13）；使用 Phase-3 clamp 限制取现不超余额，第 6 步央行注入再贷款托底并全网广播存款保障。",
+        "summary_en": "Models panic contagion (K8) driving depositor withdrawals against commercial bank reserves (K13) with v1.2 Phase-3 withdrawal clamping, K14 systemic run-rate tracking, and a Tick-6 central-bank backstop.",
+        "form_values": {
+            "ir_version": "1.2",
+            "semantic_profile": {"profile_id": "societyir.strict_conservation.v1", "strict_conservation": True, "allow_oracle": True, "version": "1.2"},
+            "metadata": {
+                "world_id": "preset_bank_run_central_bank_backstop_v12",
+                "title": "商业银行流动性挤兑与央行紧急托底反事实实验（AGIL-A）",
+                "description": "复现 SVB 式储户社交恐慌传染与商业银行准备金耗竭，通过 v1.2 clock.stages、K13 资产负债表核与第 6 步央行流动性注入对比托底时机的系统性稳态效应。",
+                "domain": "A",
+                "version": "1.2.0",
+                "authors": ["SocietyIR Finance Lab"],
+                "tags": ["AGIL-A", "bank_run", "K8", "K13", "K14", "clamp", "v1.2"],
+                "root_seed": 202604,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "deposits": 2},
+                "system_accounts": ["@central_bank", "@deposit_insurance", "@sink"],
+            },
+            "clock": {
+                "unit": "day",
+                "total_ticks": 12,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 12,
+                "stages": [
+                    {"stage_id": "rumor_propagation", "name": "恐慌情绪网络传播", "active_roles": ["institutional_depositor", "sme_depositor", "retail_depositor"], "institutions": ["panic_contagion"], "barrier": "strict_commit"},
+                    {"stage_id": "depositor_withdrawal", "name": "柜面与网银集中取现清算", "active_roles": ["institutional_depositor", "sme_depositor", "retail_depositor", "regional_bank"], "institutions": ["bank_liquidity_sheet"], "barrier": "strict_commit"},
+                    {"stage_id": "solvency_audit", "name": "全行挤兑率与流动性覆盖审计", "active_roles": ["regional_bank"], "institutions": ["run_rate_aggregator"], "barrier": "snapshot_refresh"},
+                ],
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 151,
+                "roles": {
+                    "institutional_depositor": {"role_id": "institutional_depositor", "name": "机构大额储户", "quota": 10, "is_hub": True, "initial_balances": {"cash": 200000, "deposits": 2500000}},
+                    "sme_depositor": {"role_id": "sme_depositor", "name": "小微企业储户", "quota": 40, "is_hub": False, "initial_balances": {"cash": 80000, "deposits": 600000}},
+                    "retail_depositor": {"role_id": "retail_depositor", "name": "城镇居民储户", "quota": 100, "is_hub": False, "initial_balances": {"cash": 30000, "deposits": 150000}},
+                    "regional_bank": {"role_id": "regional_bank", "name": "区域商业银行", "quota": 1, "is_hub": True, "initial_balances": {"cash": 18000000}},
+                },
+                "persona_pool_binding": {
+                    "enabled": True,
+                    "pool_id": "agil_fin_depositors_2026",
+                    "source_uri": "societyir/personas/fin_depositors.jsonl",
+                    "sampling_mode": "stratified_quota",
+                    "role_archetype_map": {"retail_depositor": "conservative_household_saver", "sme_depositor": "cashflow_sensitive_owner"},
+                    "inject_fields": ["risk_tolerance", "loss_sensitivity", "authority_trust"],
+                },
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+                "deposits": {"name": "deposits", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False, "initial_balances": {"@central_bank": 100000000, "@deposit_insurance": 50000000}},
+                "deposits": {"name": "deposits", "asset": "deposits", "kind": "CONSERVED", "unit": "CNY_cent", "scale": 2, "allow_negative": False, "initial_balances": {"@central_bank": 0}},
+            },
+            "public_state": {"bank_lcr_bp": 11500, "panic_fraction_bp": 1200, "cumulative_run_bp": 0, "backstop_active": False},
+            "communication": {
+                "default_delay": 0,
+                "exposure_funnel": {"max_delay_ticks": 2, "default_attention_slots": 6, "default_confidence_bound_bp": 7000, "default_trust_bp": 8000},
+                "layers": {
+                    "depositor_community": {"layer_id": "depositor_community", "generator": "watts_strogatz_small_world", "representation": "CSR_STATIC", "directed": False, "params": {"k": 7, "p_rewire": 0.15}, "p_deliver_bp": 9600, "delay_ticks": 0},
+                    "financial_news_hubs": {"layer_id": "financial_news_hubs", "generator": "power_law_hub", "representation": "CSR_STATIC", "directed": True, "params": {"hub_count": 5, "avg_degree": 8}, "p_deliver_bp": 9800, "delay_ticks": 0},
+                    "cb_emergency_channel": {"layer_id": "cb_emergency_channel", "generator": "broadcast", "representation": "IMPLICIT_DESCRIPTOR", "directed": True, "p_deliver_bp": 10000, "delay_ticks": 0},
+                },
+            },
+            "observations": {
+                "depositor_view": {"view_id": "depositor_view", "roles": ["institutional_depositor", "sme_depositor", "retail_depositor"], "public_fields": ["bank_lcr_bp", "panic_fraction_bp", "backstop_active"], "self_fields": ["panicked"], "ledgers": ["cash", "deposits"], "layers": ["depositor_community", "financial_news_hubs", "cb_emergency_channel"]},
+            },
+            "intents": {
+                "withdraw_deposit": {"intent_type": "withdraw_deposit", "allowed_roles": ["institutional_depositor", "sme_depositor", "retail_depositor"], "fields": {"amount_cent": {"type": "int", "min": 0, "required": True}}},
+                "panic_signal": {"intent_type": "panic_signal", "allowed_roles": ["institutional_depositor", "sme_depositor", "retail_depositor"]},
+            },
+            "decisions": {
+                "depositor_run_decision": {
+                    "decision_id": "depositor_run_decision",
+                    "roles": ["institutional_depositor", "sme_depositor", "retail_depositor"],
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "depositor_view",
+                    "allowed_intents": ["withdraw_deposit"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "withdraw_all", "intent_type": "withdraw_deposit", "payload": {"amount_cent": 150000}, "outcomes": [{"prob": 0.75, "payoff": 20.0}, {"prob": 0.25, "payoff": -5.0}]},
+                            {"action_id": "stay_deposited", "intent_type": "withdraw_deposit", "payload": {"amount_cent": 0}, "outcomes": [{"prob": 0.7, "payoff": 15.0}, {"prob": 0.3, "payoff": -45.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.prospect_theory@1", "loss_aversion": 2.4, "temperature": 4.0, "choice": "logit"},
+                }
+            },
+            "constraints": {
+                "hard": [
+                    {
+                        "id": "clamp_withdrawal_to_deposit_balance",
+                        "kind": "hard",
+                        "expr": "intent.amount_cent <= balances.deposits",
+                        "on_violation": "clamp",
+                        "clamp_field": "amount_cent",
+                        "clamp_min_expr": "0",
+                        "clamp_max_expr": "balances.deposits",
+                        "intent_types": ["withdraw_deposit"],
+                    }
+                ],
+                "soft": [],
+                "meta_rules": [],
+            },
+            "institutions": {
+                "panic_contagion": {
+                    "institution_id": "panic_contagion",
+                    "version": 1,
+                    "kernel": "std.flow.contagion@1",
+                    "stage_id": "rumor_propagation",
+                    "intent_types": ["panic_signal"],
+                    "resource_scope": [],
+                    "params": {"layer_id": "depositor_community", "state_field": "panicked", "threshold_count": 2, "public_fraction_key": "panic_fraction_bp"},
+                },
+                "bank_liquidity_sheet": {
+                    "institution_id": "bank_liquidity_sheet",
+                    "version": 1,
+                    "kernel": "std.finance.balance_sheet@1",
+                    "stage_id": "depositor_withdrawal",
+                    "intent_types": ["withdraw_deposit"],
+                    "resource_scope": ["cash", "deposits"],
+                    "params": {"cash_asset": "cash", "deposit_asset": "deposits", "reserve_ratio_bp": 1200, "backstop_account": "@central_bank"},
+                },
+                "run_rate_aggregator": {
+                    "institution_id": "run_rate_aggregator",
+                    "version": 1,
+                    "kernel": "std.aggregate.cross_section@1",
+                    "stage_id": "solvency_audit",
+                    "intent_types": [],
+                    "resource_scope": ["cash", "deposits"],
+                    "params": {"write_public_state": True, "aggregations": ["bank_lcr_bp", "cumulative_run_bp", "panic_fraction_bp"]},
+                },
+            },
+            "events": [
+                {
+                    "event_id": "tick6_central_bank_backstop",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 6,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "bank_liquidity_sheet",
+                        "version": 2,
+                        "params": {"backstop_injection_cent": 30000000, "deposit_guarantee_bp": 10000},
+                        "public_state": {"backstop_active": True, "bank_lcr_bp": 14000},
+                    },
+                },
+                {
+                    "event_id": "tick6_deposit_guarantee_broadcast",
+                    "kind": "emit",
+                    "topic": "broadcast",
+                    "tick": 6,
+                    "target_phase": 1,
+                    "payload": {"sender_id": "@central_bank", "layer_id": "cb_emergency_channel", "notice": "Central Bank & Deposit Insurance guarantee 100% of eligible deposits and activate emergency liquidity facility."},
+                },
+            ],
+            "settlement": {"mode": "double_entry_strict", "clearing_order": ["panic_contagion", "bank_liquidity_sheet", "run_rate_aggregator"], "default_treasury_account": "@central_bank", "default_sink_account": "@sink", "fail_on_invariant_violation": True, "atomic": True},
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_deposits_balanced", "kind": "balanced_journal", "asset": "deposits", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "bank_lcr_bp", "expr": "public.bank_lcr_bp", "aggregation": "custom"},
+                    {"metric_id": "panic_fraction_bp", "expr": "public.panic_fraction_bp", "aggregation": "custom"},
+                    {"metric_id": "cumulative_run_bp", "expr": "public.cumulative_run_bp", "aggregation": "custom"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [5],
+                "counterfactuals": [{"id": "cf_no_backstop", "fork_tick": 5, "description": "无央行托底对照组 vs 第 6 天流动性注入实验组"}],
+            },
+        },
+    },
+    # -----------------------------------------------------------------------
+    # Preset 5: Workplace Involution & Collaboration Norms (AGIL-I)
+    # -----------------------------------------------------------------------
+    "workplace_involution": {
+        "preset_id": "workplace_involution",
+        "title_zh": "职场排班内卷与协作规范（AGIL-I）",
+        "title_en": "Workplace Involution & Collaboration Norms (AGIL-I)",
+        "agil_domain": "I",
+        "difficulty": "quick",
+        "tags": ["AGIL-I", "involution", "B10_level_k", "B4_conformity", "K2", "K8"],
+        "highlight_kernels": ["std.allocate.capacity@1", "std.flow.contagion@1"],
+        "summary_zh": "大厂晋升锦标赛：少数卷王以 B10 Level-k 策略博弈主动拉高加班时长，经同事圈层引发 K8 焦虑复杂传染并迫使 B4 从众型普通员工陷入集体过劳；支持通过“反内卷工时上限”验证组织干预效果。",
+        "summary_en": "Corporate promotion tournament combining B10 Level-k strivers, B4 normative-conformity employees, K2 scarce promotion rationing, and K8 double-buffered anxiety contagion.",
+        "form_values": {
+            "ir_version": "1.1",
+            "semantic_profile": {"profile_id": "societyir.strict_conservation.v1", "strict_conservation": True, "allow_oracle": True, "version": "1.1"},
+            "metadata": {
+                "world_id": "preset_workplace_involution_norms_v1",
+                "title": "职场排班内卷锦标赛与同伴焦虑传染实验（AGIL-I）",
+                "description": "复现“个体理性 -> 集体过劳”内卷陷阱：B10 Level-k 卷王 + B4 规范从众员工 + K2 晋升名额锦标赛 + K8 同伴焦虑复杂传染。",
+                "domain": "I",
+                "version": "1.1.0",
+                "authors": ["SocietyIR Research Group"],
+                "tags": ["AGIL-I", "involution", "B10_level_k", "B4_conformity", "K2", "K8"],
+                "root_seed": 20261102,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "promo_slot": 0},
+                "system_accounts": ["@treasury", "@sink"],
+            },
+            "clock": {
+                "unit": "quarter",
+                "total_ticks": 6,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 8,
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 12,
+                "roles": {
+                    "striver": {"role_id": "striver", "name": "晋升卷王（Level-k 策略型）", "quota": 4, "is_hub": True, "initial_balances": {"cash": 20000}},
+                    "employee": {"role_id": "employee", "name": "普通员工（B4 从众敏感型）", "quota": 8, "is_hub": False, "initial_balances": {"cash": 20000}},
+                },
+                "strata": [
+                    {"name": "striver_group", "role": "striver", "prefix": "strv", "weight": 4, "attributes": {"anxious": True, "private_work_pref": 0.85}},
+                    {"name": "employee_group", "role": "employee", "prefix": "emp", "weight": 8, "attributes": {"anxious": False, "private_work_pref": 0.20}},
+                ],
+                "initial_balances": {"cash": 20000},
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY", "scale": 2, "min_value": 0},
+                "promo_slot": {"name": "promo_slot", "kind": "count", "unit": "promo_slot", "scale": 0, "min_value": 0},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY", "scale": 2, "allow_negative": False},
+                "senior_promotions": {"name": "senior_promotions", "asset": "promo_slot", "kind": "CAPACITATED", "unit": "promo_slot", "capacity": 3, "reset_each_tick": True},
+            },
+            "public_state": {"team_overtime_norm": 0.85, "adopted_fraction_bp": 3333},
+            "communication": {
+                "default_delay": 0,
+                "layers": {
+                    "office_team": {"layer_id": "office_team", "generator": "cliques", "directed": False, "params": {"group_size": 12}, "p_deliver_bp": 10000, "delay_ticks": 0},
+                },
+            },
+            "observations": {
+                "striver_view": {"view_id": "striver_view", "role": "striver", "public_fields": ["team_overtime_norm", "adopted_fraction_bp"], "self_fields": ["anxious", "private_work_pref"], "layers": ["office_team"]},
+                "employee_view": {"view_id": "employee_view", "role": "employee", "public_fields": ["team_overtime_norm", "adopted_fraction_bp"], "self_fields": ["anxious", "private_work_pref"], "layers": ["office_team"]},
+            },
+            "intents": {
+                "submit_workload": {
+                    "intent_type": "submit_workload",
+                    "allowed_roles": ["striver", "employee"],
+                    "fields": {"qty": {"type": "int", "min": 1, "required": True}, "overtime_hours": {"type": "int", "min": 0, "required": True}},
+                },
+                "anxiety_pulse": {"intent_type": "anxiety_pulse", "allowed_roles": ["striver", "employee"]},
+            },
+            "decisions": {
+                "striver_strategy": {
+                    "decision_id": "striver_strategy",
+                    "role": "striver",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "striver_view",
+                    "allowed_intents": ["submit_workload"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "grind_996", "intent_type": "submit_workload", "payload": {"qty": 1, "overtime_hours": 14}},
+                            {"action_id": "normal_955", "intent_type": "submit_workload", "payload": {"qty": 1, "overtime_hours": 8}},
+                        ],
+                    },
+                    "strategy": {"op": "preset.level_k@1", "level": 2, "choice": "argmax", "payoff_matrix": {"grind_996": {"grind_996": 3.0, "normal_955": 10.0}, "normal_955": {"grind_996": 0.0, "normal_955": 6.0}}},
+                },
+                "employee_strategy": {
+                    "decision_id": "employee_strategy",
+                    "role": "employee",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "employee_view",
+                    "allowed_intents": ["submit_workload"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "follow_overtime", "intent_type": "submit_workload", "payload": {"qty": 1, "overtime_hours": 12}, "features": {"public_expression": 0.85}},
+                            {"action_id": "keep_955", "intent_type": "submit_workload", "payload": {"qty": 1, "overtime_hours": 8}, "features": {"public_expression": 0.20}},
+                        ],
+                    },
+                    "strategy": {"op": "preset.social_conformity@1", "mechanism": "normative_conformity", "private_belief_expr": "self.private_work_pref", "observed_majority_expr": "public.team_overtime_norm", "conformity_weight": 3.0, "authenticity_weight": 0.5, "choice": "argmax"},
+                },
+            },
+            "institutions": {
+                "promotion_tournament": {
+                    "institution_id": "promotion_tournament",
+                    "version": 1,
+                    "kernel": "std.allocate.capacity@1",
+                    "intent_types": ["submit_workload"],
+                    "resource_scope": ["senior_promotions"],
+                    "params": {"resource_id": "senior_promotions", "capacity": 3, "method": "priority_score", "score_field": "overtime_hours", "allow_partial": False},
+                },
+                "anxiety_contagion": {
+                    "institution_id": "anxiety_contagion",
+                    "version": 1,
+                    "kernel": "std.flow.contagion@1",
+                    "intent_types": ["anxiety_pulse"],
+                    "resource_scope": [],
+                    "params": {"layer_id": "office_team", "state_field": "anxious", "threshold_count": 2, "public_fraction_key": "adopted_fraction_bp"},
+                },
+            },
+            "events": [
+                {
+                    "event_id": "q3_switch_fair_lottery_promo",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 3,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "promotion_tournament",
+                        "version": 2,
+                        "params": {"method": "seeded_lottery"},
+                        "public_state": {"team_overtime_norm": 0.30},
+                    },
+                }
+            ],
+            "settlement": {"mode": "double_entry_strict", "clearing_order": ["promotion_tournament", "anxiety_contagion"], "fail_on_invariant_violation": True, "atomic": True},
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "team_overtime_norm", "expr": "public.team_overtime_norm", "aggregation": "custom"},
+                    {"metric_id": "adopted_fraction_bp", "expr": "public.adopted_fraction_bp", "aggregation": "custom"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [2],
+            },
+        },
+    },
+    # -----------------------------------------------------------------------
+    # Preset 6: Concert Scalpers vs Fair Lottery (AGIL-A, Beginner Quickstart)
+    # -----------------------------------------------------------------------
+    "concert_scalpers": {
+        "preset_id": "concert_scalpers",
+        "title_zh": "演唱会黄牛抢票 vs 实名抽签（AGIL-A）",
+        "title_en": "Concert Scalpers vs Real-Name Fair Lottery (AGIL-A)",
+        "agil_domain": "A",
+        "difficulty": "quick",
+        "tags": ["AGIL-A", "beginner", "concert", "scalper", "lottery", "K2", "B10_level_k", "B1_EU"],
+        "highlight_kernels": ["std.allocate.capacity@1"],
+        "summary_zh": "最适合 5 分钟入门的教学实验：6 名外挂黄牛（B10 Level-k）与 14 名歌迷（B1 期望效用）争夺每轮 6 张门票；前 2 轮按手速排队（黄牛全包），第 2 轮 Enact 切换为实名加密公平抽签，一键观察垄断反转！",
+        "summary_en": "Best 5-minute starter world: 6 Level-k scalpers vs 14 EU-Logit fans competing for 6 tickets/round under K2 capacity allocation, switching from priority_score to seeded_lottery at Tick 2.",
+        "form_values": {
+            "ir_version": "1.1",
+            "semantic_profile": {"profile_id": "societyir.strict_conservation.v1", "strict_conservation": True, "allow_oracle": True, "version": "1.1"},
+            "metadata": {
+                "world_id": "preset_concert_scalpers_vs_lottery_v1",
+                "title": "演唱会黄牛外挂抢票 vs 实名公平抽签反事实实验（AGIL-A）",
+                "description": "纯声明式 JSON 零代码实验：展示 K2 容量分配核从手速优先（priority_score）切换为加密实名抽签（seeded_lottery）对黄牛垄断率的即刻反转。",
+                "domain": "A",
+                "version": "1.1.0",
+                "authors": ["SocietyIR Research Group"],
+                "tags": ["AGIL-A", "concert", "scalper", "lottery", "K2"],
+                "root_seed": 20261101,
+                "determinism_level": "R2_SEEDED_REEXEC",
+                "fixed_point_scale": {"cash": 2, "ticket_slot": 0},
+                "system_accounts": ["@treasury", "@sink"],
+            },
+            "clock": {
+                "unit": "round",
+                "total_ticks": 4,
+                "start_tick": 0,
+                "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+                "max_microsteps": 8,
+            },
+            "population": {
+                "mode": "exact_quota_stratified",
+                "total_agents": 20,
+                "roles": {
+                    "scalper": {"role_id": "scalper", "name": "职业外挂黄牛", "quota": 6, "is_hub": False, "initial_balances": {"cash": 10000}},
+                    "fan": {"role_id": "fan", "name": "普通购票歌迷", "quota": 14, "is_hub": False, "initial_balances": {"cash": 10000}},
+                },
+                "strata": [
+                    {"name": "scalper_stratum", "role": "scalper", "prefix": "scalp", "weight": 6, "attributes": {"bot_speed": 960, "label": "外挂抢票团伙"}},
+                    {"name": "fan_stratum", "role": "fan", "prefix": "fan", "weight": 14, "attributes": {"bot_speed": 120, "label": "普通手速歌迷"}},
+                ],
+                "initial_balances": {"cash": 10000},
+            },
+            "types": {
+                "cash": {"name": "cash", "kind": "fixed", "unit": "CNY", "scale": 2, "min_value": 0},
+                "ticket_slot": {"name": "ticket_slot", "kind": "count", "unit": "ticket_slot", "scale": 0, "min_value": 0},
+            },
+            "resources": {
+                "cash": {"name": "cash", "asset": "cash", "kind": "CONSERVED", "unit": "CNY", "scale": 2, "allow_negative": False, "initial_balances": {"@treasury": 0}},
+                "concert_tickets": {"name": "concert_tickets", "asset": "ticket_slot", "kind": "CAPACITATED", "unit": "ticket_slot", "capacity": 6, "reset_each_tick": True},
+            },
+            "public_state": {"allocation_policy": "priority_score", "ticket_price_cent": 800},
+            "observations": {
+                "scalper_view": {"view_id": "scalper_view", "role": "scalper", "public_fields": ["allocation_policy", "ticket_price_cent"], "self_fields": ["bot_speed", "label"], "ledgers": ["cash"]},
+                "fan_view": {"view_id": "fan_view", "role": "fan", "public_fields": ["allocation_policy", "ticket_price_cent"], "self_fields": ["bot_speed", "label"], "ledgers": ["cash"]},
+            },
+            "intents": {
+                "request_ticket": {
+                    "intent_type": "request_ticket",
+                    "allowed_roles": ["scalper", "fan"],
+                    "fields": {"qty": {"type": "int", "min": 1, "required": True}, "bot_speed": {"type": "int", "min": 0, "required": True}},
+                }
+            },
+            "decisions": {
+                "scalper_decision": {
+                    "decision_id": "scalper_decision",
+                    "role": "scalper",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "scalper_view",
+                    "allowed_intents": ["request_ticket"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "bot_burst", "intent_type": "request_ticket", "payload": {"qty": 1, "bot_speed": 990}},
+                            {"action_id": "manual_click", "intent_type": "request_ticket", "payload": {"qty": 1, "bot_speed": 150}},
+                        ],
+                    },
+                    "strategy": {"op": "preset.level_k@1", "level": 2, "choice": "argmax", "payoff_matrix": {"bot_burst": {"bot_burst": 6.5, "manual_click": 12.0}, "manual_click": {"bot_burst": 0.5, "manual_click": 4.0}}},
+                },
+                "fan_decision": {
+                    "decision_id": "fan_decision",
+                    "role": "fan",
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "fan_view",
+                    "allowed_intents": ["request_ticket"],
+                    "action_space": {
+                        "generator": "static_list",
+                        "candidates": [
+                            {"action_id": "join_queue", "intent_type": "request_ticket", "payload": {"qty": 1, "bot_speed": 120}, "outcomes": [{"prob": 0.45, "payoff": 150.0}, {"prob": 0.55, "payoff": -5.0}]},
+                            {"action_id": "casual_try", "intent_type": "request_ticket", "payload": {"qty": 1, "bot_speed": 80}, "outcomes": [{"prob": 0.15, "payoff": 150.0}, {"prob": 0.85, "payoff": 0.0}]},
+                        ],
+                    },
+                    "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 10.0, "choice": "logit"},
+                },
+            },
+            "institutions": {
+                "box_office": {
+                    "institution_id": "box_office",
+                    "version": 1,
+                    "kernel": "std.allocate.capacity@1",
+                    "intent_types": ["request_ticket"],
+                    "resource_scope": ["concert_tickets", "cash"],
+                    "params": {
+                        "resource_id": "concert_tickets",
+                        "capacity": 6,
+                        "method": "priority_score",
+                        "score_field": "bot_speed",
+                        "allow_partial": False,
+                        "collect_fee": True,
+                        "unit_cost": 800,
+                        "cash_asset": "cash",
+                        "fee_account": "@treasury",
+                        "enforce_agent_cash": True,
+                    },
+                }
+            },
+            "events": [
+                {
+                    "event_id": "switch_to_fair_lottery_t2",
+                    "kind": "emit",
+                    "topic": "enact_rule",
+                    "tick": 2,
+                    "target_phase": 0,
+                    "payload": {
+                        "institution_id": "box_office",
+                        "version": 2,
+                        "params": {"method": "seeded_lottery"},
+                        "public_state": {"allocation_policy": "seeded_lottery"},
+                    },
+                }
+            ],
+            "settlement": {"mode": "double_entry_strict", "clearing_order": ["box_office"], "default_treasury_account": "@treasury", "fail_on_invariant_violation": True, "atomic": True},
+            "invariants": [
+                {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+                {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            ],
+            "evaluation": {
+                "metrics": [
+                    {"metric_id": "ticket_price_cent", "expr": "public.ticket_price_cent", "aggregation": "custom"},
+                    {"metric_id": "cash_total_treasury", "asset": "cash", "aggregation": "sum"},
+                ],
+                "sample_every_ticks": 1,
+                "checkpoints": [1],
+            },
+        },
+    },
+}
+
+PRESET_LIST: list[dict[str, Any]] = list(PRESETS.values())
+
+
+# ---------------------------------------------------------------------------
+# Tree Statistics & Catalog Builder
+# ---------------------------------------------------------------------------
+
+
+def _count_fields(nodes: list[dict[str, Any]]) -> dict[str, int]:
+    """Recursively compute total, required, optional, defaulted, and tier counts."""
+    counts = {
+        "total": 0,
+        "required": 0,
+        "optional": 0,
+        "defaulted": 0,
+        "quick": 0,
+        "standard": 0,
+        "expert": 0,
+        "v1_2_new": 0,
+    }
+
+    def _walk(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            counts["total"] += 1
+            if item.get("required"):
+                counts["required"] += 1
+            else:
+                counts["optional"] += 1
+            if item.get("has_default"):
+                counts["defaulted"] += 1
+            tier = item.get("ui_tier", "standard")
+            if tier in ("quick", "standard", "expert"):
+                counts[tier] += 1
+            if item.get("introduced_in") == "1.2":
+                counts["v1_2_new"] += 1
+            children = item.get("children") or []
+            if children:
+                _walk(children)
+
+    _walk(nodes)
+    return counts
+
+
+def _collect_quick_paths(layers: list[dict[str, Any]]) -> list[str]:
+    paths: list[str] = []
+
+    def _walk(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            if item.get("ui_tier") == "quick":
+                paths.append(item["path"])
+            _walk(item.get("children") or [])
+
+    for layer in layers:
+        _walk(layer["fields"])
+    return paths
+
+
+def build_hierarchical_catalog() -> dict[str, Any]:
+    """Return the full bilingual 7-layer SocietyIR v1.2 hierarchical schema catalog."""
+    layers = _build_layers()
+    per_layer_summary: list[dict[str, Any]] = []
+    totals = {
+        "total_fields": 0,
+        "required_fields": 0,
+        "optional_fields": 0,
+        "defaulted_fields": 0,
+        "quick_tier_fields": 0,
+        "standard_tier_fields": 0,
+        "expert_tier_fields": 0,
+        "v1_2_new_fields": 0,
+    }
+    for layer in layers:
+        c = _count_fields(layer["fields"])
+        layer["summary"] = c
+        per_layer_summary.append(
+            {
+                "layer_id": layer["layer_id"],
+                "order": layer["order"],
+                "title_zh": layer["title_zh"],
+                "title_en": layer["title_en"],
+                **c,
+            }
+        )
+        totals["total_fields"] += c["total"]
+        totals["required_fields"] += c["required"]
+        totals["optional_fields"] += c["optional"]
+        totals["defaulted_fields"] += c["defaulted"]
+        totals["quick_tier_fields"] += c["quick"]
+        totals["standard_tier_fields"] += c["standard"]
+        totals["expert_tier_fields"] += c["expert"]
+        totals["v1_2_new_fields"] += c["v1_2_new"]
+
+    return {
+        "version": CATALOG_VERSION,
+        "title_zh": "SocietyIR v1.2 七层分级结构化 Schema 目录",
+        "title_en": "SocietyIR v1.2 7-Layer Hierarchical Schema Catalog",
+        "summary": {
+            **totals,
+            "layer_count": len(layers),
+            "kernel_count": len(KERNEL_CATALOG),
+            "behavior_preset_count": len(BEHAVIOR_PRESETS),
+            "preset_count": len(PRESET_LIST),
+            "quick_paths": _collect_quick_paths(layers),
+            "per_layer": per_layer_summary,
+        },
+        "layers": layers,
+        "kernels": copy.deepcopy(KERNEL_CATALOG),
+        "behavior_presets": copy.deepcopy(BEHAVIOR_PRESETS),
+        "presets": copy.deepcopy(PRESET_LIST),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Form Materializer: User Form -> Runnable SocietyIR JSON World Spec
+# ---------------------------------------------------------------------------
+
+_V12_KERNELS: frozenset[str] = frozenset(
+    {
+        "std.match.posted_offer@1",
+        "std.finance.balance_sheet@1",
+        "std.aggregate.cross_section@1",
+        "K12",
+        "K13",
+        "K14",
+    }
+)
+
+
+def _set_nested(target: dict[str, Any], dot_path: str, value: Any) -> None:
+    """Set a dotted path key inside a nested dictionary."""
+    parts = dot_path.split(".")
+    cur = target
+    for part in parts[:-1]:
+        nxt = cur.get(part)
+        if not isinstance(nxt, dict):
+            nxt = {}
+            cur[part] = nxt
+        cur = nxt
+    cur[parts[-1]] = copy.deepcopy(value)
+
+
+def _deep_merge(base: dict[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Deep-merge dictionaries (lists and scalars in override replace base)."""
+    out = copy.deepcopy(base)
+    for k, v in override.items():
+        if isinstance(v, Mapping) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def _unflatten_form(form_values: Mapping[str, Any]) -> dict[str, Any]:
+    """Accept both flat dot-path keys ('clock.total_ticks') and nested dicts."""
+    nested: dict[str, Any] = {}
+    for k, v in form_values.items():
+        if k == "preset_id":
+            continue
+        if "." in k:
+            _set_nested(nested, k, v)
+        elif isinstance(v, Mapping) and isinstance(nested.get(k), dict):
+            nested[k] = _deep_merge(nested[k], v)
+        else:
+            nested[k] = copy.deepcopy(v)
+    return nested
+
+
+def _uses_v12_features(spec: Mapping[str, Any]) -> bool:
+    """Detect whether a materialized spec activates SocietyIR v1.2 extensions."""
+    clock = spec.get("clock") or {}
+    if isinstance(clock, Mapping) and clock.get("stages"):
+        return True
+    pop = spec.get("population") or {}
+    if isinstance(pop, Mapping):
+        ppb = pop.get("persona_pool_binding")
+        if isinstance(ppb, Mapping) and ppb.get("enabled"):
+            return True
+    insts = spec.get("institutions") or {}
+    inst_iter = insts.values() if isinstance(insts, Mapping) else (insts if isinstance(insts, list) else [])
+    for inst in inst_iter:
+        if isinstance(inst, Mapping):
+            if inst.get("kernel") in _V12_KERNELS or inst.get("kernel_id") in _V12_KERNELS:
+                return True
+            if inst.get("stage_id"):
+                return True
+    constraints = spec.get("constraints") or {}
+    if isinstance(constraints, Mapping):
+        for gate in constraints.get("hard") or []:
+            if isinstance(gate, Mapping) and gate.get("on_violation") == "clamp":
+                return True
+    return False
+
+
+def _default_world_skeleton() -> dict[str, Any]:
+    """Minimal complete ready-to-run default SocietyIR skeleton built from catalog defaults."""
+    return {
+        "ir_version": "1.1",
+        "semantic_profile": {
+            "profile_id": "societyir.strict_conservation.v1",
+            "strict_conservation": True,
+            "allow_oracle": True,
+            "version": "1.1",
+        },
+        "metadata": {
+            "world_id": "my_society_world",
+            "title": "社会仿真实验世界",
+            "description": "由 SocietyIR Hierarchical Schema Form 自动生成的确定性可复现世界。",
+            "domain": "A",
+            "version": "1.2.0",
+            "authors": ["SocietyIR Studio"],
+            "tags": ["societyir", "form_generated"],
+            "root_seed": 202601,
+            "determinism_level": "R2_SEEDED_REEXEC",
+            "fixed_point_scale": {"cash": 2},
+            "system_accounts": ["@treasury", "@escrow", "@sink"],
+        },
+        "types": {
+            "cash": {"name": "cash", "kind": "fixed", "unit": "CNY_cent", "scale": 2, "min_value": 0},
+            "slot": {"name": "slot", "kind": "count", "unit": "slot", "scale": 0, "min_value": 0},
+        },
+        "population": {
+            "mode": "exact_quota_stratified",
+            "total_agents": 40,
+            "roles": {
+                "resident": {"role_id": "resident", "name": "普通居民", "quota": 32, "is_hub": False, "initial_balances": {"cash": 100000}},
+                "institution_hub": {"role_id": "institution_hub", "name": "机构枢纽", "quota": 8, "is_hub": True, "initial_balances": {"cash": 500000}},
+            },
+            "strata": [
+                {"name": "resident_stratum", "role": "resident", "prefix": "res", "weight": 32, "attributes": {"priority": 100}},
+                {"name": "hub_stratum", "role": "institution_hub", "prefix": "hub", "weight": 8, "attributes": {"priority": 300}},
+            ],
+            "initial_balances": {"cash": 100000},
+        },
+        "resources": {
+            "cash": {
+                "name": "cash",
+                "asset": "cash",
+                "kind": "CONSERVED",
+                "unit": "CNY_cent",
+                "scale": 2,
+                "allow_negative": False,
+                "initial_balances": {"@treasury": 0},
+            },
+            "service_slots": {
+                "name": "service_slots",
+                "asset": "slot",
+                "kind": "CAPACITATED",
+                "unit": "slot",
+                "capacity": 12,
+                "reset_each_tick": True,
+            },
+        },
+        "public_state": {"policy_mode": "seeded_lottery", "service_fee_cent": 500},
+        "clock": {
+            "unit": "day",
+            "total_ticks": 6,
+            "start_tick": 0,
+            "phases": ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"],
+            "max_microsteps": 16,
+        },
+        "communication": {
+            "default_delay": 0,
+            "layers": {
+                "social_circle": {
+                    "layer_id": "social_circle",
+                    "generator": "watts_strogatz_small_world",
+                    "representation": "CSR_STATIC",
+                    "directed": False,
+                    "params": {"k": 4, "p_rewire": 0.1},
+                    "p_deliver_bp": 9500,
+                    "delay_ticks": 0,
+                }
+            },
+        },
+        "observations": {
+            "default_view": {
+                "view_id": "default_view",
+                "roles": ["resident", "institution_hub"],
+                "public_fields": ["policy_mode", "service_fee_cent"],
+                "self_fields": ["priority"],
+                "ledgers": ["cash"],
+                "layers": ["social_circle"],
+            }
+        },
+        "intents": {
+            "submit_request": {
+                "intent_type": "submit_request",
+                "allowed_roles": ["resident", "institution_hub"],
+                "fields": {"qty": {"type": "int", "min": 1, "required": True}},
+            }
+        },
+        "decisions": {
+            "default_decision": {
+                "decision_id": "default_decision",
+                "roles": ["resident", "institution_hub"],
+                "cognitive_mode": "declarative_algebra",
+                "observation_view": "default_view",
+                "allowed_intents": ["submit_request"],
+                "action_space": {
+                    "generator": "static_list",
+                    "candidates": [
+                        {"action_id": "apply_now", "intent_type": "submit_request", "payload": {"qty": 1}, "outcomes": [{"prob": 0.65, "payoff": 30.0}, {"prob": 0.35, "payoff": -2.0}]},
+                        {"action_id": "defer", "intent_type": "submit_request", "payload": {"qty": 1}, "outcomes": [{"prob": 0.25, "payoff": 30.0}, {"prob": 0.75, "payoff": 0.0}]},
+                    ],
+                },
+                "strategy": {"op": "preset.expected_utility_logit@1", "temperature": 5.0, "choice": "logit"},
+            }
+        },
+        "institutions": {
+            "main_allocator": {
+                "institution_id": "main_allocator",
+                "version": 1,
+                "kernel": "std.allocate.capacity@1",
+                "intent_types": ["submit_request"],
+                "resource_scope": ["service_slots", "cash"],
+                "params": {
+                    "resource_id": "service_slots",
+                    "capacity": 12,
+                    "method": "seeded_lottery",
+                    "allow_partial": False,
+                    "collect_fee": True,
+                    "unit_cost": 500,
+                    "cash_asset": "cash",
+                    "fee_account": "@treasury",
+                    "enforce_agent_cash": True,
+                },
+            }
+        },
+        "events": [],
+        "settlement": {
+            "mode": "double_entry_strict",
+            "clearing_order": ["main_allocator"],
+            "default_treasury_account": "@treasury",
+            "default_escrow_account": "@escrow",
+            "default_sink_account": "@sink",
+            "fail_on_invariant_violation": True,
+            "atomic": True,
+        },
+        "invariants": [
+            {"invariant_id": "inv_cash_balanced", "kind": "balanced_journal", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+            {"invariant_id": "inv_cash_nonneg", "kind": "nonnegative", "asset": "cash", "severity": "fatal", "check_every_tick": True},
+        ],
+        "evaluation": {
+            "metrics": [
+                {"metric_id": "service_fee_cent", "expr": "public.service_fee_cent", "aggregation": "custom"},
+                {"metric_id": "cash_aggregate", "asset": "cash", "aggregation": "sum"},
+            ],
+            "sample_every_ticks": 1,
+            "checkpoints": [],
+        },
+    }
+
+
+def materialize_world_from_form(form_values: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Compile filled schema form values (flat dot-paths or nested) into a runnable SocietyIR world spec.
+
+    Supports:
+    - Omitted optional fields cleanly falling back to catalog defaults.
+    - Selecting a preset via ``preset_id`` (e.g., ``{"preset_id": "wonderecon_macro", "clock.total_ticks": 24}``).
+    - Direct flat dot-path dictionaries from UI forms or nested JSON payloads.
+    - Automatic version coherence: worlds using v1.2 primitives (``clock.stages``,
+      ``persona_pool_binding.enabled``, ``K12``–``K14``, or Phase-3 ``clamp``)
+      automatically materialize with ``ir_version: "1.2"``; pure v1.1 worlds keep
+      clean v1.1 schema compatibility.
+    """
+    raw = dict(form_values or {})
+    preset_id = raw.get("preset_id")
+
+    if isinstance(preset_id, str) and preset_id in PRESETS:
+        base = copy.deepcopy(PRESETS[preset_id]["form_values"])
+    else:
+        base = _default_world_skeleton()
+
+    overrides = _unflatten_form(raw)
+    world = _deep_merge(base, overrides)
+
+    # Ensure required top-level metadata & clock fields have clean integer/string types
+    meta = world.setdefault("metadata", {})
+    meta.setdefault("world_id", "my_society_world")
+    meta.setdefault("title", "社会仿真实验世界")
+    meta["root_seed"] = int(meta.get("root_seed", 202601))
+    meta.setdefault("determinism_level", "R2_SEEDED_REEXEC")
+
+    clock = world.setdefault("clock", {})
+    clock.setdefault("unit", "day")
+    clock["total_ticks"] = max(1, int(clock.get("total_ticks", 12)))
+    clock.setdefault("start_tick", 0)
+    clock.setdefault("phases", ["activate", "observe", "decide", "admit", "resolve", "settle", "publish"])
+    clock.setdefault("max_microsteps", 64)
+
+    # Ensure population consistency
+    pop = world.setdefault("population", {})
+    pop.setdefault("mode", "exact_quota_stratified")
+    roles = pop.get("roles")
+    if isinstance(roles, dict) and roles:
+        quota_sum = sum(
+            int(r.get("quota", 0))
+            for r in roles.values()
+            if isinstance(r, dict) and isinstance(r.get("quota"), int)
+        )
+        if "total_agents" not in overrides.get("population", {}) and quota_sum > 0:
+            pop["total_agents"] = max(int(pop.get("total_agents", quota_sum)), quota_sum)
+    pop["total_agents"] = max(1, int(pop.get("total_agents", 40)))
+
+    # Normalize settlement clearing_order if institutions were overridden
+    insts = world.get("institutions")
+    if isinstance(insts, dict) and insts:
+        settlement = world.setdefault("settlement", {})
+        settlement.setdefault("mode", "double_entry_strict")
+        settlement.setdefault("fail_on_invariant_violation", True)
+        settlement.setdefault("atomic", True)
+        co = settlement.get("clearing_order")
+        if isinstance(co, list) and not all(iid in insts for iid in co):
+            settlement["clearing_order"] = list(insts.keys())
+
+    # Synchronize ir_version & semantic_profile with activated v1.2 features
+    explicit_ir_version = overrides.get("ir_version")
+    uses_v12 = _uses_v12_features(world)
+    if uses_v12:
+        world["ir_version"] = str(explicit_ir_version or "1.2")
+        if isinstance(world.get("semantic_profile"), dict):
+            world["semantic_profile"]["version"] = world["ir_version"]
+    else:
+        world["ir_version"] = str(explicit_ir_version or world.get("ir_version") or "1.1")
+        # For strict v1.0/v1.1 compatibility, omit empty v1.2-only optional blocks
+        if world["ir_version"] in ("1.0", "1.1"):
+            if isinstance(clock, dict) and not clock.get("stages"):
+                clock.pop("stages", None)
+            if isinstance(pop, dict):
+                ppb = pop.get("persona_pool_binding")
+                if isinstance(ppb, dict) and not ppb.get("enabled"):
+                    pop.pop("persona_pool_binding", None)
+            constraints = world.get("constraints")
+            if isinstance(constraints, dict) and not any(constraints.values()):
+                world.pop("constraints", None)
+
+    # Strip empty optional top-level communication if unset
+    comm = world.get("communication")
+    if isinstance(comm, dict) and not comm.get("layers"):
+        world.pop("communication", None)
+
+    return world
+
+
+# ---------------------------------------------------------------------------
+# CLI Exporter
+# ---------------------------------------------------------------------------
+
+
+def export_catalog(output_paths: list[Path]) -> dict[str, Any]:
+    """Generate the catalog JSON and write it cleanly to every target path."""
+    catalog = build_hierarchical_catalog()
+    serialized = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
+    for out_path in output_paths:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(serialized, encoding="utf-8")
+    return catalog
+
+
+def _default_export_paths() -> list[Path]:
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    schema_out = repo_root / "societyir" / "schema" / "schema_catalog.json"
+    ui_out = repo_root.parent / "ssinfra-ui" / "public" / "data" / "schema_catalog.json"
+    return [schema_out, ui_out]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Export the Hierarchical SocietyIR v1.2 Schema Catalog JSON."
+    )
+    parser.add_argument(
+        "--out",
+        action="append",
+        dest="outs",
+        help="Optional explicit output path(s). Defaults to schema/schema_catalog.json and ssinfra-ui/public/data/schema_catalog.json.",
+    )
+    args = parser.parse_args(argv)
+    targets = [Path(p) for p in args.outs] if args.outs else _default_export_paths()
+    catalog = export_catalog(targets)
+    summary = catalog["summary"]
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "catalog_version": catalog["version"],
+                "outputs": [str(p) for p in targets],
+                "total_fields": summary["total_fields"],
+                "required_fields": summary["required_fields"],
+                "optional_fields": summary["optional_fields"],
+                "defaulted_fields": summary["defaulted_fields"],
+                "quick_tier_fields": summary["quick_tier_fields"],
+                "standard_tier_fields": summary["standard_tier_fields"],
+                "expert_tier_fields": summary["expert_tier_fields"],
+                "v1_2_new_fields": summary["v1_2_new_fields"],
+                "kernels": summary["kernel_count"],
+                "presets": summary["preset_count"],
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
