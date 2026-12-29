@@ -395,7 +395,7 @@ def test_serve_ui_live_api_endpoints() -> None:
     try:
         hz = _get_json("/healthz")
         assert hz["ok"] is True
-        assert hz["ui_build"] == "20.0"
+        assert float(hz["ui_build"]) >= 21.0
         assert hz["societyir_ready"] is True
 
         schema = _get_json("/api/societyir/schema")

@@ -270,7 +270,747 @@ _MONEY_KEYWORDS: tuple[str, ...] = (
 
 def _has_money_signal(text: str) -> bool:
     low = (text or "").lower()
+    if any(neg in low for neg in _NO_MONEY_NEGATIONS):
+        return False
     return any(kw in low for kw in _MONEY_KEYWORDS)
+
+
+_NO_MONEY_NEGATIONS: tuple[str, ...] = (
+    "无金钱",
+    "无现金",
+    "不涉及金钱",
+    "没有金钱",
+    "无需金钱",
+    "无货币",
+    "零现金",
+    "no money",
+    "no cash",
+    "without money",
+    "non-monetary",
+    "zero cash",
+)
+
+_VALID_GRAPH_GENERATORS: dict[str, str] = {
+    "broadcast": "broadcast",
+    "cliques": "cliques",
+    "clique": "cliques",
+    "sparse_erdos_renyi": "sparse_erdos_renyi",
+    "erdos_renyi": "sparse_erdos_renyi",
+    "random": "sparse_erdos_renyi",
+    "sbm_community": "sbm_community",
+    "sbm": "sbm_community",
+    "community": "sbm_community",
+    "power_law_hub": "power_law_hub",
+    "power_law": "power_law_hub",
+    "barabasi_albert": "power_law_hub",
+    "scale_free": "power_law_hub",
+    "kol_hub": "power_law_hub",
+    "watts_strogatz_small_world": "watts_strogatz_small_world",
+    "watts_strogatz": "watts_strogatz_small_world",
+    "small_world": "watts_strogatz_small_world",
+    "dynamic_rank_exposure": "dynamic_rank_exposure",
+}
+
+_CHART_CATALOG: dict[str, dict[str, str]] = {
+    "opinion_curve": {
+        "name": "观点与态度演化曲线",
+        "aggregation": "mean",
+        "description": "Per-tick trajectory of citizen opinions and attitudes.",
+    },
+    "macro_kpi_lines": {
+        "name": "核心宏观指标折线图",
+        "aggregation": "mean",
+        "description": "Time-series lines for headline macro/system KPIs.",
+    },
+    "circle_comparison_bar": {
+        "name": "各圈层群体对比柱状图",
+        "aggregation": "mean",
+        "description": "Grouped bar chart comparing outcomes across social circles.",
+    },
+    "distribution_gini": {
+        "name": "资源/态度分布与基尼系数",
+        "aggregation": "gini",
+        "description": "Cross-sectional distribution histogram and Gini inequality index.",
+    },
+    "network_cascade": {
+        "name": "社交网络传播级联图",
+        "aggregation": "count",
+        "description": "Diffusion cascade counts across social circle layers.",
+    },
+    "event_timeline": {
+        "name": "关键事件与冲击时间轴",
+        "aggregation": "custom",
+        "description": "Timeline of exogenous shocks, policy changes, and player broadcasts.",
+    },
+}
+
+
+def _slugify_id(raw: Any, fallback: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9_]+", "_", str(raw or "").strip().lower()).strip("_")
+    if not s:
+        return fallback
+    if s[0].isdigit():
+        s = f"c_{s}"
+    return s[:48]
+
+
+def _parse_amount_cny(raw_num: str, unit_suffix: str) -> int | None:
+    val = _float_from_str(raw_num)
+    if val is None or val <= 0:
+        return None
+    u = (unit_suffix or "").lower()
+    if "亿" in u:
+        val *= 100_000_000
+    elif "万" in u:
+        val *= 10_000
+    elif "千" in u or u == "k":
+        val *= 1_000
+    return int(round(val))
+
+
+def _parse_resources_nl(text: str) -> dict[str, Any]:
+    """Parse plain-language resources_nl into capacitated quotas, cash, points, and taxes."""
+    raw = str(text or "").strip()
+    low = raw.lower()
+    no_money = any(neg in low for neg in _NO_MONEY_NEGATIONS)
+    resources: dict[str, dict[str, Any]] = {}
+    capacitated_ids: list[str] = []
+    initial_cash_cny: int | None = None
+
+    if not raw:
+        return {
+            "resources": resources,
+            "capacitated_ids": capacitated_ids,
+            "no_money": False,
+            "has_money": False,
+            "initial_cash_cny": None,
+            "taxes": {},
+        }
+
+    # 1. Capacitated non-monetary quotas (e.g., "三甲医院每日限号30个", "shelter beds 50")
+    cap_patterns: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+        (
+            "clinic_slots",
+            "医院每日门诊号源",
+            "slot",
+            (
+                rf"(?:医院|三甲|诊所|门诊)?\s*(?:每日|每天|每期)?\s*(?:限号|放号|挂号上限|门诊号源|号源)\s*[=:：为]?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个|张|名|位)?",
+                rf"({_NUMBER_TOKEN_PATTERN})\s*(?:个|张)?\s*(?:门诊号|号源|daily\s+clinic\s+slots?|clinic\s+slots?)",
+                rf"(?:clinic|hospital|triage)\s+(?:slots?|quota)\s*[=:：]?\s*({_NUMBER_TOKEN_PATTERN})",
+            ),
+        ),
+        (
+            "shelter_beds",
+            "避难所床位配额",
+            "bed",
+            (
+                rf"(?:避难所|应急)?\s*(?:每日|每期)?\s*(?:床位|容积|安置上限)\s*[=:：为]?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个|张|位)?",
+                rf"(?:shelter\s+beds?|beds?)\s*[=:：]?\s*({_NUMBER_TOKEN_PATTERN})",
+            ),
+        ),
+        (
+            "quota_slots",
+            "有限名额池",
+            "slot",
+            (
+                rf"(?:每日|每天|每期|总计)?\s*(?:限额|名额|配额|席位)\s*[=:：为]?\s*({_NUMBER_TOKEN_PATTERN})\s*(?:个|名|位|席)?",
+                rf"({_NUMBER_TOKEN_PATTERN})\s*(?:个|名|位)?\s*(?:有限)?(?:名额|席位|slots?|quotas?)",
+            ),
+        ),
+    )
+    for res_id, label_zh, unit, pats in cap_patterns:
+        if res_id == "quota_slots" and capacitated_ids:
+            continue
+        for pat in pats:
+            m = re.search(pat, raw, flags=re.IGNORECASE)
+            if m:
+                cap_n = _num_from_str(m.group(1))
+                if cap_n is not None and cap_n > 0:
+                    cap_n = _clamp_int(cap_n, 1, 100000)
+                    resources[res_id] = {
+                        "name": label_zh,
+                        "asset": unit,
+                        "kind": "CAPACITATED",
+                        "unit": unit,
+                        "scale": 0,
+                        "capacity": cap_n,
+                        "reset_each_tick": True,
+                        "description": raw[:120],
+                    }
+                    capacitated_ids.append(res_id)
+                    break
+
+    # 2. Monetary cash (only if NOT explicitly negated)
+    has_money_word = any(kw in low for kw in ("现金", "钱", "人民币", "元", "预算", "美元", "cash", "money", "cny", "usd", "budget"))
+    if has_money_word and not no_money:
+        m_amt = re.search(
+            r"(?:每人)?\s*(?:初始|开局|起始)?\s*(?:现金|资金|预算|cash|budget)\s*(?:为|是|=|:|：)?\s*(?:¥|￥|\$)?\s*(\d+(?:\.\d+)?)\s*(亿|万|千|k)?\s*(?:元|块|cny|usd)?",
+            raw,
+            flags=re.IGNORECASE,
+        )
+        if m_amt:
+            initial_cash_cny = _parse_amount_cny(m_amt.group(1), m_amt.group(2) or "")
+        cash_spec = copy.deepcopy(_RESOURCE_CATALOG["cash"]["spec"])
+        if initial_cash_cny is not None:
+            cash_spec["initial_per_agent_cny"] = initial_cash_cny
+            cash_spec["initial_per_agent_minor"] = initial_cash_cny * 100
+        resources["cash"] = cash_spec
+
+    # 3. Points / tokens (non-fiat conserved credits)
+    if any(k in low for k in ("积分", "信用分", "points", "point", "代币", "token", "tokens")):
+        resources["points"] = {
+            "name": "积分/代币",
+            "asset": "points",
+            "kind": "CONSERVED",
+            "unit": "point",
+            "scale": 0,
+            "allow_negative": False,
+            "system_accounts": {"@treasury": 0, "@sink": 0},
+        }
+
+    # 4. Other conserved catalog items (bonds, stocks, carbon, compute, goods)
+    extra_cat = _parse_resources_list(raw)
+    for k, v in extra_cat.items():
+        if k == "cash" and no_money:
+            continue
+        if k not in resources:
+            resources[k] = v
+
+    taxes = _parse_tax_and_constraints(raw)
+    return {
+        "resources": resources,
+        "capacitated_ids": capacitated_ids,
+        "no_money": no_money,
+        "has_money": "cash" in resources,
+        "initial_cash_cny": initial_cash_cny,
+        "taxes": taxes,
+    }
+
+
+def _normalize_social_circles(raw_circles: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw_circles, list):
+        return []
+    out: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for idx, item in enumerate(raw_circles):
+        if not isinstance(item, Mapping):
+            continue
+        cid = _slugify_id(item.get("circle_id") or item.get("id") or item.get("name"), f"circle_{idx + 1}")
+        if cid in seen_ids:
+            cid = f"{cid}_{idx + 1}"
+        seen_ids.add(cid)
+        raw_topo = str(item.get("topology") or item.get("generator") or "watts_strogatz_small_world").strip().lower()
+        topo = _VALID_GRAPH_GENERATORS.get(raw_topo, "watts_strogatz_small_world")
+        intra_pct = _clamp_int(int(round(float(item.get("intra_density_pct", 50)))), 0, 100)
+        delay_t = _clamp_int(int(item.get("delay_ticks", item.get("delay", 0))), 0, 12)
+        fid_pct = _clamp_int(int(round(float(item.get("fidelity_pct", 90)))), 0, 100)
+        out.append(
+            {
+                "circle_id": cid,
+                "name": str(item.get("name") or cid).strip(),
+                "member_rule_nl": str(item.get("member_rule_nl") or "").strip(),
+                "topology": topo,
+                "intra_density_pct": intra_pct,
+                "delay_ticks": delay_t,
+                "fidelity_pct": fid_pct,
+            }
+        )
+    return out
+
+
+def _normalize_cross_circle_density(raw_matrix: Any) -> dict[str, int]:
+    if not isinstance(raw_matrix, Mapping):
+        return {}
+    out: dict[str, int] = {}
+    for k, v in raw_matrix.items():
+        key = str(k or "").strip()
+        if not key:
+            continue
+        try:
+            pct = _clamp_int(int(round(float(v))), 0, 100)
+        except (TypeError, ValueError):
+            continue
+        out[key] = pct
+    return out
+
+
+def _normalize_custom_rules(raw_rules: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_rules, list):
+        return []
+    out: list[dict[str, str]] = []
+    for idx, item in enumerate(raw_rules):
+        if isinstance(item, str) and item.strip():
+            out.append({"rule_id": f"r{idx + 1}", "title": f"规则 {idx + 1}", "rule_nl": item.strip()})
+        elif isinstance(item, Mapping):
+            rule_nl = str(item.get("rule_nl") or item.get("text") or item.get("description") or "").strip()
+            title = str(item.get("title") or f"规则 {idx + 1}").strip()
+            rid = _slugify_id(item.get("rule_id") or item.get("id"), f"r{idx + 1}")
+            if rule_nl:
+                out.append({"rule_id": rid, "title": title, "rule_nl": rule_nl})
+    return out
+
+
+def _normalize_output_charts(raw_charts: Any) -> list[str]:
+    if isinstance(raw_charts, str):
+        items = [x.strip() for x in re.split(r"[,，、;；\s]+", raw_charts) if x.strip()]
+    elif isinstance(raw_charts, list):
+        items = [str(x).strip() for x in raw_charts if str(x).strip()]
+    else:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for cid in items:
+        if cid in _CHART_CATALOG and cid not in seen:
+            out.append(cid)
+            seen.add(cid)
+    return out
+
+
+def _normalize_ab_parallel_world(raw_ab: Any) -> dict[str, Any] | None:
+    if raw_ab is None:
+        return None
+    if isinstance(raw_ab, Mapping):
+        enabled = bool(raw_ab.get("enabled", False))
+        b_change = str(raw_ab.get("b_world_change_nl") or raw_ab.get("intervention_nl") or "").strip()
+        if not enabled and b_change and "enabled" not in raw_ab:
+            enabled = True
+        return {"enabled": enabled, "b_world_change_nl": b_change}
+    if isinstance(raw_ab, bool):
+        return {"enabled": raw_ab, "b_world_change_nl": ""}
+    if isinstance(raw_ab, str) and raw_ab.strip():
+        return {"enabled": True, "b_world_change_nl": raw_ab.strip()}
+    return None
+
+
+def _collect_spec_roles(spec: Mapping[str, Any]) -> list[str]:
+    roles: list[str] = []
+    pop = spec.get("population")
+    if isinstance(pop, Mapping):
+        raw_roles = pop.get("roles")
+        if isinstance(raw_roles, Mapping):
+            roles.extend(str(k) for k in raw_roles.keys())
+        elif isinstance(raw_roles, list):
+            for r in raw_roles:
+                if isinstance(r, Mapping) and (r.get("role_id") or r.get("name")):
+                    roles.append(str(r.get("role_id") or r.get("name")))
+        if not roles:
+            for st in pop.get("strata") or []:
+                if isinstance(st, Mapping) and st.get("role"):
+                    rn = str(st["role"])
+                    if rn not in roles:
+                        roles.append(rn)
+    return roles
+
+
+def _apply_research_grade_config(
+    spec: dict[str, Any],
+    data: Mapping[str, Any],
+    nl_fields: Mapping[str, Any],
+    *,
+    summary_zh: list[str],
+    summary_en: list[str],
+    field_updates: dict[str, Any],
+    warnings: list[str],
+) -> None:
+    """Apply Step 3/4/5 research-grade config cleanly onto ANY SocietyIR v1.3 spec."""
+    touched_v13 = False
+
+    # 1. PersonDB source metadata & filter_rule preservation
+    persondb_src = data.get("persondb_source") or nl_fields.get("population.persondb_source")
+    filter_rule = (
+        nl_fields.get("population.persondb_source.filter_rule")
+        or nl_fields.get("population.persondb_source.filter_rule_nl")
+        or data.get("filter_rule")
+    )
+    if isinstance(persondb_src, Mapping) or filter_rule:
+        touched_v13 = True
+        pop = spec.setdefault("population", {})
+        pdb = dict(pop.get("persondb_source") or {})
+        if isinstance(persondb_src, Mapping):
+            pdb.update(dict(persondb_src))
+        if filter_rule:
+            pdb["filter_rule"] = str(filter_rule).strip()
+        if pdb:
+            pop["persondb_source"] = pdb
+            field_updates["population.persondb_source"] = pdb
+
+    # 2. Multi-circle social_circles[] -> communication.layers[]
+    raw_circles = (
+        data.get("social_circles")
+        if data.get("social_circles") is not None
+        else (
+            nl_fields.get("social_circles")
+            if nl_fields.get("social_circles") is not None
+            else nl_fields.get("communication.social_circles")
+        )
+    )
+    circles = _normalize_social_circles(raw_circles)
+    if circles:
+        touched_v13 = True
+        comm = spec.get("communication")
+        if isinstance(comm, list):
+            comm_dict: dict[str, Any] = {
+                "layers": {
+                    str(lyr.get("layer_id") or lyr.get("name") or f"layer_{i}"): copy.deepcopy(lyr)
+                    for i, lyr in enumerate(comm)
+                    if isinstance(lyr, Mapping)
+                }
+            }
+            spec["communication"] = comm_dict
+        elif isinstance(comm, dict):
+            comm_dict = comm
+            if isinstance(comm_dict.get("layers"), list):
+                comm_dict["layers"] = {
+                    str(lyr.get("layer_id") or lyr.get("name") or f"layer_{i}"): copy.deepcopy(lyr)
+                    for i, lyr in enumerate(comm_dict["layers"])
+                    if isinstance(lyr, Mapping)
+                }
+            elif not isinstance(comm_dict.get("layers"), dict):
+                comm_dict["layers"] = {}
+        else:
+            comm_dict = {"layers": {}}
+            spec["communication"] = comm_dict
+
+        layers_map = comm_dict["layers"]
+        for c in circles:
+            cid = c["circle_id"]
+            layers_map[cid] = {
+                "layer_id": cid,
+                "name": c["name"],
+                "generator": c["topology"],
+                "topology": c["topology"],
+                "representation": "CSR_STATIC",
+                "directed": c["topology"] in ("power_law_hub", "broadcast"),
+                "params": {
+                    "intra_density_bp": c["intra_density_pct"] * 100,
+                    "intra_density_pct": c["intra_density_pct"],
+                    "member_rule_nl": c["member_rule_nl"],
+                },
+                "delay": c["delay_ticks"],
+                "delay_ticks": c["delay_ticks"],
+                "fidelity_bp": c["fidelity_pct"] * 100,
+                "p_deliver_bp": max(1000, min(10000, c["intra_density_pct"] * 100)),
+            }
+        field_updates["communication.social_circles"] = circles
+        summary_zh.append(f"配置社会圈层: {len(circles)} 个 ({'、'.join(c['name'] for c in circles[:5])})")
+        summary_en.append(f"Social circles configured: {len(circles)} ({', '.join(c['circle_id'] for c in circles[:5])})")
+
+    # 3. cross_circle_density matrix -> communication.cross_circle_density & population.role_relations[]
+    raw_matrix = (
+        data.get("cross_circle_density")
+        if data.get("cross_circle_density") is not None
+        else (
+            nl_fields.get("cross_circle_density")
+            if nl_fields.get("cross_circle_density") is not None
+            else nl_fields.get("communication.cross_circle_density")
+        )
+    )
+    matrix = _normalize_cross_circle_density(raw_matrix)
+    if matrix:
+        touched_v13 = True
+        comm = spec.setdefault("communication", {"layers": {}})
+        if isinstance(comm, dict):
+            comm["cross_circle_density"] = matrix
+        declared_layers: set[str] = set()
+        if isinstance(comm, dict) and isinstance(comm.get("layers"), Mapping):
+            declared_layers.update(str(k) for k in comm["layers"].keys())
+        elif isinstance(comm, dict) and isinstance(comm.get("layers"), list):
+            for lyr in comm["layers"]:
+                if isinstance(lyr, Mapping) and lyr.get("layer_id"):
+                    declared_layers.add(str(lyr["layer_id"]))
+
+        roles = _collect_spec_roles(spec)
+        pop = spec.setdefault("population", {})
+        role_rels = list(pop.get("role_relations") or [])
+        # Drop any previously generated cross_circle_bridge entries to stay idempotent
+        role_rels = [
+            rr for rr in role_rels
+            if not (isinstance(rr, Mapping) and str(rr.get("relation", "")).startswith("cross_circle_bridge:"))
+        ]
+        for pair_key, pct in matrix.items():
+            if "__" in pair_key:
+                c_a, c_b = pair_key.split("__", 1)
+            elif "->" in pair_key:
+                c_a, c_b = pair_key.split("->", 1)
+            elif ":" in pair_key:
+                c_a, c_b = pair_key.split(":", 1)
+            else:
+                continue
+            c_a = c_a.strip()
+            c_b = c_b.strip()
+            rr_entry: dict[str, Any] = {
+                "relation": f"cross_circle_bridge:{c_a}__{c_b}",
+                "symmetric": True,
+                "strength_bp": pct * 100,
+                "density_pct": pct,
+                "source_circle": c_a,
+                "target_circle": c_b,
+            }
+            if roles:
+                rr_entry["source_role"] = roles[0]
+                rr_entry["target_role"] = roles[1] if len(roles) > 1 else roles[0]
+            if c_a in declared_layers:
+                rr_entry["layer_id"] = c_a
+            elif c_b in declared_layers:
+                rr_entry["layer_id"] = c_b
+            role_rels.append(rr_entry)
+        pop["role_relations"] = role_rels
+        field_updates["communication.cross_circle_density"] = matrix
+        summary_zh.append(f"跨圈交流密度矩阵: {len(matrix)} 条桥接关系")
+        summary_en.append(f"Cross-circle density matrix: {len(matrix)} bridges")
+
+    # 4. Attention slots & snapshot lag
+    raw_slots = data.get("default_attention_slots", nl_fields.get("communication.exposure_funnel.default_attention_slots"))
+    if raw_slots is not None and str(raw_slots).strip() != "":
+        try:
+            slots_n = _clamp_int(int(raw_slots), 1, 50)
+            comm = spec.setdefault("communication", {})
+            if isinstance(comm, dict):
+                comm.setdefault("exposure_funnel", {})["default_attention_slots"] = slots_n
+                field_updates["communication.exposure_funnel.default_attention_slots"] = slots_n
+        except (TypeError, ValueError):
+            pass
+
+    raw_lag = data.get("snapshot_lag", nl_fields.get("observations.default.snapshot_lag"))
+    if raw_lag is not None and str(raw_lag).strip() != "":
+        try:
+            lag_n = _clamp_int(int(raw_lag), 0, 12)
+            obs = spec.get("observations")
+            if isinstance(obs, dict):
+                for ov in obs.values():
+                    if isinstance(ov, dict):
+                        ov["snapshot_lag"] = lag_n
+            elif isinstance(obs, list):
+                for ov in obs:
+                    if isinstance(ov, dict):
+                        ov["snapshot_lag"] = lag_n
+            field_updates["observations.default.snapshot_lag"] = lag_n
+        except (TypeError, ValueError):
+            pass
+
+    # 5. custom_rules_nl[] + agent_prompt_instruction -> decisions & constraints.meta_rules
+    raw_rules = (
+        data.get("custom_rules_nl")
+        if data.get("custom_rules_nl") is not None
+        else (
+            nl_fields.get("custom_rules_nl")
+            if nl_fields.get("custom_rules_nl") is not None
+            else nl_fields.get("decisions.custom_rules_nl")
+        )
+    )
+    custom_rules = _normalize_custom_rules(raw_rules)
+    agent_prompt_instruction = str(
+        data.get("agent_prompt_instruction")
+        or nl_fields.get("agent_prompt_instruction")
+        or nl_fields.get("decisions.agent_prompt_instruction")
+        or ""
+    ).strip()
+
+    if custom_rules or agent_prompt_instruction:
+        touched_v13 = True
+        decisions = spec.get("decisions")
+        dec_targets: list[dict[str, Any]] = []
+        if isinstance(decisions, dict):
+            dec_targets = [v for v in decisions.values() if isinstance(v, dict)]
+        elif isinstance(decisions, list):
+            dec_targets = [v for v in decisions if isinstance(v, dict)]
+        for dec in dec_targets:
+            if custom_rules:
+                dec["custom_rules_nl"] = copy.deepcopy(custom_rules)
+            if agent_prompt_instruction:
+                dec["agent_prompt_instruction"] = agent_prompt_instruction
+
+        if custom_rules:
+            constraints = spec.get("constraints")
+            if isinstance(constraints, list):
+                meta_bucket = constraints
+            elif isinstance(constraints, dict):
+                meta_bucket = constraints.setdefault("meta_rules", [])
+            else:
+                spec["constraints"] = {"meta_rules": []}
+                meta_bucket = spec["constraints"]["meta_rules"]
+            existing_ids = {str(m.get("rule_id") or m.get("id")) for m in meta_bucket if isinstance(m, Mapping)}
+            for r in custom_rules:
+                rid = f"nl_{r['rule_id']}"
+                if rid in existing_ids:
+                    continue
+                meta_bucket.append(
+                    {
+                        "rule_id": rid,
+                        "kind": "meta_rule",
+                        "version": 1,
+                        "effective_tick": 0,
+                        "enacted_by": "researcher_nl",
+                        "title": r["title"],
+                        "rule_nl": r["rule_nl"],
+                        "description": f"{r['title']}: {r['rule_nl']}",
+                    }
+                )
+            field_updates["decisions.custom_rules_nl"] = custom_rules
+            summary_zh.append(f"写入自定义规则: {len(custom_rules)} 条")
+            summary_en.append(f"Custom NL rules recorded: {len(custom_rules)}")
+        if agent_prompt_instruction:
+            field_updates["decisions.agent_prompt_instruction"] = agent_prompt_instruction
+            summary_zh.append("已附加自定义 AI 市民决策提示词")
+            summary_en.append("Attached custom AI citizen prompt addendum")
+
+    # 6. resources_nl (only when enable_resources is True)
+    enable_res = data.get("enable_resources", nl_fields.get("enable_resources"))
+    resources_nl = str(data.get("resources_nl") or nl_fields.get("resources_nl") or "").strip()
+    if enable_res is True and resources_nl:
+        touched_v13 = True
+        parsed_r = _parse_resources_nl(resources_nl)
+        parsed_res_map: dict[str, dict[str, Any]] = parsed_r["resources"]
+        if parsed_res_map:
+            existing_res = spec.setdefault("resources", {})
+            if isinstance(existing_res, list):
+                existing_res = {str(x.get("name") or f"res_{i}"): x for i, x in enumerate(existing_res) if isinstance(x, dict)}
+                spec["resources"] = existing_res
+            fp_scale = spec.setdefault("metadata", {}).setdefault("fixed_point_scale", {})
+            invariants = spec.setdefault("invariants", [])
+            inv_assets = {str(inv.get("asset")) for inv in invariants if isinstance(inv, Mapping)}
+            for r_id, r_spec in parsed_res_map.items():
+                if r_id == "cash" and parsed_r["no_money"]:
+                    continue
+                if r_id not in existing_res:
+                    existing_res[r_id] = copy.deepcopy(r_spec)
+                    if r_spec.get("kind") == "CONSERVED":
+                        fp_scale[r_id] = int(r_spec.get("scale", 0))
+                        if r_id not in inv_assets:
+                            invariants.append({"invariant_id": f"bal_{r_id}", "kind": "balanced_journal", "asset": r_id})
+                            inv_assets.add(r_id)
+                        for st in (spec.get("population") or {}).get("strata") or []:
+                            if isinstance(st, dict):
+                                st.setdefault("ledgers", {}).setdefault(r_id, 0)
+                elif r_id == "cash" and parsed_r["initial_cash_cny"] is not None:
+                    existing_res[r_id]["initial_per_agent_cny"] = parsed_r["initial_cash_cny"]
+                    existing_res[r_id]["initial_per_agent_minor"] = parsed_r["initial_cash_cny"] * 100
+            if parsed_r["taxes"]:
+                insts = spec.get("institutions") or {}
+                if isinstance(insts, dict):
+                    bs_p = (insts.get("inst_balance_sheet") or {}).get("params")
+                    if isinstance(bs_p, dict):
+                        for tk in ("pit_bp", "cit_bp"):
+                            if tk in parsed_r["taxes"]:
+                                bs_p[tk] = parsed_r["taxes"][tk]
+                    if "vat_bp" in parsed_r["taxes"]:
+                        for gi in ("inst_goods_necessity", "inst_goods_luxury"):
+                            gp = (insts.get(gi) or {}).get("params")
+                            if isinstance(gp, dict):
+                                gp["vat_bp"] = parsed_r["taxes"]["vat_bp"]
+                spec.setdefault("public_state", {}).update(parsed_r["taxes"])
+            # Update capacity allocation institution if matching capacitated resource was added
+            if parsed_r["capacitated_ids"]:
+                cid = parsed_r["capacitated_ids"][0]
+                cap_val = int(parsed_res_map[cid]["capacity"])
+                for idef in (spec.get("institutions") or {}).values() if isinstance(spec.get("institutions"), dict) else []:
+                    if isinstance(idef, dict) and idef.get("kernel") == "std.allocate.capacity@1":
+                        scope = list(idef.get("resource_scope") or [])
+                        if cid not in scope and scope == ["shelter_spots"]:
+                            idef["resource_scope"] = [cid]
+                            idef.setdefault("params", {})["resource_id"] = cid
+                            idef["params"]["capacity"] = cap_val
+                            idef["params"]["collect_fee"] = not parsed_r["no_money"]
+            field_updates["resources_nl"] = resources_nl
+            field_updates["resources"] = list(parsed_res_map.keys())
+            summary_zh.append(f"解析自然语言资源规则: {', '.join(parsed_res_map.keys())}")
+            summary_en.append(f"Parsed resources_nl: {', '.join(parsed_res_map.keys())}")
+        if parsed_r["no_money"] and isinstance(spec.get("resources"), dict) and "cash" in spec["resources"]:
+            warnings.append("模板自带 cash 账本；若需完全无金钱实验，请切换零资产/容量机制。")
+
+    # 7. output_charts[] & ab_parallel_world -> evaluation
+    raw_charts = (
+        data.get("output_charts")
+        if data.get("output_charts") is not None
+        else (
+            nl_fields.get("output_charts")
+            if nl_fields.get("output_charts") is not None
+            else nl_fields.get("evaluation.metrics")
+        )
+    )
+    output_charts = _normalize_output_charts(raw_charts)
+    raw_ab = (
+        data.get("ab_parallel_world")
+        if data.get("ab_parallel_world") is not None
+        else (
+            nl_fields.get("ab_parallel_world")
+            if nl_fields.get("ab_parallel_world") is not None
+            else (
+                nl_fields.get("evaluation.counterfactual_branch")
+                if nl_fields.get("evaluation.counterfactual_branch") is not None
+                else nl_fields.get("counterfactual_branch")
+            )
+        )
+    )
+    ab_spec = _normalize_ab_parallel_world(raw_ab)
+
+    if output_charts or ab_spec is not None:
+        touched_v13 = True
+        eval_spec = spec.setdefault("evaluation", {})
+        if output_charts:
+            eval_spec["output_charts"] = output_charts
+            eval_spec["metrics"] = [
+                {
+                    "metric_id": cid,
+                    "name": _CHART_CATALOG[cid]["name"],
+                    "kind": "chart",
+                    "aggregation": _CHART_CATALOG[cid]["aggregation"],
+                    "description": _CHART_CATALOG[cid]["description"],
+                }
+                for cid in output_charts
+            ]
+            field_updates["evaluation.metrics"] = output_charts
+            summary_zh.append(f"输出图表配置: {len(output_charts)} 张")
+            summary_en.append(f"Output charts selected: {len(output_charts)}")
+
+        if ab_spec is not None:
+            seed_val = int((spec.get("metadata") or {}).get("root_seed", 202601))
+            ab_record = {
+                "enabled": bool(ab_spec["enabled"]),
+                "same_cohort": True,
+                "same_seed": seed_val,
+                "world_a_label": "A 世界（维持现状 / Control）",
+                "world_b_label": "B 世界（施加干预 / Treatment）",
+                "b_world_change_nl": ab_spec["b_world_change_nl"],
+            }
+            eval_spec["ab_parallel_world"] = ab_record
+            if ab_spec["enabled"]:
+                cfs = list(eval_spec.get("counterfactuals") or [])
+                cfs = [c for c in cfs if not (isinstance(c, Mapping) and c.get("name") == "parallel_ab_world_b")]
+                cfs.append(
+                    {
+                        "name": "parallel_ab_world_b",
+                        "control_world": "world_a_status_quo",
+                        "treatment_world": "world_b_intervention",
+                        "shared_seed": seed_val,
+                        "same_cohort": True,
+                        "intervention_nl": ab_spec["b_world_change_nl"] or "施加实验干预政策",
+                    }
+                )
+                eval_spec["counterfactuals"] = cfs
+                summary_zh.append(f"启用平行 A/B 对照实验（同种子 {seed_val}）")
+                summary_en.append(f"Enabled parallel A/B control world (shared seed {seed_val})")
+            field_updates["evaluation.counterfactual_branch"] = ab_record
+
+    # 8. Reproducibility manifest & v1.3 upgrade flag
+    if touched_v13:
+        spec["ir_version"] = "1.3"
+        if isinstance(spec.get("semantic_profile"), dict):
+            spec["semantic_profile"]["version"] = "1.3"
+        meta = spec.setdefault("metadata", {})
+        meta["reproducibility_manifest"] = {
+            "catalog_version": "1.3",
+            "root_seed": int(meta.get("root_seed", 202601)),
+            "enable_resources": enable_res if isinstance(enable_res, bool) else bool(spec.get("resources")),
+            "persondb_source": (spec.get("population") or {}).get("persondb_source"),
+            "social_circles": circles,
+            "cross_circle_density": matrix,
+            "custom_rules_nl": custom_rules,
+            "agent_prompt_instruction": agent_prompt_instruction,
+            "resources_nl": resources_nl,
+            "output_charts": output_charts,
+            "ab_parallel_world": (spec.get("evaluation") or {}).get("ab_parallel_world"),
+        }
 
 
 def _build_zero_asset_nl_spec(
@@ -1524,8 +2264,8 @@ def translate_nl_field_value(field_path: str, nl_text: str) -> dict[str, Any]:
             "warnings": warnings,
         }
 
-    # 6. resources
-    if path == "resources" or path.startswith("resources."):
+    # 6. resources / resources_nl
+    if path in ("resources", "resources_nl") or path.startswith("resources."):
         low_raw = raw.lower()
         if low_raw in ("无", "无资源", "零资产", "不需要", "none", "zero", "zero assets", "no resources", "{}", "[]"):
             return {
@@ -1535,6 +2275,20 @@ def translate_nl_field_value(field_path: str, nl_text: str) -> dict[str, Any]:
                 "parsed_value": {},
                 "summary_zh": "零资产模式：不启用货币或资源账本",
                 "summary_en": "Zero-asset mode: no currency or ledger resources enabled",
+                "warnings": warnings,
+            }
+        if path == "resources_nl":
+            parsed_nl = _parse_resources_nl(raw)
+            res_map = parsed_nl["resources"]
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": res_map,
+                "no_money": parsed_nl["no_money"],
+                "taxes": parsed_nl["taxes"],
+                "summary_zh": f"解析有限资源规则: {', '.join(res_map.keys())}" if res_map else "未识别出有限资源",
+                "summary_en": f"Parsed resource rules: {', '.join(res_map.keys())}" if res_map else "No scarce resources parsed",
                 "warnings": warnings,
             }
         res_map = _parse_resources_list(raw)
@@ -1667,9 +2421,17 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
     field_updates: dict[str, Any] = {}
 
     enable_resources_flag = data.get("enable_resources", nl_fields.get("enable_resources"))
+    resources_nl_text = str(data.get("resources_nl") or nl_fields.get("resources_nl") or "").strip()
     zero_asset_domain = _detect_zero_asset_domain(
         nl_prompt, nl_fields, base_template, enable_resources_flag
     )
+    # If caller enabled resources solely for a non-monetary capacitated quota (e.g. "三甲医院每日限号30个"),
+    # route cleanly to a zero-cash capacitated v1.3 spec instead of injecting macro cash!
+    if zero_asset_domain is None and enable_resources_flag is True and resources_nl_text:
+        parsed_r_probe = _parse_resources_nl(resources_nl_text)
+        macro_hits_probe = sum(1 for kw in _MACRO_KEYWORDS if kw in nl_prompt.lower())
+        if parsed_r_probe["capacitated_ids"] and (parsed_r_probe["no_money"] or (not parsed_r_probe["has_money"] and macro_hits_probe == 0)):
+            zero_asset_domain = "flood_evacuation"
 
     # ------------------------------------------------------------------
     # Branch 0: Zero-Asset Social Worlds (SocietyIR v1.3, NO fake cash!)
@@ -1712,16 +2474,29 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
             prompt=nl_prompt or title_val,
             persondb_source=persondb_src if isinstance(persondb_src, Mapping) else None,
         )
-        compiled = compile_world(spec)
-        actual_n = int(spec["population"]["total_agents"])
+        # If this is a non-monetary clinic/quota world via resources_nl, cleanly swap placeholder shelter_spots
+        if enable_resources_flag is True and resources_nl_text:
+            pr = _parse_resources_nl(resources_nl_text)
+            if pr["capacitated_ids"] and pr["capacitated_ids"][0] != "shelter_spots" and "shelter_spots" in spec.get("resources", {}):
+                cid = pr["capacitated_ids"][0]
+                cspec = pr["resources"][cid]
+                spec["resources"] = {cid: cspec}
+                spec["metadata"]["world_id"] = f"nl_{cid}_v13"
+                for idef in spec.get("institutions", {}).values():
+                    if idef.get("kernel") == "std.allocate.capacity@1":
+                        idef["resource_scope"] = [cid]
+                        idef["params"]["resource_id"] = cid
+                        idef["params"]["capacity"] = int(cspec["capacity"])
+                        idef["params"]["collect_fee"] = False
         za_zh_labels = {
             "campus_rumor": "校园谣言与信任流失（零资产 K8）",
             "epidemic_npi": "疫情防护行为与疫苗犹豫（零资产 K8）",
             "academic_review": "学术同行评审与研究跟风（零资产 K6+K7）",
             "oss_governance": "开源社区维护者 RFC 投票（零资产 K7）",
-            "flood_evacuation": "城市洪涝避难所应急疏散（无现金 K2 容量）",
+            "flood_evacuation": "有限名额容量分配（无现金 K2 容量）",
             "advisor_matching": "研究生导师稳定双选匹配（零资产 K5）",
         }
+        actual_n = int(spec["population"]["total_agents"])
         summary_zh = [
             f"识别零资产社会领域: {za_zh_labels.get(zero_asset_domain, zero_asset_domain)}",
             f"识别人口: {actual_n}人（未注入虚拟现金）",
@@ -1739,8 +2514,18 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
             "clock.unit": unit_n,
             "population.total_agents": actual_n,
             "domain_archetype": zero_asset_domain,
-            "enable_resources": False,
+            "enable_resources": bool(enable_resources_flag) if isinstance(enable_resources_flag, bool) else False,
         }
+        _apply_research_grade_config(
+            spec,
+            data,
+            nl_fields,
+            summary_zh=summary_zh,
+            summary_en=summary_en,
+            field_updates=field_updates,
+            warnings=warnings,
+        )
+        compiled = compile_world(spec)
         return {
             "ok": True,
             "world_spec": compiled.raw_spec,
@@ -1807,6 +2592,15 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
             field_updates["metadata.root_seed"] = sd
 
         n_pers = _apply_custom_personas(spec, custom_personas)
+        _apply_research_grade_config(
+            spec,
+            data,
+            nl_fields,
+            summary_zh=summary_zh,
+            summary_en=summary_en,
+            field_updates=field_updates,
+            warnings=warnings,
+        )
         compiled = compile_world(spec)
 
         pop_n = int((spec.get("population") or {}).get("total_agents", (spec.get("population") or {}).get("size", 0)))
@@ -2073,7 +2867,18 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
         summary_zh.append(f"注入自定义人格: {n_pers}位")
         summary_en.append(f"Injected custom personas: {n_pers}")
 
-    # 10. Validate through real SocietyIR v1.2 compiler!
+    # 9b. Research-grade Step 3/4/5 config (social_circles, cross_circle_density, rules, charts, A/B)
+    _apply_research_grade_config(
+        spec,
+        data,
+        nl_fields,
+        summary_zh=summary_zh,
+        summary_en=summary_en,
+        field_updates=field_updates,
+        warnings=warnings,
+    )
+
+    # 10. Validate through real SocietyIR v1.3 compiler!
     compiled = compile_world(spec)
 
     return {

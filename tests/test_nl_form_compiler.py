@@ -420,7 +420,7 @@ def test_serve_ui_nl_compile_live_http() -> None:
     try:
         hz = _get_json("/healthz")
         assert hz["ok"] is True
-        assert hz["ui_build"] == "20.0"
+        assert hz["ui_build"] == "21.0"
         assert hz["societyir_ready"] is True
 
         # 1. Full NL-to-SocietyIR compilation over HTTP
@@ -460,6 +460,246 @@ def test_serve_ui_nl_compile_live_http() -> None:
         assert run_resp["trace"]["conservation_ok"] is True
         assert "nl_compile" in run_resp
         _assert_rich_cognitive_trace(run_resp["trace"])
+
+        # 4. Live local player speech broadcast via /api/societyir/broadcast
+        demo_bundle = _get_json("/api/societyir/traces?preset=wonderecon_macro")
+        macro_trace = demo_bundle["trace"]
+        local_resp = _post_json(
+            "/api/societyir/broadcast",
+            {
+                "trace": macro_trace,
+                "tick": 1,
+                "player": {"name": "研究员小李", "role": "Observer", "zone": "goods_market"},
+                "message": "听说超市必需品下周要涨价15%，大家怎么看？",
+                "scope": "local",
+            },
+        )
+        assert local_resp["ok"] is True
+        ev_l = local_resp["broadcast_event"]
+        for k in ("id", "time_str", "place_id", "kind", "title_zh", "title_en", "story_zh", "story_en", "actors", "impact_tag_zh", "impact_tag_en"):
+            assert ev_l.get(k), f"Missing {k} in local broadcast_event"
+        assert ev_l["kind"] == "player_speech"
+        assert ev_l["place_id"] == "goods_market"
+        assert 2 <= len(local_resp["reactions"]) <= 4
+        for rx in local_resp["reactions"]:
+            for k in (
+                "agent_id",
+                "name_zh",
+                "name_en",
+                "zone",
+                "emote",
+                "emotion_zh",
+                "emotion_en",
+                "reply_zh",
+                "reply_en",
+                "memory_entry_zh",
+                "memory_entry_en",
+                "belief_shift_zh",
+                "belief_shift_en",
+            ):
+                assert rx.get(k), f"Missing {k} in local reaction: {rx}"
+            assert rx["emote"] in ("!", "?", "💬", "🪙", "♥")
+
+        # 5. Live global megaphone broadcast via /api/societyir/broadcast
+        global_resp = _post_json(
+            "/api/societyir/broadcast",
+            {
+                "trace": macro_trace,
+                "tick": 2,
+                "player": {"name": "政策观察员", "role": "Policy Analyst", "zone": "central_bank"},
+                "message": "央行下月可能再次加息75bp，是否会影响房贷和定存？",
+                "scope": "global",
+            },
+        )
+        assert global_resp["ok"] is True
+        ev_g = global_resp["broadcast_event"]
+        assert ev_g["kind"] == "player_megaphone"
+        assert ev_g["place_id"] == "town_square"
+        assert len(global_resp["reactions"]) == 4
+        distinct_zones = {rx["zone"] for rx in global_resp["reactions"]}
+        assert len(distinct_zones) >= 2
+        distinct_replies = {rx["reply_zh"] for rx in global_resp["reactions"]}
+        assert len(distinct_replies) == 4
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_multi_circle_and_cross_circle_density_compilation() -> None:
+    circles = [
+        {
+            "circle_id": "family",
+            "name": "核心家庭与亲友圈",
+            "member_rule_nl": "所有抽样市民（按家庭户号自动成团）",
+            "topology": "cliques",
+            "intra_density_pct": 85,
+            "delay_ticks": 0,
+            "fidelity_pct": 95,
+        },
+        {
+            "circle_id": "work_school",
+            "name": "职场与校园同行圈",
+            "member_rule_nl": "所有在职员工与在校学生",
+            "topology": "watts_strogatz_small_world",
+            "intra_density_pct": 52,
+            "delay_ticks": 0,
+            "fidelity_pct": 88,
+        },
+        {
+            "circle_id": "online_media",
+            "name": "线上公共平台与意见领袖圈",
+            "member_rule_nl": "活跃网民与 KOL",
+            "topology": "power_law_hub",
+            "intra_density_pct": 22,
+            "delay_ticks": 1,
+            "fidelity_pct": 74,
+        },
+        {
+            "circle_id": "neighborhood_hoa",
+            "name": "小区业主互助群",
+            "member_rule_nl": "同城同小区住户",
+            "topology": "sbm_community",
+            "intra_density_pct": 64,
+            "delay_ticks": 0,
+            "fidelity_pct": 90,
+        },
+    ]
+    cross_density = {
+        "family__work_school": 30,
+        "work_school__online_media": 55,
+        "family__online_media": 18,
+        "family__neighborhood_hoa": 72,
+    }
+    res = compile_nl_to_societyir(
+        {
+            "nl_prompt": "模拟200人连续跑12个月，第4个月加息50bp",
+            "base_template": "wonderecon_macro",
+            "social_circles": circles,
+            "cross_circle_density": cross_density,
+        }
+    )
+    assert res["ok"] is True and res["valid"] is True
+    spec = res["world_spec"]
+    assert spec["ir_version"] == "1.3"
+    layers = spec["communication"]["layers"]
+    for c in circles:
+        cid = c["circle_id"]
+        assert cid in layers
+        assert layers[cid]["layer_id"] == cid
+        assert layers[cid]["generator"] == c["topology"]
+        assert layers[cid]["params"]["intra_density_bp"] == c["intra_density_pct"] * 100
+        assert layers[cid]["params"]["member_rule_nl"] == c["member_rule_nl"]
+        assert layers[cid]["delay"] == c["delay_ticks"]
+        assert layers[cid]["fidelity_bp"] == c["fidelity_pct"] * 100
+
+    rels = spec["population"]["role_relations"]
+    rel_map = {r["relation"]: r for r in rels if str(r.get("relation", "")).startswith("cross_circle_bridge:")}
+    assert len(rel_map) == 4
+    for pair_key, pct in cross_density.items():
+        r = rel_map[f"cross_circle_bridge:{pair_key}"]
+        assert r["strength_bp"] == pct * 100
+
+    compiled = compile_world(spec)
+    assert compiled.ir_digest == res["ir_digest"]
+
+
+def test_custom_rules_non_monetary_quota_and_ab_parallel_world_compilation() -> None:
+    res = compile_nl_to_societyir(
+        {
+            "nl_prompt": "模拟80名患者在三甲医院排队挂号与口碑传播，共7天",
+            "enable_resources": True,
+            "resources_nl": "三甲医院每日限号30个，无金钱交易",
+            "custom_rules_nl": [
+                {
+                    "rule_id": "r_queue_word",
+                    "title": "候诊抱怨与分流口碑",
+                    "rule_nl": "若连续两天未挂上号，患者倾向在社区群提醒邻居改去社区诊所",
+                }
+            ],
+            "agent_prompt_instruction": "请结合家庭照护负担与就医距离权衡是否继续排队。",
+            "output_charts": [
+                "opinion_curve",
+                "circle_comparison_bar",
+                "network_cascade",
+                "event_timeline",
+            ],
+            "ab_parallel_world": {
+                "enabled": True,
+                "b_world_change_nl": "B 世界增加 10 个弹性分流号源并提前发布候诊提醒",
+            },
+        }
+    )
+    assert res["ok"] is True and res["valid"] is True
+    spec = res["world_spec"]
+    assert spec["ir_version"] == "1.3"
+
+    # Zero cash injected for explicitly non-monetary capacitated quota!
+    assert "cash" not in (spec.get("resources") or {})
+    assert "clinic_slots" in spec["resources"]
+    assert spec["resources"]["clinic_slots"]["kind"] == "CAPACITATED"
+    assert spec["resources"]["clinic_slots"]["capacity"] == 30
+    assert spec["resources"]["clinic_slots"]["reset_each_tick"] is True
+
+    # Custom NL rules & prompt addendum stored for 100% reproducibility
+    meta_rules = spec["constraints"]["meta_rules"]
+    assert any(r["rule_id"] == "nl_r_queue_word" for r in meta_rules)
+    manifest = spec["metadata"]["reproducibility_manifest"]
+    assert manifest["agent_prompt_instruction"] == "请结合家庭照护负担与就医距离权衡是否继续排队。"
+    assert len(manifest["custom_rules_nl"]) == 1
+    for dec in spec["decisions"].values():
+        assert dec["agent_prompt_instruction"] == "请结合家庭照护负担与就医距离权衡是否继续排队。"
+
+    # Charts & A/B parallel control world
+    assert spec["evaluation"]["output_charts"] == [
+        "opinion_curve",
+        "circle_comparison_bar",
+        "network_cascade",
+        "event_timeline",
+    ]
+    assert len(spec["evaluation"]["metrics"]) == 4
+    ab = spec["evaluation"]["ab_parallel_world"]
+    assert ab["enabled"] is True
+    assert ab["same_cohort"] is True
+    assert ab["same_seed"] == spec["metadata"]["root_seed"]
+    assert any(cf.get("name") == "parallel_ab_world_b" for cf in spec["evaluation"]["counterfactuals"])
+
+    # Cleanly compiles through SocietyIR validator
+    compiled = compile_world(spec)
+    assert compiled.ir_digest == res["ir_digest"]
+
+
+def test_schema_catalog_v13_plain_language_and_research_fields() -> None:
+    backend_cat = json.loads((REPO_ROOT / "societyir" / "schema" / "schema_catalog.json").read_text(encoding="utf-8"))
+    ui_cat = json.loads((REPO_ROOT.parent / "ssinfra-ui" / "public" / "data" / "schema_catalog.json").read_text(encoding="utf-8"))
+    assert backend_cat == ui_cat
+
+    steps = {s["step_id"]: s for s in backend_cat["standard_steps"]}
+    s2 = {f["key"]: f for f in steps["step_2_persondb"]["fields"]}
+    assert s2["context_column"]["plain_name_zh"] == "人物背景描述列（给大模型读的人设文本）"
+    assert s2["filter_rule"]["plain_name_zh"] == "筛选并抽取哪些人（人群抽样条件）"
+
+    s3 = {f["key"]: f for f in steps["step_3_social"]["fields"]}
+    assert len(s3["social_circles"]["default"]) == 3
+    assert s3["cross_circle_density"]["default"] == {
+        "family__work_school": 30,
+        "work_school__online_media": 55,
+        "family__online_media": 18,
+    }
+
+    s4 = {f["key"]: f for f in steps["step_4_mechanisms"]["fields"]}
+    assert s4["enable_resources"]["plain_name_zh"] == "实验中是否存在有限的名额、预算、积分或金钱？（没有可跳过）"
+    assert s4["enable_resources"]["default"] is False
+    assert "custom_rules_nl" in s4 and "agent_prompt_instruction" in s4 and "resources_nl" in s4
+
+    s5 = {f["key"]: f for f in steps["step_5_shocks"]["fields"]}
+    assert s5["metrics"]["plain_name_zh"] == "模拟结束后，想看哪些结果图表？"
+    chart_vals = [opt["value"] for opt in s5["metrics"]["options"]]
+    assert chart_vals == [
+        "opinion_curve",
+        "macro_kpi_lines",
+        "circle_comparison_bar",
+        "distribution_gini",
+        "network_cascade",
+        "event_timeline",
+    ]
+    assert s5["counterfactual_branch"]["plain_name_zh"] == "平行世界 A/B 对照实验（如果不干预会怎样？）"

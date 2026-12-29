@@ -558,7 +558,7 @@ def test_serve_ui_persondb_http_endpoints_and_ui_build_v20() -> None:
         # /healthz reports ui_build 20.0 & persondb_ready True
         with opener.open(f"{base_url}/healthz", timeout=10) as r:
             hz = json.loads(r.read().decode("utf-8"))
-        assert hz["ui_build"] == "20.0"
+        assert float(hz["ui_build"]) >= 21.0
         assert hz["persondb_ready"] is True
 
         # GET /api/persondb/datasets
