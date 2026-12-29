@@ -201,6 +201,61 @@ _PERSISTENT_EXTRA_KINDS: frozenset[str] = frozenset(
 )
 
 
+_NON_LEDGER_GRAPH_KERNELS: frozenset[str] = frozenset(
+    {
+        "std.network.rewire@1",
+        "std.flow.contagion@1",
+        "std.rank.feed_exposure@1",
+        "std.vote.collective@1",
+    }
+)
+
+
+def _uses_non_ledger_k11(raw_spec: Mapping[str, Any]) -> bool:
+    """Return True if an institution or combinator contains K11 and uses only non-ledger graph/social kernels."""
+    found_k11 = False
+    ok = True
+
+    def _walk(node: Any) -> None:
+        nonlocal found_k11, ok
+        if not ok:
+            return
+        if isinstance(node, str):
+            norm = KERNEL_FAMILIES.get(node, node)
+            if norm == "std.network.rewire@1":
+                found_k11 = True
+            elif norm not in _NON_LEDGER_GRAPH_KERNELS:
+                ok = False
+            return
+        if not isinstance(node, Mapping):
+            return
+        k = node.get("kernel") or node.get("kernel_id")
+        if isinstance(k, str):
+            norm = KERNEL_FAMILIES.get(k, k)
+            if norm == "std.network.rewire@1":
+                found_k11 = True
+            elif norm == "std.flow.contagion@1":
+                mode = str((node.get("params") or {}).get("mode", "complex_contagion")).lower()
+                if mode in ("cpr_harvest_sanction", "cpr", "capacitated_flow", "flow"):
+                    ok = False
+            elif norm not in _NON_LEDGER_GRAPH_KERNELS:
+                ok = False
+        comb = node.get("combinator")
+        if isinstance(comb, Mapping):
+            _walk(comb)
+        for list_key in ("steps", "stages", "branches"):
+            children = node.get(list_key)
+            if isinstance(children, Sequence) and not isinstance(children, (str, bytes)):
+                for child in children:
+                    _walk(child)
+        for single_key in ("inner", "body", "left", "right"):
+            if single_key in node:
+                _walk(node[single_key])
+
+    _walk(raw_spec)
+    return found_k11 and ok
+
+
 def _has_active_graph_overlay(overlay: GraphOverlay) -> bool:
     """Return True iff `overlay` has committed dynamic mutations beyond its immutable base CSR."""
     return bool(
@@ -3309,7 +3364,10 @@ class ReferenceEngine:
                                     allowed_accounts_set.add(val_acct)
 
             kernel_props = kernel_obj.properties()
-            is_non_ledger_k11 = kernel_props.kernel_id == "std.network.rewire@1"
+            is_non_ledger_k11 = (
+                kernel_props.kernel_id == "std.network.rewire@1"
+                or _uses_non_ledger_k11(inst.raw_spec)
+            )
             explicit_allowed_accounts = inst.raw_spec.get("allowed_accounts")
             if isinstance(explicit_allowed_accounts, Sequence) and not isinstance(
                 explicit_allowed_accounts, (str, bytes)
@@ -3318,9 +3376,9 @@ class ReferenceEngine:
                     str(a) for a in explicit_allowed_accounts
                 )
             elif inst.has_explicit_resource_scope and not inst.resource_scope:
-                # Non-ledger K11 graph institutions declare resource_scope=[] to indicate
-                # zero ledger asset access (allowed_assets=frozenset()); without an explicit
-                # allowed_accounts restriction, graph endpoints stay unrestricted (None).
+                # Non-ledger K11 graph institutions (and pure K8+K11 combinators) declare
+                # resource_scope=[] to indicate zero ledger asset access (allowed_assets=frozenset());
+                # without an explicit allowed_accounts restriction, graph endpoints stay unrestricted (None).
                 env_accounts = None if is_non_ledger_k11 else frozenset()
             elif allowed_accounts_set:
                 env_accounts = frozenset(allowed_accounts_set)
@@ -3991,7 +4049,10 @@ class ReferenceEngine:
                         allowed_accounts_set.add(val_acct)
 
             kernel_props = kernel_obj.properties()
-            is_non_ledger_k11 = kernel_props.kernel_id == "std.network.rewire@1"
+            is_non_ledger_k11 = (
+                kernel_props.kernel_id == "std.network.rewire@1"
+                or _uses_non_ledger_k11(inst.raw_spec)
+            )
             explicit_allowed_accounts = inst.raw_spec.get("allowed_accounts")
             if isinstance(explicit_allowed_accounts, Sequence) and not isinstance(
                 explicit_allowed_accounts, (str, bytes)

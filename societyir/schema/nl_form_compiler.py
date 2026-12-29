@@ -2,8 +2,8 @@
 
 Translates free-form Chinese/English experiment descriptions (`nl_prompt`) AND
 per-field natural-language inputs (`nl_fields`) directly into schema-validated
-SocietyIR v1.2 / v1.0 JSON specifications without requiring researchers to edit
-raw JSON.
+SocietyIR v1.3 / v1.2 / v1.0 JSON specifications without requiring researchers
+to edit raw JSON. Never injects fake ``cash`` into zero-asset social worlds.
 
 Public API:
   - ``compile_nl_to_societyir(payload: dict) -> dict``
@@ -149,6 +149,426 @@ _NON_MACRO_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
         "opinion contagion",
     ),
 }
+
+_ZERO_ASSET_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "epidemic_npi": (
+        "疫情",
+        "传染病",
+        "疫苗",
+        "疫苗犹豫",
+        "口罩",
+        "防疫",
+        "隔离",
+        "公卫",
+        "epidemic",
+        "pandemic",
+        "vaccine",
+        "hesitancy",
+        "npi",
+        "mask",
+    ),
+    "academic_review": (
+        "同行评审",
+        "审稿",
+        "论文评审",
+        "学术跟风",
+        "研究热点",
+        "学术评审",
+        "peer review",
+        "manuscript",
+        "academic",
+        "bandwagon",
+        "reviewer",
+    ),
+    "oss_governance": (
+        "开源社区",
+        "开源治理",
+        "维护者",
+        "rfc",
+        "开源投票",
+        "open-source",
+        "open source",
+        "maintainer",
+        "pull request",
+        "oss governance",
+    ),
+    "flood_evacuation": (
+        "洪水",
+        "内涝",
+        "暴雨",
+        "避难所",
+        "疏散",
+        "撤离",
+        "防汛",
+        "flood",
+        "evacuation",
+        "shelter",
+        "emergency routing",
+    ),
+    "advisor_matching": (
+        "导师",
+        "研究生",
+        "博士生",
+        "硕士生",
+        "双向选择",
+        "双选",
+        "advisor",
+        "graduate student",
+        "supervisor",
+        "mentorship",
+        "phd match",
+    ),
+    "campus_rumor": (
+        "校园谣言",
+        "谣言",
+        "传言",
+        "辟谣",
+        "舆情",
+        "信任流失",
+        "信任崩塌",
+        "观点传播",
+        "复杂传染",
+        "rumor",
+        "trust erosion",
+        "debunk",
+        "misinformation",
+        "opinion contagion",
+    ),
+}
+
+_MONEY_KEYWORDS: tuple[str, ...] = (
+    "现金",
+    "货币",
+    "资金",
+    "钱",
+    "人民币",
+    "美元",
+    "预算",
+    "税",
+    "补贴",
+    "佣金",
+    "薪资",
+    "工资",
+    "股价",
+    "股票",
+    "银行",
+    "利率",
+    "cash",
+    "money",
+    "currency",
+    "budget",
+    "tax",
+    "subsidy",
+    "wage",
+    "salary",
+    "commission",
+    "stock",
+    "bank",
+    "interest rate",
+)
+
+
+def _has_money_signal(text: str) -> bool:
+    low = (text or "").lower()
+    return any(kw in low for kw in _MONEY_KEYWORDS)
+
+
+def _build_zero_asset_nl_spec(
+    domain_id: str,
+    *,
+    title: str,
+    total_agents: int,
+    total_ticks: int,
+    clock_unit: str,
+    root_seed: int,
+    prompt: str,
+    persondb_source: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a pure-declarative SocietyIR v1.3 zero-money world spec (no fake cash injected)."""
+    n = _clamp_int(total_agents, 12, 500)
+    ticks = _clamp_int(total_ticks, 2, 48)
+    base_pop: dict[str, Any] = {
+        "mode": "exact_quota_stratified",
+        "total_agents": n,
+    }
+    if isinstance(persondb_source, Mapping) and persondb_source:
+        base_pop["persondb_source"] = dict(persondb_source)
+
+    if domain_id == "campus_rumor":
+        n_src = 2
+        n_stu = max(10, n - n_src)
+        base_pop["total_agents"] = n_stu + n_src
+        base_pop["roles"] = {
+            "student": {"role_id": "student", "name": "在校学生", "quota": n_stu},
+            "rumor_source": {"role_id": "rumor_source", "name": "消息源", "quota": n_src, "is_hub": True},
+        }
+        base_pop["strata"] = [
+            {"name": "student_stratum", "role": "student", "prefix": "stu", "weight": n_stu, "attributes": {"believes_rumor": False, "frac_thresh_bp": 2000, "abs_thresh": 2, "trust_bp": 6500}},
+            {"name": "source_stratum", "role": "rumor_source", "prefix": "src", "weight": n_src, "attributes": {"believes_rumor": True, "frac_thresh_bp": 0, "abs_thresh": 0, "trust_bp": 2000}},
+        ]
+        return {
+            "ir_version": "1.3",
+            "metadata": {"world_id": "nl_campus_rumor_v13", "title": title, "description": prompt, "domain": "L", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+            "population": base_pop,
+            "resources": {},
+            "public_state": {"debunk_issued": False, "adopted_fraction_bp": 0},
+            "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+            "communication": {
+                "layers": {
+                    "campus_chat": {"layer_id": "campus_chat", "generator": "watts_strogatz_small_world", "representation": "CSR_STATIC", "directed": False, "params": {"k": 6, "p_rewire": 0.15}, "p_deliver_bp": 9500}
+                },
+                "exposure_funnel": {"default_attention_slots": 5},
+            },
+            "observations": {
+                "student_view": {"view_id": "student_view", "roles": ["student", "rumor_source"], "public_fields": ["debunk_issued", "adopted_fraction_bp"], "self_fields": ["believes_rumor", "trust_bp"], "layers": ["campus_chat"]},
+            },
+            "intents": {
+                "share_signal": {"intent_type": "share_signal", "allowed_roles": ["student", "rumor_source"]},
+            },
+            "decisions": {
+                "rumor_stance": {
+                    "decision_id": "rumor_stance",
+                    "roles": ["student", "rumor_source"],
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "student_view",
+                    "allowed_intents": ["share_signal"],
+                    "action_space": {"generator": "static_list", "candidates": [{"action_id": "observe", "intent_type": "share_signal", "payload": {"action": "OBSERVE"}}]},
+                    "strategy": {"op": "preset.social_conformity@1", "choice": "argmax", "private_belief_expr": "0.5", "observed_majority_expr": "0.5"},
+                }
+            },
+            "institutions": {
+                "rumor_spread": {
+                    "institution_id": "rumor_spread",
+                    "kernel": "std.flow.contagion@1",
+                    "intent_types": ["share_signal"],
+                    "resource_scope": [],
+                    "params": {"mode": "complex_contagion", "layer_id": "campus_chat", "state_field": "believes_rumor", "rule": "OR", "default_frac_thresh_bp": 2000, "default_abs_thresh": 1},
+                }
+            },
+            "events": [{"event_id": "official_debunk", "kind": "emit", "topic": "public_patch", "tick": min(3, max(1, ticks - 1)), "payload": {"public_state": {"debunk_issued": True}}}],
+        }
+
+    if domain_id == "epidemic_npi":
+        n_seed = max(2, n // 20)
+        n_res = max(10, n - n_seed)
+        base_pop["total_agents"] = n_res + n_seed
+        base_pop["roles"] = {
+            "resident": {"role_id": "resident", "name": "社区居民", "quota": n_res},
+            "early_adopter": {"role_id": "early_adopter", "name": "早期防护/接种者", "quota": n_seed},
+        }
+        base_pop["strata"] = [
+            {"name": "resident_stratum", "role": "resident", "prefix": "res", "weight": n_res, "attributes": {"npi_adopted": False, "frac_thresh_bp": 2500, "abs_thresh": 2}},
+            {"name": "adopter_stratum", "role": "early_adopter", "prefix": "ea", "weight": n_seed, "attributes": {"npi_adopted": True, "frac_thresh_bp": 0, "abs_thresh": 0}},
+        ]
+        return {
+            "ir_version": "1.3",
+            "metadata": {"world_id": "nl_epidemic_npi_v13", "title": title, "description": prompt, "domain": "I", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+            "population": base_pop,
+            "resources": {},
+            "public_state": {"health_alert_level": 1, "adopted_fraction_bp": 0},
+            "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+            "communication": {
+                "layers": {
+                    "household_and_peer": {"layer_id": "household_and_peer", "generator": "watts_strogatz_small_world", "representation": "CSR_STATIC", "directed": False, "params": {"k": 6, "p_rewire": 0.2}, "p_deliver_bp": 9800}
+                }
+            },
+            "observations": {
+                "resident_view": {"view_id": "resident_view", "roles": ["resident", "early_adopter"], "public_fields": ["health_alert_level", "adopted_fraction_bp"], "self_fields": ["npi_adopted"], "layers": ["household_and_peer"]},
+            },
+            "intents": {"adopt_npi": {"intent_type": "adopt_npi", "allowed_roles": ["resident", "early_adopter"]}},
+            "decisions": {
+                "npi_choice": {
+                    "decision_id": "npi_choice",
+                    "roles": ["resident", "early_adopter"],
+                    "cognitive_mode": "declarative_algebra",
+                    "observation_view": "resident_view",
+                    "allowed_intents": ["adopt_npi"],
+                    "action_space": {"generator": "static_list", "candidates": [{"action_id": "check_peers", "intent_type": "adopt_npi", "payload": {"action": "CHECK"}}]},
+                    "strategy": {"op": "preset.planned_behavior@1", "choice": "argmax"},
+                }
+            },
+            "institutions": {
+                "npi_contagion": {
+                    "institution_id": "npi_contagion",
+                    "kernel": "std.flow.contagion@1",
+                    "intent_types": ["adopt_npi"],
+                    "resource_scope": [],
+                    "params": {"mode": "complex_contagion", "layer_id": "household_and_peer", "state_field": "npi_adopted", "rule": "OR", "default_frac_thresh_bp": 2500, "default_abs_thresh": 1},
+                }
+            },
+            "events": [{"event_id": "cdc_broadcast", "kind": "emit", "topic": "public_patch", "tick": min(2, max(1, ticks - 1)), "payload": {"public_state": {"health_alert_level": 3}}}],
+        }
+
+    if domain_id == "academic_review":
+        n_author = max(4, n // 4)
+        n_rev = max(8, n - n_author)
+        base_pop["total_agents"] = n_author + n_rev
+        base_pop["roles"] = {
+            "author": {"role_id": "author", "name": "论文作者", "quota": n_author},
+            "reviewer": {"role_id": "reviewer", "name": "评审专家", "quota": n_rev},
+        }
+        base_pop["strata"] = [
+            {"name": "author_stratum", "role": "author", "prefix": "auth", "weight": n_author, "attributes": {"quality_bp": 7800}},
+            {"name": "reviewer_stratum", "role": "reviewer", "prefix": "rev", "weight": n_rev, "attributes": {"expertise_bp": 7000}},
+        ]
+        return {
+            "ir_version": "1.3",
+            "metadata": {"world_id": "nl_academic_review_v13", "title": title, "description": prompt, "domain": "L", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+            "population": base_pop,
+            "resources": {},
+            "public_state": {
+                "contents": {
+                    "paper_01": {"content_id": "paper_01", "author_id": "auth_0000", "quality_bp": 8400, "engagement_bp": 5500, "tags": ["nlp"], "created_tick": 0, "traffic_tier": "tier0"},
+                    "paper_02": {"content_id": "paper_02", "author_id": "auth_0001", "quality_bp": 6200, "engagement_bp": 8200, "tags": ["trend"], "created_tick": 0, "traffic_tier": "tier0"},
+                }
+            },
+            "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+            "intents": {
+                "browse_papers": {"intent_type": "browse_papers", "allowed_roles": ["reviewer", "author"]},
+                "cast_review_vote": {"intent_type": "cast_review_vote", "allowed_roles": ["reviewer"]},
+            },
+            "decisions": {
+                "browse_decision": {
+                    "decision_id": "browse_decision",
+                    "roles": ["reviewer", "author"],
+                    "cognitive_mode": "declarative_algebra",
+                    "allowed_intents": ["browse_papers"],
+                    "action_space": {"generator": "static_list", "candidates": [{"action_id": "browse", "intent_type": "browse_papers", "payload": {"action": "BROWSE", "k": 2}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]}]},
+                    "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+                },
+                "vote_decision": {
+                    "decision_id": "vote_decision",
+                    "roles": ["reviewer"],
+                    "cognitive_mode": "declarative_algebra",
+                    "allowed_intents": ["cast_review_vote"],
+                    "action_space": {"generator": "static_list", "candidates": [
+                        {"action_id": "accept", "intent_type": "cast_review_vote", "payload": {"proposal_id": "spotlight_rfc", "choice": "YES"}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]},
+                        {"action_id": "reject", "intent_type": "cast_review_vote", "payload": {"proposal_id": "spotlight_rfc", "choice": "NO"}, "outcomes": [{"prob": 1.0, "payoff": 0.4}]},
+                    ]},
+                    "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+                },
+            },
+            "institutions": {
+                "paper_feed": {"institution_id": "paper_feed", "kernel": "std.rank.feed_exposure@1", "order": 1, "intent_types": ["browse_papers"], "resource_scope": [], "params": {"default_k": 2}},
+                "review_panel": {"institution_id": "review_panel", "kernel": "std.vote.collective@1", "order": 2, "intent_types": ["cast_review_vote"], "resource_scope": [], "params": {"proposal_id": "spotlight_rfc", "quorum_bp": 5000, "threshold_bp": 5000}},
+            },
+        }
+
+    if domain_id == "oss_governance":
+        base_pop["roles"] = {"maintainer": {"role_id": "maintainer", "name": "社区维护者", "quota": n}}
+        base_pop["strata"] = [{"name": "maintainer_stratum", "role": "maintainer", "prefix": "mnt", "weight": n, "attributes": {"merit_score": 70}}]
+        return {
+            "ir_version": "1.3",
+            "metadata": {"world_id": "nl_oss_governance_v13", "title": title, "description": prompt, "domain": "G", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+            "population": base_pop,
+            "resources": {},
+            "public_state": {"rfc_status": "OPEN"},
+            "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+            "intents": {"rfc_ballot": {"intent_type": "rfc_ballot", "allowed_roles": ["maintainer"]}},
+            "decisions": {
+                "vote_rfc": {
+                    "decision_id": "vote_rfc",
+                    "roles": ["maintainer"],
+                    "cognitive_mode": "declarative_algebra",
+                    "allowed_intents": ["rfc_ballot"],
+                    "action_space": {"generator": "static_list", "candidates": [
+                        {"action_id": "yes", "intent_type": "rfc_ballot", "payload": {"proposal_id": "rfc_042", "choice": "YES"}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]},
+                        {"action_id": "no", "intent_type": "rfc_ballot", "payload": {"proposal_id": "rfc_042", "choice": "NO"}, "outcomes": [{"prob": 1.0, "payoff": 0.2}]},
+                    ]},
+                    "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+                }
+            },
+            "institutions": {
+                "rfc_vote": {"institution_id": "rfc_vote", "kernel": "std.vote.collective@1", "intent_types": ["rfc_ballot"], "resource_scope": [], "params": {"proposal_id": "rfc_042", "quorum_bp": 5000, "threshold_bp": 6000}},
+            },
+        }
+
+    if domain_id == "flood_evacuation":
+        cap = max(5, n // 2)
+        base_pop["roles"] = {"citizen": {"role_id": "citizen", "name": "待疏散居民", "quota": n}}
+        base_pop["strata"] = [{"name": "citizen_stratum", "role": "citizen", "prefix": "cit", "weight": n, "attributes": {"vulnerability": 60}}]
+        return {
+            "ir_version": "1.3",
+            "metadata": {"world_id": "nl_flood_evacuation_v13", "title": title, "description": prompt, "domain": "I", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+            "population": base_pop,
+            "resources": {
+                "shelter_spots": {"name": "shelter_spots", "asset": "spot", "kind": "CAPACITATED", "unit": "spot", "capacity": cap, "reset_each_tick": True}
+            },
+            "public_state": {"flood_warning": True},
+            "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+            "intents": {"request_shelter": {"intent_type": "request_shelter", "allowed_roles": ["citizen"]}},
+            "decisions": {
+                "evacuate": {
+                    "decision_id": "evacuate",
+                    "roles": ["citizen"],
+                    "cognitive_mode": "declarative_algebra",
+                    "allowed_intents": ["request_shelter"],
+                    "action_space": {"generator": "static_list", "candidates": [{"action_id": "go_shelter", "intent_type": "request_shelter", "payload": {"qty": 1, "vulnerability": 60}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]}]},
+                    "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+                }
+            },
+            "institutions": {
+                "shelter_dispatch": {
+                    "institution_id": "shelter_dispatch",
+                    "kernel": "std.allocate.capacity@1",
+                    "intent_types": ["request_shelter"],
+                    "resource_scope": ["shelter_spots"],
+                    "params": {"resource_id": "shelter_spots", "capacity": cap, "method": "priority_score", "score_field": "vulnerability", "collect_fee": False},
+                }
+            },
+        }
+
+    # advisor_matching
+    n_adv = max(3, n // 4)
+    n_stu = max(6, n - n_adv)
+    base_pop["total_agents"] = n_stu + n_adv
+    base_pop["roles"] = {
+        "grad_student": {"role_id": "grad_student", "name": "研究生", "quota": n_stu},
+        "advisor": {"role_id": "advisor", "name": "导师", "quota": n_adv, "is_hub": True},
+    }
+    base_pop["strata"] = [
+        {"name": "grad_stratum", "role": "grad_student", "prefix": "gs", "weight": n_stu, "attributes": {"side": "PROPOSER"}},
+        {"name": "adv_stratum", "role": "advisor", "prefix": "adv", "weight": n_adv, "attributes": {"side": "RECEIVER", "capacity": 2}},
+    ]
+    adv_ids = [f"adv_{i:04d}" for i in range(n_adv)]
+    stu_ids = [f"gs_{i:04d}" for i in range(n_stu)]
+    return {
+        "ir_version": "1.3",
+        "metadata": {"world_id": "nl_advisor_matching_v13", "title": title, "description": prompt, "domain": "I", "root_seed": root_seed, "determinism_level": "R2_SEEDED_REEXEC"},
+        "population": base_pop,
+        "resources": {},
+        "public_state": {"matching_cycle": "fall"},
+        "clock": {"unit": clock_unit, "total_ticks": ticks, "max_microsteps": 16},
+        "intents": {"submit_pref": {"intent_type": "submit_pref", "allowed_roles": ["grad_student", "advisor"]}},
+        "decisions": {
+            "student_pref": {
+                "decision_id": "student_pref",
+                "roles": ["grad_student"],
+                "cognitive_mode": "declarative_algebra",
+                "allowed_intents": ["submit_pref"],
+                "action_space": {"generator": "static_list", "candidates": [{"action_id": "rank_adv", "intent_type": "submit_pref", "payload": {"side": "PROPOSER", "preferences": adv_ids}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]}]},
+                "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+            },
+            "advisor_pref": {
+                "decision_id": "advisor_pref",
+                "roles": ["advisor"],
+                "cognitive_mode": "declarative_algebra",
+                "allowed_intents": ["submit_pref"],
+                "action_space": {"generator": "static_list", "candidates": [{"action_id": "rank_stu", "intent_type": "submit_pref", "payload": {"side": "RECEIVER", "capacity": 2, "preferences": stu_ids}, "outcomes": [{"prob": 1.0, "payoff": 1.0}]}]},
+                "strategy": {"op": "preset.expected_utility_logit@1", "choice": "argmax"},
+            },
+        },
+        "institutions": {
+            "advisor_match": {
+                "institution_id": "advisor_match",
+                "kernel": "std.match.bilateral@1",
+                "intent_types": ["submit_pref"],
+                "resource_scope": [],
+                "params": {"market_id": "grad_advisor", "method": "deferred_acceptance", "settle_contracts": False},
+            }
+        },
+    }
+
 
 _TEMPLATE_BENCHMARK_FILES: dict[str, str] = {
     "wonderecon_macro": "wonderecon_macroeconomy.societyir.json",
@@ -799,6 +1219,66 @@ def _scale_wonderecon_strata(
     return {r: int(st["weight"]) for r, st in by_role.items()}
 
 
+def _detect_zero_asset_domain(
+    nl_prompt: str,
+    nl_fields: Mapping[str, Any],
+    base_template: str,
+    enable_resources: Any,
+) -> str | None:
+    """Detect pure zero-asset social simulation domains when no money/macro signals exist."""
+    tpl = (base_template or "").strip().lower()
+    if tpl in ("wonderecon_macro", "custom_macro", "wonderecon_macroeconomy", "medical_insurance", "xiaohongshu_feed", "collective_governance"):
+        return None
+    if tpl in _ZERO_ASSET_DOMAIN_KEYWORDS:
+        return tpl
+
+    combined = " ".join(
+        str(x)
+        for x in (
+            nl_prompt,
+            nl_fields.get("metadata.title"),
+            nl_fields.get("metadata.description"),
+            nl_fields.get("events.shocks_nl"),
+            nl_fields.get("institutions.primary_mechanism"),
+        )
+        if x
+    ).strip()
+    low = combined.lower()
+    if not low:
+        return None
+
+    macro_hits = sum(1 for kw in _MACRO_KEYWORDS if kw in low)
+    if macro_hits > 0 and enable_resources is not False:
+        return None
+    if _has_money_signal(low) and enable_resources is not False:
+        return None
+
+    # Score zero-asset domains (check specific domains before generic campus_rumor)
+    best_dom: str | None = None
+    best_score = 0
+    for dom, kws in _ZERO_ASSET_DOMAIN_KEYWORDS.items():
+        score = sum(1 for kw in kws if kw in low)
+        if score > best_score:
+            best_score = score
+            best_dom = dom
+    if best_dom is not None and best_score >= 1:
+        return best_dom
+
+    # Explicit enable_resources=False without matching macro/money defaults to a zero-asset social template
+    if enable_resources is False:
+        mech = str(nl_fields.get("institutions.primary_mechanism") or "").upper()
+        if "K7" in mech:
+            return "oss_governance"
+        if "K5" in mech:
+            return "advisor_matching"
+        if "K2" in mech:
+            return "flood_evacuation"
+        if "K6" in mech:
+            return "academic_review"
+        return "campus_rumor"
+    return None
+
+
 def _should_use_macro_template(
     nl_prompt: str,
     base_template: str,
@@ -1046,16 +1526,27 @@ def translate_nl_field_value(field_path: str, nl_text: str) -> dict[str, Any]:
 
     # 6. resources
     if path == "resources" or path.startswith("resources."):
-        res_map = _parse_resources_list(raw)
-        if not res_map:
-            warnings.append("未识别出已知守恒资产，保留默认资产账本")
+        low_raw = raw.lower()
+        if low_raw in ("无", "无资源", "零资产", "不需要", "none", "zero", "zero assets", "no resources", "{}", "[]"):
             return {
                 "ok": True,
                 "field_path": path,
                 "nl_text": raw,
                 "parsed_value": {},
-                "summary_zh": "沿用默认守恒资源",
-                "summary_en": "Keeping default conserved resources",
+                "summary_zh": "零资产模式：不启用货币或资源账本",
+                "summary_en": "Zero-asset mode: no currency or ledger resources enabled",
+                "warnings": warnings,
+            }
+        res_map = _parse_resources_list(raw)
+        if not res_map:
+            warnings.append("未识别出已知守恒资产，保留默认设置")
+            return {
+                "ok": True,
+                "field_path": path,
+                "nl_text": raw,
+                "parsed_value": {},
+                "summary_zh": "未启用额外资源账本",
+                "summary_en": "No extra ledger resources enabled",
                 "warnings": warnings,
             }
         zh_names = [_RESOURCE_CATALOG[k]["label_zh"] for k in res_map if k in _RESOURCE_CATALOG]
@@ -1174,6 +1665,94 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
     summary_zh: list[str] = []
     summary_en: list[str] = []
     field_updates: dict[str, Any] = {}
+
+    enable_resources_flag = data.get("enable_resources", nl_fields.get("enable_resources"))
+    zero_asset_domain = _detect_zero_asset_domain(
+        nl_prompt, nl_fields, base_template, enable_resources_flag
+    )
+
+    # ------------------------------------------------------------------
+    # Branch 0: Zero-Asset Social Worlds (SocietyIR v1.3, NO fake cash!)
+    # ------------------------------------------------------------------
+    if zero_asset_domain is not None:
+        ticks_from_field, unit_from_field = _parse_ticks_and_unit(str(nl_fields.get("clock.total_ticks") or ""))
+        ticks_from_prompt, unit_from_prompt = _parse_ticks_and_unit(nl_prompt)
+        ticks_n = (
+            _clamp_int(int(data["total_ticks"]), 2, 48)
+            if data.get("total_ticks") is not None
+            else (ticks_from_field or ticks_from_prompt or 8)
+        )
+        unit_n = str(
+            nl_fields.get("clock.unit")
+            or unit_from_field
+            or unit_from_prompt
+            or "day"
+        )
+        pop_n = (
+            _parse_total_population(str(nl_fields.get("population.persondb_source.sample_size") or nl_fields.get("population.total_agents") or nl_fields.get("population") or ""))
+            or (int(data["population_size"]) if data.get("population_size") is not None else None)
+            or _parse_total_population(nl_prompt)
+            or 40
+        )
+        seed_val = (
+            int(data["root_seed"])
+            if data.get("root_seed") is not None
+            else (_parse_seed(str(nl_fields.get("metadata.root_seed") or "")) or _parse_seed(nl_prompt) or 202601)
+        )
+        title_val = str(nl_fields.get("metadata.title") or "").strip() or _derive_title(nl_prompt, zero_asset_domain)
+        persondb_src = data.get("persondb_source") or nl_fields.get("population.persondb_source")
+
+        spec = _build_zero_asset_nl_spec(
+            zero_asset_domain,
+            title=title_val,
+            total_agents=pop_n,
+            total_ticks=ticks_n,
+            clock_unit=unit_n,
+            root_seed=seed_val,
+            prompt=nl_prompt or title_val,
+            persondb_source=persondb_src if isinstance(persondb_src, Mapping) else None,
+        )
+        compiled = compile_world(spec)
+        actual_n = int(spec["population"]["total_agents"])
+        za_zh_labels = {
+            "campus_rumor": "校园谣言与信任流失（零资产 K8）",
+            "epidemic_npi": "疫情防护行为与疫苗犹豫（零资产 K8）",
+            "academic_review": "学术同行评审与研究跟风（零资产 K6+K7）",
+            "oss_governance": "开源社区维护者 RFC 投票（零资产 K7）",
+            "flood_evacuation": "城市洪涝避难所应急疏散（无现金 K2 容量）",
+            "advisor_matching": "研究生导师稳定双选匹配（零资产 K5）",
+        }
+        summary_zh = [
+            f"识别零资产社会领域: {za_zh_labels.get(zero_asset_domain, zero_asset_domain)}",
+            f"识别人口: {actual_n}人（未注入虚拟现金）",
+            f"识别期数: {ticks_n} ({unit_n})",
+        ]
+        summary_en = [
+            f"Detected zero-asset domain: {zero_asset_domain}",
+            f"Population: {actual_n} agents (no fake cash injected)",
+            f"Horizon: {ticks_n} {unit_n}s",
+        ]
+        field_updates = {
+            "metadata.title": title_val,
+            "metadata.root_seed": seed_val,
+            "clock.total_ticks": ticks_n,
+            "clock.unit": unit_n,
+            "population.total_agents": actual_n,
+            "domain_archetype": zero_asset_domain,
+            "enable_resources": False,
+        }
+        return {
+            "ok": True,
+            "world_spec": compiled.raw_spec,
+            "base_template": zero_asset_domain,
+            "domain_archetype": zero_asset_domain,
+            "extracted_summary_zh": summary_zh,
+            "extracted_summary_en": summary_en,
+            "field_updates": field_updates,
+            "valid": True,
+            "ir_digest": compiled.ir_digest,
+            "warnings": warnings,
+        }
 
     use_macro, routed_domain = _should_use_macro_template(nl_prompt, base_template, nl_fields)
 

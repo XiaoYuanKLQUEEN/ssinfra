@@ -1,8 +1,9 @@
-"""8-Stage SocietyIR v1.0-beta Static Compiler & Validator.
+"""8-Stage SocietyIR v1.3 Static Compiler & Validator.
 
 Compiles a raw SocietyIR JSON specification dict into an immutable,
 statically verified ``CompiledWorld`` ready for ``ReferenceEngine`` or
-``lower_to_ssinfra_plan``:
+``lower_to_ssinfra_plan`` (supports v1.0-v1.3 including zero-asset worlds
+with omitted or empty ``resources``):
 
   Stage 1: JSON Schema Draft 2020-12 validation (``societyir_v1.schema.json``)
   Stage 2: Reference & Name Resolution (roles, types, resources, intents,

@@ -792,12 +792,12 @@ def _analyze_institution_subtree(
                 capabilities.add(f"DebitCapability<{rname}, {asset}>")
                 obligations.append(f"Balanced<{asset}>")
 
-    # Mode-dependent kernel ledger writes even when resource_scope is omitted (P0-03)
+    # Mode-dependent kernel ledger writes even when resource_scope is omitted (P0-03; v1.3 zero-asset safe)
     if norm_k == "std.match.bilateral@1":
-        settle_k5 = kparams.get("settle_contracts", True)
-        raw_amt = kparams.get("default_contract_amount", 0)
-        has_amt = isinstance(raw_amt, (int, float)) and not isinstance(raw_amt, bool) and raw_amt > 0
-        if (settle_k5 or has_amt) and not ledger_writes:
+        # Runtime default in BilateralMatchingKernel is settle_contracts=False;
+        # only infer a ledger write when contract settlement is explicitly enabled.
+        settle_k5 = bool(kparams.get("settle_contracts", False))
+        if settle_k5 and not ledger_writes:
             asset_k5 = str(kparams.get("cash_asset") or kparams.get("asset") or "cash")
             ledger_writes.add(asset_k5)
             capabilities.add(f"DebitCapability<{asset_k5}, {asset_k5}>")

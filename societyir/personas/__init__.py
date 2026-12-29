@@ -1,8 +1,9 @@
-"""Social-Science-Grounded Multi-Faceted Persona Population Pool API for SocietyIR.
+"""Social-Science-Grounded & Census-Calibrated Person Database API for SocietyIR (`china_census_cfps_1000`).
 
 Provides deterministic loading, multi-facet filtering, stratified/weighted
-cohort sampling (using exact Hamilton integer apportionment), CSV export, and
-one-step conversion into SocietyIR ``explicit_manifest`` PopulationSpecs.
+cohort sampling (using exact Hamilton integer apportionment), CSV export,
+pluggable external CSV/JSON PersonDB protocol (`pid` + `context` + custom facets),
+and one-step conversion into SocietyIR ``explicit_manifest`` PopulationSpecs.
 """
 
 from __future__ import annotations
@@ -16,6 +17,17 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from societyir.experiment.population import hamilton_quotas
+from societyir.personas.persondb_protocol import (
+    BUILTIN_DATASET_ID,
+    CONTEXT_ALIASES,
+    DATABASE_BENCHMARKS,
+    ID_ALIASES,
+    PersonDBRegistry,
+    generate_template_csv,
+    get_default_registry,
+    parse_persondb_file,
+    sample_persondb,
+)
 
 DEFAULT_PERSONA_POOL_PATH: Path = Path(__file__).resolve().parent / "persona_pool.json"
 DEFAULT_PERSONA_CSV_PATH: Path = Path(__file__).resolve().parent / "persona_pool.csv"
@@ -37,7 +49,7 @@ def load_persona_pool(
     *,
     include_metadata: bool = False,
 ) -> list[dict[str, Any]] | dict[str, Any]:
-    """Load the 240-persona pool.
+    """Load the N=1,000 Census-calibrated persona pool (`china_census_cfps_1000`).
 
     Returns the ``list[dict]`` of persona records by default, or the complete JSON
     bundle when ``include_metadata=True``.
@@ -239,6 +251,10 @@ def filter_personas(
             haystack = " ".join(
                 str(p.get(k, ""))
                 for k in (
+                    "pid",
+                    "context",
+                    "context_zh",
+                    "context_en",
                     "persona_id",
                     "household_id",
                     "name_zh",
@@ -460,7 +476,7 @@ def personas_to_societyir_population(
     seen_agent_ids: Counter[str] = Counter()
 
     for idx, p in enumerate(personas):
-        base_pid = str(p.get("persona_id", f"P{idx + 1:03d}")).strip() or f"P{idx + 1:03d}"
+        base_pid = str(p.get("pid") or p.get("persona_id") or f"P{idx + 1:04d}").strip() or f"P{idx + 1:04d}"
         seen_agent_ids[base_pid] += 1
         agent_id = base_pid if seen_agent_ids[base_pid] == 1 else f"{base_pid}_{seen_agent_ids[base_pid]:02d}"
 
@@ -486,7 +502,11 @@ def personas_to_societyir_population(
 
         attrs: dict[str, Any] = {
             "is_institution": False,
+            "pid": base_pid,
             "persona_id": base_pid,
+            "context": str(p.get("context") or p.get("context_zh") or p.get("bio_zh") or ""),
+            "context_zh": str(p.get("context_zh") or p.get("context") or p.get("bio_zh") or ""),
+            "context_en": str(p.get("context_en") or p.get("bio_en") or ""),
             "household_id": str(p.get("household_id", "")),
             "name_zh": str(p.get("name_zh", "")),
             "name_en": str(p.get("name_en", "")),
@@ -656,6 +676,15 @@ def export_csv(
 __all__ = [
     "DEFAULT_PERSONA_POOL_PATH",
     "DEFAULT_PERSONA_CSV_PATH",
+    "BUILTIN_DATASET_ID",
+    "DATABASE_BENCHMARKS",
+    "ID_ALIASES",
+    "CONTEXT_ALIASES",
+    "PersonDBRegistry",
+    "get_default_registry",
+    "parse_persondb_file",
+    "sample_persondb",
+    "generate_template_csv",
     "load_persona_pool_bundle",
     "load_persona_pool",
     "get_facet_groups",

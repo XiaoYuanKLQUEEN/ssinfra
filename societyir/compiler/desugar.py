@@ -289,11 +289,23 @@ def infer_kernel_effects(
                     EffectKind.APPEND_FACT.value,
                 }
             )
+    elif norm_k == "std.allocate.capacity@1":
+        has_reward = (
+            isinstance(p.get("reward_uncrowded", 0), (int, float))
+            and not isinstance(p.get("reward_uncrowded", 0), bool)
+            and p.get("reward_uncrowded", 0) > 0
+        )
+        has_penalty = (
+            isinstance(p.get("penalty_crowded", 0), (int, float))
+            and not isinstance(p.get("penalty_crowded", 0), bool)
+            and p.get("penalty_crowded", 0) > 0
+        )
+        if not (bool(p.get("collect_fee", False)) or bool(p.get("reserve_account")) or has_reward or has_penalty):
+            base.discard(EffectKind.LEDGER.value)
     elif norm_k == "std.match.bilateral@1":
-        settle = p.get("settle_contracts", True)
-        raw_amt = p.get("default_contract_amount", 0)
-        has_amt = isinstance(raw_amt, (int, float)) and not isinstance(raw_amt, bool) and raw_amt > 0
-        if settle or has_amt:
+        # Match runtime default (settle_contracts=False in BilateralMatchingKernel):
+        # zero-asset matching worlds emit no ledger postings unless settle_contracts is True.
+        if bool(p.get("settle_contracts", False)):
             base.add(EffectKind.LEDGER.value)
     elif norm_k == "std.flow.contagion@1":
         mode = str(p.get("mode", "complex_contagion")).strip().lower()

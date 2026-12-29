@@ -352,7 +352,8 @@ def test_interview_agent_grounded_bilingual() -> None:
 def test_demo_traces_json_bundle_valid_and_compact() -> None:
     assert DEMO_TRACES_PATH.is_file(), f"Missing {DEMO_TRACES_PATH}"
     size_bytes = DEMO_TRACES_PATH.stat().st_size
-    assert size_bytes < 2_200_000, f"demo_traces.json too large: {size_bytes} bytes"
+    # Includes real GPU Qwen2.5-3B 347-call WonderEcon reasoning + 26 multi-turn dialogues
+    assert size_bytes < 7_500_000, f"demo_traces.json too large: {size_bytes} bytes"
 
     bundle = json.loads(DEMO_TRACES_PATH.read_text(encoding="utf-8"))
     traces = bundle["traces"]
@@ -394,7 +395,7 @@ def test_serve_ui_live_api_endpoints() -> None:
     try:
         hz = _get_json("/healthz")
         assert hz["ok"] is True
-        assert hz["ui_build"] == "19.0"
+        assert hz["ui_build"] == "20.0"
         assert hz["societyir_ready"] is True
 
         schema = _get_json("/api/societyir/schema")

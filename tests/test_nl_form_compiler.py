@@ -420,7 +420,7 @@ def test_serve_ui_nl_compile_live_http() -> None:
     try:
         hz = _get_json("/healthz")
         assert hz["ok"] is True
-        assert hz["ui_build"] == "19.0"
+        assert hz["ui_build"] == "20.0"
         assert hz["societyir_ready"] is True
 
         # 1. Full NL-to-SocietyIR compilation over HTTP
