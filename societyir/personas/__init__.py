@@ -20,11 +20,13 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from societyir.experiment.population import hamilton_quotas
 from societyir.personas.persondb_protocol import (
     BUILTIN_DATASET_ID,
+    BUILTIN_FACET_METADATA,
     CONTEXT_ALIASES,
     DATABASE_BENCHMARKS,
     DATASET_ID_ALIASES,
     ID_ALIASES,
     LEGACY_BUILTIN_DATASET_IDS,
+    NEMOTRON_ALIGNMENT_SCHEMA,
     PersonDBRegistry,
     decode_columnar_bundle,
     generate_template_csv,
@@ -159,6 +161,8 @@ def filter_personas(
     role_archetypes: str | Iterable[str] | None = None,
     city_tiers: str | Iterable[str] | None = None,
     province_regions: str | Iterable[str] | None = None,
+    provinces: str | Iterable[str] | None = None,
+    gb4754_industries: str | Iterable[str] | None = None,
     hukou_types: str | Iterable[str] | None = None,
     educations: str | Iterable[str] | None = None,
     genders: str | Iterable[str] | None = None,
@@ -206,6 +210,8 @@ def filter_personas(
     role_set = _as_set(role_archetypes, lower=True)
     city_set = _as_set(city_tiers)
     reg_set = _as_set(province_regions)
+    prov_set = _as_set(provinces)
+    ind_set = _as_set(gb4754_industries, upper=True)
     hukou_set = _as_set(hukou_types)
     edu_set = _as_set(educations)
     gen_set = _as_set(genders)
@@ -240,6 +246,18 @@ def filter_personas(
             rzh = str(p.get("province_region_zh", ""))
             ren = str(p.get("province_region_en", ""))
             if not any(tok in rzh or tok in ren for tok in reg_set):
+                continue
+        if prov_set:
+            pzh = str(p.get("province_zh", ""))
+            pen = str(p.get("province_en", ""))
+            pcode = str(p.get("province_code_gb2260", ""))
+            if not any(tok in pzh or tok.lower() in pen.lower() or tok == pcode for tok in prov_set):
+                continue
+        if ind_set:
+            icode = str(p.get("gb4754_industry_code", "")).upper()
+            izh = str(p.get("gb4754_industry_zh", "")).upper()
+            ien = str(p.get("gb4754_industry_en", "")).upper()
+            if not any(tok == icode or tok in izh or tok in ien for tok in ind_set):
                 continue
         if hukou_set and (
             str(p.get("hukou_type_zh", "")) not in hukou_set
@@ -389,6 +407,14 @@ def filter_personas(
                     "city_tier_zh",
                     "province_region_zh",
                     "province_region_en",
+                    "province_zh",
+                    "province_en",
+                    "province_code_gb2260",
+                    "cultural_background_zh",
+                    "cultural_background_en",
+                    "gb4754_industry_code",
+                    "gb4754_industry_zh",
+                    "gb4754_industry_en",
                     "hukou_type_zh",
                     "hukou_type_en",
                     "marital_status_zh",
@@ -427,6 +453,18 @@ def filter_personas(
                     "bio_en",
                     "decision_motto_zh",
                     "decision_motto_en",
+                    "skills_and_expertise_zh",
+                    "skills_and_expertise_en",
+                    "hobbies_and_interests_zh",
+                    "hobbies_and_interests_en",
+                    "career_goals_and_ambitions_zh",
+                    "career_goals_and_ambitions_en",
+                    "persona_general_zh",
+                    "persona_professional_zh",
+                    "persona_family_social_zh",
+                    "persona_consumption_finance_zh",
+                    "persona_digital_media_zh",
+                    "persona_lifestyle_wellness_zh",
                 )
             ).lower()
             if q not in haystack:
@@ -652,6 +690,14 @@ def personas_to_societyir_population(
             "city_en": str(p.get("city_en", "")),
             "province_region_zh": str(p.get("province_region_zh", "")),
             "province_region_en": str(p.get("province_region_en", "")),
+            "province_zh": str(p.get("province_zh", "")),
+            "province_en": str(p.get("province_en", "")),
+            "province_code_gb2260": str(p.get("province_code_gb2260", "")),
+            "cultural_background_zh": str(p.get("cultural_background_zh", "")),
+            "cultural_background_en": str(p.get("cultural_background_en", "")),
+            "gb4754_industry_code": str(p.get("gb4754_industry_code", "")),
+            "gb4754_industry_zh": str(p.get("gb4754_industry_zh", "")),
+            "gb4754_industry_en": str(p.get("gb4754_industry_en", "")),
             "hukou_type_zh": str(p.get("hukou_type_zh", "")),
             "hukou_type_en": str(p.get("hukou_type_en", "")),
             "education": str(p.get("education", "Bachelor")),
@@ -770,6 +816,19 @@ def personas_to_societyir_population(
             attrs["decision_motto_zh"] = str(p.get("decision_motto_zh", ""))
             attrs["decision_motto_en"] = str(p.get("decision_motto_en", ""))
             attrs["recommended_scenarios"] = list(p.get("recommended_scenarios", []))
+            for nk in (
+                "skills_and_expertise_zh", "skills_and_expertise_en",
+                "hobbies_and_interests_zh", "hobbies_and_interests_en",
+                "career_goals_and_ambitions_zh", "career_goals_and_ambitions_en",
+                "persona_general_zh", "persona_general_en",
+                "persona_professional_zh", "persona_professional_en",
+                "persona_family_social_zh", "persona_family_social_en",
+                "persona_consumption_finance_zh", "persona_consumption_finance_en",
+                "persona_digital_media_zh", "persona_digital_media_en",
+                "persona_lifestyle_wellness_zh", "persona_lifestyle_wellness_en",
+            ):
+                if nk in p:
+                    attrs[nk] = str(p.get(nk, ""))
 
         agents.append(
             {
@@ -825,9 +884,11 @@ __all__ = [
     "DEFAULT_PERSONA_POOL_PATH",
     "DEFAULT_PERSONA_CSV_PATH",
     "BUILTIN_DATASET_ID",
+    "BUILTIN_FACET_METADATA",
     "LEGACY_BUILTIN_DATASET_IDS",
     "DATASET_ID_ALIASES",
     "DATABASE_BENCHMARKS",
+    "NEMOTRON_ALIGNMENT_SCHEMA",
     "ID_ALIASES",
     "CONTEXT_ALIASES",
     "resolve_dataset_id",

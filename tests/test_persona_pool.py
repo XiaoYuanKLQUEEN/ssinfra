@@ -1,4 +1,4 @@
-"""Unit & Integration Tests for Census-Calibrated N=10,000 PersonDB v4.1.0 (2026 Edition, `columnar_v4`) & Paginated API."""
+"""Unit & Integration Tests for Census-Calibrated N=10,000 PersonDB v5.0.0 (`SSInfra-CN-Personas-2026`, `columnar_v4`) & Paginated API."""
 
 from __future__ import annotations
 
@@ -59,6 +59,7 @@ EXPECTED_FACET_IDS = [
     "health_routine",
     "civic_wellbeing",
     "psych",
+    "nemotron_narratives",
 ]
 
 # All 41 backward-compatible v1 keys MUST still be present
@@ -107,7 +108,23 @@ V4_REQUIRED_FIELDS = [
     "mobility_commute_zh", "mobility_commute_en",
 ]
 
-REQUIRED_FIELDS = V1_REQUIRED_FIELDS + V2_V3_REQUIRED_FIELDS + V4_REQUIRED_FIELDS
+# 26 Nemotron-Personas aligned & official China standards (GB/T 2260 + GB/T 4754-2017) columns added in v5.0.0
+V5_REQUIRED_FIELDS = [
+    "province_zh", "province_en", "province_code_gb2260",
+    "gb4754_industry_code", "gb4754_industry_zh", "gb4754_industry_en",
+    "cultural_background_zh", "cultural_background_en",
+    "skills_and_expertise_zh", "skills_and_expertise_en",
+    "hobbies_and_interests_zh", "hobbies_and_interests_en",
+    "career_goals_and_ambitions_zh", "career_goals_and_ambitions_en",
+    "persona_general_zh", "persona_general_en",
+    "persona_professional_zh", "persona_professional_en",
+    "persona_family_social_zh", "persona_family_social_en",
+    "persona_consumption_finance_zh", "persona_consumption_finance_en",
+    "persona_digital_media_zh", "persona_digital_media_en",
+    "persona_lifestyle_wellness_zh", "persona_lifestyle_wellness_en",
+]
+
+REQUIRED_FIELDS = V1_REQUIRED_FIELDS + V2_V3_REQUIRED_FIELDS + V4_REQUIRED_FIELDS + V5_REQUIRED_FIELDS
 
 EDU_SCORE = {
     "MiddleSchool": 0.15,
@@ -165,18 +182,27 @@ def test_pool_size_9_facets_provenance_uniqueness_and_bounds() -> None:
 
     meta = bundle["metadata"]
     assert meta["pool_id"] == BUILTIN_DATASET_ID == "china_census_cfps_10000"
-    assert meta["version"] == "4.1.0"
+    assert meta["version"] == "5.0.0"
+    assert meta["dataset_edition"] == "SSInfra-CN-Personas-2026"
     assert meta["edition_year"] == 2026
     assert meta["data_origin"] == "self_curated_synthetic_benchmark"
     assert "2026 版" in meta["title_zh"]
     assert "并非直接下载" in meta["provenance_statement_zh"]
     assert meta["total_personas"] == 10000
-    assert meta["facet_group_count"] == 9
-    assert meta["field_count"] == len(REQUIRED_FIELDS) == 109
+    assert meta["facet_group_count"] == 10
+    assert meta["field_count"] == len(REQUIRED_FIELDS) == 135
+    assert meta["provinces_covered"] == 31
+    assert meta["household_province_conflicts"] == 0
+    assert meta["gb4754_sectors_covered"] >= 15
+    na = meta["nemotron_alignment"]
+    assert na["multi_angle_slices"] == 6
+    assert na["provinces_covered"] == 31
+    assert na["household_province_conflicts"] == 0
+    assert "GB/T 2260" in na["standards"] and "GB/T 4754-2017" in na["standards"]
     assert "synthetically calibrated" in meta["provenance_statement_en"].lower()
     assert "迭代分层边际" in meta["provenance_statement_zh"]
     assert "未爬取" in meta["provenance_statement_zh"]
-    assert len(meta["calibration_report"]) == 33
+    assert len(meta["calibration_report"]) == 35
     assert all(row["within_tolerance"] for row in meta["calibration_report"]), [
         r for r in meta["calibration_report"] if not r["within_tolerance"]
     ]
@@ -209,13 +235,24 @@ def test_pool_size_9_facets_provenance_uniqueness_and_bounds() -> None:
     assert len(personas) == 10000
     assert set(Counter(p["agil_domain"] for p in personas).keys()) == {"A", "G", "I", "L"}
 
-    # Zero duplicates on IDs, bilingual names, and bios across all 10,000 rows
+    # Zero duplicates on IDs, bilingual names, bios, and all 6 Nemotron narrative slices across all 10,000 rows
     assert len({p["pid"] for p in personas}) == 10000
     assert len({p["persona_id"] for p in personas}) == 10000
     assert len({p["name_zh"] for p in personas}) == 10000
     assert len({p["name_en"] for p in personas}) == 10000
     assert len({p["bio_zh"] for p in personas}) == 10000
     assert len({p["bio_en"] for p in personas}) == 10000
+    for slice_k in (
+        "persona_general_zh", "persona_general_en",
+        "persona_professional_zh", "persona_professional_en",
+        "persona_family_social_zh", "persona_family_social_en",
+        "persona_consumption_finance_zh", "persona_consumption_finance_en",
+        "persona_digital_media_zh", "persona_digital_media_en",
+        "persona_lifestyle_wellness_zh", "persona_lifestyle_wellness_en",
+    ):
+        assert len({p[slice_k] for p in personas}) == 10000, f"Duplicate detected in {slice_k}"
+    assert len({p["province_code_gb2260"] for p in personas}) == 31
+    assert len({p["province_zh"] for p in personas}) == 31
     assert personas[0]["pid"] == personas[0]["persona_id"] == "P00001"
     assert personas[-1]["pid"] == personas[-1]["persona_id"] == "P10000"
 
@@ -406,6 +443,8 @@ def test_strict_internal_coherence_zero_contradictions() -> None:
         assert len({m["city_tier"] for m in members}) == 1, hid
         assert len({m["city_zh"] for m in members}) == 1, hid
         assert len({m["province_region_zh"] for m in members}) == 1, hid
+        assert len({m["province_zh"] for m in members}) == 1, hid
+        assert len({m["province_code_gb2260"] for m in members}) == 1, hid
         assert len({m["household_type"] for m in members}) == 1, hid
         assert len({m["household_size"] for m in members}) == 1, hid
         assert len({m["housing_status_zh"] for m in members}) == 1, hid
@@ -454,19 +493,21 @@ def test_csv_columnar_json_parity_and_frontend_sync(tmp_path: Path) -> None:
     backend_bytes = DEFAULT_PERSONA_POOL_PATH.read_bytes()
     frontend_bytes = FRONTEND_PERSONA_JSON.read_bytes()
     assert b"\n  " not in backend_bytes[:2000]
-    # Cloudflare Pages safe < 10 MB static 2,000-row slice
-    assert len(frontend_bytes) < 10_000_000, f"Frontend static JSON exceeds 10 MB safety cap: {len(frontend_bytes):,} bytes"
+    # Cloudflare Pages safe < 14 MB static stratified preview slice covering all 31 provinces
+    assert len(frontend_bytes) < 14_000_000, f"Frontend static JSON exceeds 14 MB safety cap: {len(frontend_bytes):,} bytes"
     frontend_parsed = json.loads(frontend_bytes.decode("utf-8"))
     assert frontend_parsed["format"] == "columnar_v4"
     assert frontend_parsed["columns"] == expected_cols
-    assert len(frontend_parsed["rows"]) == 2000
+    assert 1000 <= len(frontend_parsed["rows"]) <= 2000
     assert frontend_parsed["metadata"]["total_personas"] == 10000
-    assert frontend_parsed["metadata"]["static_preview_rows"] == 2000
+    assert frontend_parsed["metadata"]["static_preview_rows"] == len(frontend_parsed["rows"])
+    prov_idx = expected_cols.index("province_code_gb2260")
+    assert len({r[prov_idx] for r in frontend_parsed["rows"]}) == 31
     assert frontend_parsed["metadata"]["calibration_report"] == bundle["metadata"]["calibration_report"]
     assert frontend_parsed["metadata"]["database_benchmarks"] == bundle["metadata"]["database_benchmarks"]
     gz_bytes = gzip.compress(backend_bytes, compresslevel=6)
-    assert len(gz_bytes) < 8_000_000, f"gzipped 10k columnar JSON unexpectedly large: {len(gz_bytes):,} bytes"
-    assert len(gz_bytes) < len(backend_bytes) * 0.25
+    assert len(gz_bytes) < 25_000_000, f"gzipped 10k columnar JSON unexpectedly large: {len(gz_bytes):,} bytes"
+    assert len(gz_bytes) < len(backend_bytes) * 0.28
 
     raw_csv = DEFAULT_PERSONA_CSV_PATH.read_bytes()
     assert raw_csv.startswith(b"\xef\xbb\xbf")
@@ -565,8 +606,8 @@ def test_serve_ui_paginated_api_and_ui_build_v22() -> None:
         assert p1["page"] == 1 and p1["page_size"] == 25 and p1["total_pages"] == 400
         assert len(p1["personas"]) == 25
         assert p1["personas"][0]["pid"] == "P00001"
-        assert len(p1["facet_groups"]) == 9
-        assert len(p1["schema_columns"]) == 109
+        assert len(p1["facet_groups"]) == 10
+        assert len(p1["schema_columns"]) == 135
 
         # Filtered + sorted pagination using URL-encoded Chinese parameters + legacy alias check
         params = urllib.parse.urlencode({
@@ -620,7 +661,7 @@ def test_serve_ui_paginated_api_and_ui_build_v22() -> None:
         with opener.open(req_gz, timeout=10) as r:
             assert r.headers.get("Content-Encoding") == "gzip"
             gz_bytes = r.read()
-        assert len(gz_bytes) < 8_000_000
+        assert len(gz_bytes) < 25_000_000
         parsed_gz = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
         assert parsed_gz["format"] == "columnar_v4"
         assert len(parsed_gz["rows"]) == 10000

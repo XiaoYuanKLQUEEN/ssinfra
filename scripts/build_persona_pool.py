@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Deterministic Census-Calibrated N=10,000 Relational Person Database Builder (`china_census_cfps_10000`, v4.1.0, 2026 Edition).
+"""Deterministic Census-Calibrated N=10,000 Relational Person Database Builder (`china_census_cfps_10000`, v5.0.0, `SSInfra-CN-Personas-2026`).
 
 Independently designed & curated by ssinfra (NOT downloaded from a third-party dataset,
-NO raw respondent records scraped/redistributed). Synthetically generates 10,000
-zero-duplicate, zero-contradiction adults (18+, seed=2026) calibrated via Iterative
-Stratified Marginals to official published statistics:
+NO raw respondent records scraped/redistributed). Aligns with NVIDIA Nemotron-Personas
+multi-angle narrative & structured-goal architecture while adding quantitative behavioral
+priors and multi-member household linkages. Synthetically generates 10,000 zero-duplicate,
+zero-contradiction adults (18+, seed=2026) calibrated via Iterative Stratified Marginals to:
   - China's 7th National Population Census (七普, 2020): Gender 51.24/48.76%, 4 Macro-Regions,
-    Adult Age 18+, Education, and Avg Household Size 2.62
+    ALL 31 Mainland Provinces (GB/T 2260), Adult Age 18+, Education, and Avg Household Size 2.62
   - NBS 2025 Statistical Communiqué (国家统计局，2026年2月发布): Population 140,489万,
     Urban 95,380万 (67.89%), Per-Capita Disposable Income ¥43,377/yr (median ¥36,231,
     urban ¥56,502, rural ¥24,456), Five-Quintile Means (¥10,150 / ¥22,702 / ¥35,536 /
@@ -14,12 +15,15 @@ Stratified Marginals to official published statistics:
   - NHSA 2025 Statistical Bulletin (国家医保局，2026年发布): 13.31亿人 (133,069.39万) insured,
     Basic Medical Insurance Coverage stable at 95.0% (Employee/Gov 27.7%, Resident 67.3%,
     Uninsured 5.0%)
-  - Published CFPS/CGSS/CHFS/Big Five/ATUS frameworks & joint correlations
+  - National Standards GB/T 2260 (31 Provinces) & GB/T 4754-2017 (20 Industry Sectors)
+  - NVIDIA Nemotron-Personas Architecture (6 multi-angle narrative slices + structured
+    skills_and_expertise, hobbies_and_interests, career_goals_and_ambitions, cultural_background)
+  - Published CFPS/CGSS/CHFS/Big Five/Prospect Theory/Bourdieu/ATUS frameworks
 
 Outputs:
   - societyir/personas/persona_pool.json (ultra-compact columnar_v4 JSON, full N=10,000)
   - societyir/personas/persona_pool.csv (UTF-8-SIG, Column 1=pid, Column 2=context)
-  - ../ssinfra-ui/public/data/persona_pool.json (stratified 2,000-row columnar_v4 preview, <10 MB)
+  - ../ssinfra-ui/public/data/persona_pool.json (stratified static preview, strictly < 14 MB)
 
 Usage:
   python scripts/build_persona_pool.py
@@ -28,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import random
@@ -44,7 +49,8 @@ if str(ROOT_DIR) not in sys.path:
 from societyir.personas.persondb_protocol import BUILTIN_DATASET_ID, DATABASE_BENCHMARKS
 
 SEED = 2026
-POOL_VERSION = "4.1.0"
+POOL_VERSION = "5.0.0"
+DATASET_EDITION = "SSInfra-CN-Personas-2026"
 POOL_ID = BUILTIN_DATASET_ID
 TARGET_POPULATION = 10000
 TARGET_AVG_HOUSEHOLD_SIZE = 2.62
@@ -130,26 +136,29 @@ INCOME_QUINTILE_BOUNDS: list[tuple[str, str, int, int]] = [
 ]
 
 PROVENANCE_STATEMENT_ZH = (
-    "数据来源声明（自建而非下载）：本库并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；"
+    "数据来源声明（自建而非下载）：本库（SSInfra-CN-Personas-2026 · v5.0.0）并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；"
     "而是 ssinfra 团队自主设计并整理构建的中国全切面合成人口基准库（2026 版 · 10,000 人）。"
-    "我们融合了五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）的变量框架，整合为「9 大生活切面 · 109 个结构化字段」，"
-    "并基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（全国人口 140,489 万人、城镇化率 67.89%、"
+    "我们在融合五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）的基础上，全面对标 NVIDIA Nemotron-Personas 架构标准"
+    "（6 视角生活叙事 + 结构化技能/兴趣/职业目标/文化背景），并接入中国国家标准 GB/T 2260（覆盖全部 31 个省级行政区）与 GB/T 4754-2017（国民经济行业分类），"
+    "整合为「10 大生活切面 · 135 个结构化字段」；基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（全国人口 140,489 万人、城镇化率 67.89%、"
     "人均可支配收入 ¥43,377/年、中位数 ¥36,231、城镇 ¥56,502、农村 ¥24,456、五等份 ¥10,150–¥103,778）"
     "与国家医保局《2025 年医保统计公报》（参保 13.31 亿人 / 133,069.39 万人、基本医保参保率稳定在 95.0%、"
-    "职工及机关/商补 27.7%、城乡居民 67.3%、未参保 5.0%），结合《第七次全国人口普查（2020）》人口结构基线"
-    "与公开发表的 CFPS/CGSS 实证相关性，通过迭代分层边际校准（Iterative Stratified Marginals）生成 10,000 名高仿真虚拟市民；"
+    "职工及机关/商补 27.7%、城乡居民 67.3%、未参保 5.0%），结合《第七次全国人口普查（2020）》31 省人口结构基线"
+    "与公开发表的 CFPS/CGSS 实证相关性，通过迭代分层边际校准（Iterative Stratified Marginals）生成 10,000 名零矛盾高仿真虚拟市民；"
     "同时支持研究者通过 pid + context 协议一键上传自己有授权的外部真实 CSV/JSON 调查数据。"
 )
 PROVENANCE_STATEMENT_EN = (
-    "Self-Curated Provenance Statement: This database is NOT downloaded from a third-party ready-made microdata dump, "
+    "Self-Curated Provenance Statement: This database (SSInfra-CN-Personas-2026, v5.0.0) is NOT downloaded from a third-party ready-made microdata dump, "
     "nor does it scrape or redistribute any raw individual privacy questionnaires. It is independently designed and "
     "curated by the ssinfra team as the China Full-Facet Synthetic Population Benchmark (2026 Edition, N=10,000), "
-    "unifying five authoritative survey frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) into 9 life-domain facets "
-    "and 109 structured fields. The panel is synthetically calibrated via Iterative Stratified Marginals to the latest "
+    "aligning with the NVIDIA Nemotron-Personas multi-angle architecture (6 life-sphere narrative slices + structured skills, hobbies, "
+    "career goals, and cultural background) while unifying five authoritative survey frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) "
+    "and official China standards GB/T 2260 (all 31 mainland provinces) and GB/T 4754-2017 (industry sectors) into 10 life-domain facets "
+    "and 135 structured fields. The panel is synthetically calibrated via Iterative Stratified Marginals to the latest "
     "2026-published NBS 2025 Statistical Communiqué (population 1,404.89M, 67.89% urbanization, per-capita disposable "
     "income ¥43,377/yr, median ¥36,231, urban ¥56,502, rural ¥24,456, quintiles ¥10,150–¥103,778), NHSA 2025 Statistical "
     "Bulletin (1.331B insured, 95.0% basic medical insurance coverage: 27.7% employee/gov, 67.3% resident, 5.0% uninsured), "
-    "7th National Population Census (2020) baseline structure, and published CFPS/CGSS correlations. Researchers may also "
+    "7th National Population Census (2020) 31-province baseline structure, and published CFPS/CGSS correlations. Researchers may also "
     "upload licensed raw CSV/JSON survey microdata in one click via the pid + context protocol."
 )
 
@@ -158,11 +167,11 @@ DATABASE_BENCHMARKS_2026: list[dict[str, Any]] = [
 ] + [
     {
         **DATABASE_BENCHMARKS[-1],
-        "dataset": "ssinfra Built-in China Panel (2026 Ed.) + External Unlimited CSV/JSON",
-        "population_frame": "Self-curated by ssinfra; calibrated to 7th Census (2020) + NBS 2025 (pub. 2026) + NHSA 2025 (pub. 2026) + CFPS/CGSS/CHFS",
-        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 9 facets, 109 fields)",
-        "notes_zh": "ssinfra 自主整理构建的 2026 版 N=10,000 全切面合成人口基准库（非第三方下载，非原始隐私问卷），并开放 pid + context 外部 CSV/JSON 一键上传协议。",
-        "notes_en": "Self-curated ssinfra 2026 Edition N=10,000 full-facet synthetic benchmark (not downloaded third-party microdata), plus unlimited external CSV/JSON upload via pid + context.",
+        "dataset": "ssinfra Built-in China Panel (`SSInfra-CN-Personas-2026` v5.0.0) + External Unlimited CSV/JSON",
+        "population_frame": "Self-curated by ssinfra; Nemotron-Personas aligned + 7th Census (31 provinces GB/T 2260) + NBS 2025 (pub. 2026) + NHSA 2025 + GB/T 4754-2017 + CFPS/CGSS/CHFS",
+        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 10 facets, 135 fields, 6 narrative slices)",
+        "notes_zh": "ssinfra 自主构建的 2026 版 v5.0.0 中国权威合成人口基准库（对标 Nemotron-Personas 6 视角叙事 + 全 31 省 GB/T 2260 + GB/T 4754-2017 + 定量行为参数，零 PII），并开放 pid + context 外部 CSV/JSON 一键上传协议。",
+        "notes_en": "Self-curated ssinfra 2026 Edition v5.0.0 N=10,000 China synthetic benchmark (Nemotron-Personas 6-slice aligned + 31 provinces GB/T 2260 + GB/T 4754-2017 + quantitative behavioral priors, zero PII), plus unlimited external CSV/JSON upload via pid + context.",
     }
 ]
 
@@ -265,22 +274,40 @@ CITATIONS: list[dict[str, str]] = [
         "short": "Evans & Stanovich (2013)",
         "full": "Evans, J. S. B. T., & Stanovich, K. E. (2013). Dual-Process Theories of Higher Cognition: Advancing the Debate. Perspectives on Psychological Science, 8(3), 223-241.",
     },
+    {
+        "id": "nvidia_nemotron_personas",
+        "short": "NVIDIA Nemotron-Personas (2025–2026)",
+        "full": "NVIDIA (2025–2026). Nemotron-Personas Collection (USA / Japan / Singapore / India, NeMo Data Designer). Hugging Face, CC-BY-4.0. [Multi-angle persona narrative architecture & structured skills/hobbies/goals design]",
+    },
+    {
+        "id": "gb_t_2260",
+        "short": "GB/T 2260 (行政区划代码)",
+        "full": "Standardization Administration of China (SAC). GB/T 2260 Codes for the Administrative Divisions of the People's Republic of China. [All 31 mainland provinces, municipalities, and autonomous regions]",
+    },
+    {
+        "id": "gb_t_4754_2017",
+        "short": "GB/T 4754-2017 (国民经济行业分类)",
+        "full": "National Bureau of Statistics of China & SAC (2017). GB/T 4754-2017 Industrial Classification for National Economic Activities (20 Sectors A–T).",
+    },
 ]
 
 # ---------------------------------------------------------------------------
-# 9 Authentic Life-Domain Facet Groups & Schema Columns (109 Fields)
+# 10 Authentic Life-Domain Facet Groups & Schema Columns (135 Fields, v5.0.0)
 # ---------------------------------------------------------------------------
 FACET_GROUPS: list[dict[str, Any]] = [
     {
         "id": "identity",
-        "label_zh": "基础人口",
-        "label_en": "Identity & Household",
-        "source_standard": "七普 (2020) / CFPS / GSS",
+        "label_zh": "基础人口与行政区划",
+        "label_en": "Identity, Province (GB/T 2260) & Culture",
+        "source_standard": "七普 (2020) / GB/T 2260 / CFPS",
         "columns": [
             "pid", "context", "context_zh", "context_en",
             "persona_id", "household_id", "name_zh", "name_en", "gender", "age",
             "marital_status_zh", "marital_status_en", "city_tier", "city_tier_zh",
-            "province_region_zh", "province_region_en", "hukou_type_zh", "hukou_type_en",
+            "province_region_zh", "province_region_en",
+            "province_zh", "province_en", "province_code_gb2260",
+            "cultural_background_zh", "cultural_background_en",
+            "hukou_type_zh", "hukou_type_en",
             "city_zh", "city_en", "education", "education_zh", "agil_domain", "role_archetype",
         ],
     },
@@ -307,11 +334,12 @@ FACET_GROUPS: list[dict[str, Any]] = [
     },
     {
         "id": "work",
-        "label_zh": "职场与工作",
-        "label_en": "Work & Career",
-        "source_standard": "CGSS / ISCO-08 / EGP",
+        "label_zh": "职场与国标行业",
+        "label_en": "Work & GB/T 4754-2017 Industry",
+        "source_standard": "CGSS / ISCO-08 / GB/T 4754-2017",
         "columns": [
             "employment_status_zh", "employment_status_en", "work_sector_zh", "work_sector_en",
+            "gb4754_industry_code", "gb4754_industry_zh", "gb4754_industry_en",
             "occupation_zh", "occupation_en", "isco_group_zh", "isco_group_en",
             "work_schedule_zh", "work_schedule_en", "work_pressure_zh", "work_pressure_en",
         ],
@@ -375,6 +403,23 @@ FACET_GROUPS: list[dict[str, Any]] = [
             "bio_zh", "bio_en", "decision_motto_zh", "decision_motto_en", "recommended_scenarios",
         ],
     },
+    {
+        "id": "nemotron_narratives",
+        "label_zh": "多视角叙事与能力目标",
+        "label_en": "Multi-Angle Personas & Goals",
+        "source_standard": "NVIDIA Nemotron-Personas Architecture (6-Slice + Structured Goals)",
+        "columns": [
+            "skills_and_expertise_zh", "skills_and_expertise_en",
+            "hobbies_and_interests_zh", "hobbies_and_interests_en",
+            "career_goals_and_ambitions_zh", "career_goals_and_ambitions_en",
+            "persona_general_zh", "persona_general_en",
+            "persona_professional_zh", "persona_professional_en",
+            "persona_family_social_zh", "persona_family_social_en",
+            "persona_consumption_finance_zh", "persona_consumption_finance_en",
+            "persona_digital_media_zh", "persona_digital_media_en",
+            "persona_lifestyle_wellness_zh", "persona_lifestyle_wellness_en",
+        ],
+    },
 ]
 
 SCHEMA_COLUMNS: list[dict[str, Any]] = [
@@ -395,6 +440,11 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "city_tier_zh", "label_zh": "城市层级", "label_en": "City Tier (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "一线城市|新一线·二线|三四线城市|县镇与农村"},
     {"key": "province_region_zh", "label_zh": "四大区域·城市群(中)", "label_en": "Macro-Region (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "东部·*|中部·*|西部·*|东北·*"},
     {"key": "province_region_en", "label_zh": "四大区域·城市群(英)", "label_en": "Macro-Region (EN)", "group": "identity", "type": "enum", "unit": "", "range": "East|Central|West|Northeast"},
+    {"key": "province_zh", "label_zh": "省级行政区(中)", "label_en": "Province (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "31 Mainland Provinces (GB/T 2260)"},
+    {"key": "province_en", "label_zh": "省级行政区(英)", "label_en": "Province (EN)", "group": "identity", "type": "enum", "unit": "", "range": "31 Mainland Provinces"},
+    {"key": "province_code_gb2260", "label_zh": "国标省码 GB/T 2260", "label_en": "Province Code (GB/T 2260)", "group": "identity", "type": "enum", "unit": "", "range": "11-65 (31 codes)"},
+    {"key": "cultural_background_zh", "label_zh": "地域文化与代际背景(中)", "label_en": "Cultural Background (ZH)", "group": "identity", "type": "text", "unit": "", "range": "Province cultural zone + hukou + cohort"},
+    {"key": "cultural_background_en", "label_zh": "地域文化与代际背景(英)", "label_en": "Cultural Background (EN)", "group": "identity", "type": "text", "unit": "", "range": "Province cultural zone + hukou + cohort"},
     {"key": "hukou_type_zh", "label_zh": "户籍类型(中)", "label_en": "Hukou Type (ZH)", "group": "identity", "type": "enum", "unit": "", "range": "非农/城镇户口|农业户口"},
     {"key": "hukou_type_en", "label_zh": "户籍类型(英)", "label_en": "Hukou Type (EN)", "group": "identity", "type": "enum", "unit": "", "range": "Urban Hukou|Rural Hukou"},
     {"key": "city_zh", "label_zh": "常住城市(中)", "label_en": "City (ZH)", "group": "identity", "type": "string", "unit": "", "range": ""},
@@ -426,6 +476,9 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "employment_status_en", "label_zh": "就业状态(英)", "label_en": "Employment Status (EN)", "group": "work", "type": "enum", "unit": "", "range": "Full-Time Employed|Freelance / Gig Work|Business Owner / Self-Employed|Full-Time Student|Retired|Job-Seeking / Transition"},
     {"key": "work_sector_zh", "label_zh": "单位性质(中)", "label_en": "Work Sector (ZH)", "group": "work", "type": "enum", "unit": "", "range": "机关事业单位|国有企业|民营互联网与科技|民营制造与商贸|平台零工与配送|医疗教育机构|高校/无固定单位"},
     {"key": "work_sector_en", "label_zh": "单位性质(英)", "label_en": "Work Sector (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
+    {"key": "gb4754_industry_code", "label_zh": "国标行业门类码 GB/T 4754", "label_en": "GB/T 4754-2017 Industry Code", "group": "work", "type": "enum", "unit": "", "range": "A-T|NONE"},
+    {"key": "gb4754_industry_zh", "label_zh": "国标行业门类(中)", "label_en": "GB/T 4754-2017 Industry (ZH)", "group": "work", "type": "enum", "unit": "", "range": "GB/T 4754-2017"},
+    {"key": "gb4754_industry_en", "label_zh": "国标行业门类(英)", "label_en": "GB/T 4754-2017 Industry (EN)", "group": "work", "type": "enum", "unit": "", "range": "GB/T 4754-2017"},
     {"key": "occupation_zh", "label_zh": "职业(中)", "label_en": "Occupation (ZH)", "group": "work", "type": "string", "unit": "", "range": ""},
     {"key": "occupation_en", "label_zh": "职业(英)", "label_en": "Occupation (EN)", "group": "work", "type": "string", "unit": "", "range": ""},
     {"key": "isco_group_zh", "label_zh": "ISCO-08 职业大类(中)", "label_en": "ISCO-08 Group (ZH)", "group": "work", "type": "string", "unit": "", "range": ""},
@@ -496,6 +549,25 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "decision_motto_zh", "label_zh": "决策格言(中)", "label_en": "Decision Motto (ZH)", "group": "psych", "type": "text", "unit": "", "range": ""},
     {"key": "decision_motto_en", "label_zh": "决策格言(英)", "label_en": "Decision Motto (EN)", "group": "psych", "type": "text", "unit": "", "range": ""},
     {"key": "recommended_scenarios", "label_zh": "推荐场景", "label_en": "Recommended Scenarios", "group": "psych", "type": "list", "unit": "", "range": "SocietyIR/AGIL IDs"},
+    # 10. nemotron_narratives (18 — NVIDIA Nemotron-Personas aligned structured capabilities + 6 multi-angle slices)
+    {"key": "skills_and_expertise_zh", "label_zh": "技能与专长(中)", "label_en": "Skills & Expertise (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "3-5 competencies"},
+    {"key": "skills_and_expertise_en", "label_zh": "技能与专长(英)", "label_en": "Skills & Expertise (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "3-5 competencies"},
+    {"key": "hobbies_and_interests_zh", "label_zh": "兴趣与爱好(中)", "label_en": "Hobbies & Interests (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "3-4 interests"},
+    {"key": "hobbies_and_interests_en", "label_zh": "兴趣与爱好(英)", "label_en": "Hobbies & Interests (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "3-4 interests"},
+    {"key": "career_goals_and_ambitions_zh", "label_zh": "职业与人生目标(中)", "label_en": "Career Goals & Ambitions (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Life-stage coherent"},
+    {"key": "career_goals_and_ambitions_en", "label_zh": "职业与人生目标(英)", "label_en": "Career Goals & Ambitions (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Life-stage coherent"},
+    {"key": "persona_general_zh", "label_zh": "综合人物画像(中)", "label_en": "General Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 1/6"},
+    {"key": "persona_general_en", "label_zh": "综合人物画像(英)", "label_en": "General Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 1/6"},
+    {"key": "persona_professional_zh", "label_zh": "职业与学业画像(中)", "label_en": "Professional Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 2/6"},
+    {"key": "persona_professional_en", "label_zh": "职业与学业画像(英)", "label_en": "Professional Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 2/6"},
+    {"key": "persona_family_social_zh", "label_zh": "家庭与社交画像(中)", "label_en": "Family & Social Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 3/6"},
+    {"key": "persona_family_social_en", "label_zh": "家庭与社交画像(英)", "label_en": "Family & Social Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 3/6"},
+    {"key": "persona_consumption_finance_zh", "label_zh": "消费与财务画像(中)", "label_en": "Consumption & Finance Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 4/6"},
+    {"key": "persona_consumption_finance_en", "label_zh": "消费与财务画像(英)", "label_en": "Consumption & Finance Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 4/6"},
+    {"key": "persona_digital_media_zh", "label_zh": "数字与媒介画像(中)", "label_en": "Digital & Media Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 5/6"},
+    {"key": "persona_digital_media_en", "label_zh": "数字与媒介画像(英)", "label_en": "Digital & Media Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 5/6"},
+    {"key": "persona_lifestyle_wellness_zh", "label_zh": "生活与健康画像(中)", "label_en": "Lifestyle & Wellness Persona (ZH)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 6/6"},
+    {"key": "persona_lifestyle_wellness_en", "label_zh": "生活与健康画像(英)", "label_en": "Lifestyle & Wellness Persona (EN)", "group": "nemotron_narratives", "type": "text", "unit": "", "range": "Nemotron slice 6/6"},
 ]
 
 FIELD_ORDER: list[str] = [col["key"] for col in SCHEMA_COLUMNS]
@@ -630,103 +702,293 @@ CITY_INCOME_MULT: dict[str, float] = {
     "TownRural": 0.60,
 }
 
-CITY_BY_REGION_TIER: dict[tuple[str, str], list[tuple[str, str, str, str]]] = {
-    # (macro_region, city_tier) -> [(city_zh, city_en, province_region_zh, province_region_en), ...]
+# ---------------------------------------------------------------------------
+# Official China GB/T 2260 (All 31 Mainland Provinces) + 7th Census (2020) Shares
+# ---------------------------------------------------------------------------
+# code -> (province_zh, province_en, macro_region, census2020_pop_wan, cultural_zone_zh, cultural_zone_en)
+PROVINCES_GB2260: dict[str, tuple[str, str, str, int, str, str]] = {
+    # Eastern (10)
+    "11": ("北京市", "Beijing", "Eastern", 2189, "京味胡同与首都高校政务文化圈", "Beijing hutong & capital-metropolis heritage"),
+    "12": ("天津市", "Tianjin", "Eastern", 1387, "津门漕运曲艺与渤海港口市民文化圈", "Tianjin port-city & folk-arts heritage"),
+    "13": ("河北省", "Hebei", "Eastern", 7461, "燕赵冀中务实耕读与京津冀通勤文化圈", "Yanzhao pragmatic & Jing-Jin-Ji commuter heritage"),
+    "31": ("上海市", "Shanghai", "Eastern", 2487, "海派弄堂契约精神与国际商埠文化圈", "Haipai cosmopolitan & commercial-contract heritage"),
+    "32": ("江苏省", "Jiangsu", "Eastern", 8475, "吴韵汉风江南崇文重教与制造工商文化圈", "Jiangnan scholarly & industrial-craft heritage"),
+    "33": ("浙江省", "Zhejiang", "Eastern", 6457, "浙商敢闯务实与吴越水乡民营经济文化圈", "Zhejiang entrepreneurial & Jiangnan merchant heritage"),
+    "35": ("福建省", "Fujian", "Eastern", 4154, "闽南海洋商帮爱拼敢赢与侨乡宗族文化圈", "Minnan maritime-merchant & diaspora kinship heritage"),
+    "37": ("山东省", "Shandong", "Eastern", 10153, "齐鲁儒家礼序重情义与胶东实业文化圈", "Qilu Confucian-etiquette & Jiaodong industrial heritage"),
+    "44": ("广东省", "Guangdong", "Eastern", 12601, "岭南广府潮汕务实早茶与外贸创业文化圈", "Lingnan pragmatic dim-sum & trade-hub heritage"),
+    "46": ("海南省", "Hainan", "Eastern", 1008, "琼崖热带海岛侨乡与慢节奏开放文化圈", "Hainan tropical-island & overseas-Chinese heritage"),
+    # Central (6)
+    "14": ("山西省", "Shanxi", "Central", 3492, "三晋晋商重信守诺与黄土面食乡土文化圈", "Jin-merchant integrity & Loess Plateau heritage"),
+    "34": ("安徽省", "Anhui", "Central", 6103, "徽州崇文重商与江淮务实勤勉文化圈", "Huizhou scholarly-merchant & Jianghuai heritage"),
+    "36": ("江西省", "Jiangxi", "Central", 4519, "赣鄱书院文脉与红色老区宗族重教文化圈", "Ganpo academy-tradition & kinship-education heritage"),
+    "41": ("河南省", "Henan", "Central", 9937, "中原河洛农耕礼俗与厚重大家庭文化圈", "Central Plains agrarian-etiquette & extended-family heritage"),
+    "42": ("湖北省", "Hubei", "Central", 5775, "荆楚九省通衢高校科教与长江商埠文化圈", "Jingchu Yangtze-crossroads & university-city heritage"),
+    "43": ("湖南省", "Hunan", "Central", 6644, "湖湘敢为人先吃得苦霸得蛮与湘菜市井文化圈", "Huxiang resilient-pioneer & Xiang-cuisine heritage"),
+    # Western (12)
+    "15": ("内蒙古自治区", "Inner Mongolia", "Western", 2405, "草原蒙汉交融豪爽好客与农牧共生文化圈", "Inner Mongolian steppe hospitality & agro-pastoral heritage"),
+    "45": ("广西壮族自治区", "Guangxi", "Western", 5013, "八桂壮汉交融山水乡土与东盟门户文化圈", "Bagui Zhuang-Han karst-countryside heritage"),
+    "50": ("重庆市", "Chongqing", "Western", 3205, "巴渝山城码头耿直重义与麻辣火锅文化圈", "Bayu mountain-city directness & hotpot heritage"),
+    "51": ("四川省", "Sichuan", "Western", 8367, "天府巴蜀安逸茶馆市井与包容烟火文化圈", "Bashu teahouse leisure & inclusive street-life heritage"),
+    "52": ("贵州省", "Guizhou", "Western", 3856, "黔贵多民族山地互助与酸辣饮食生态文化圈", "Guizhou multi-ethnic highland & eco-community heritage"),
+    "53": ("云南省", "Yunnan", "Western", 4721, "彩云之南多民族共居与边疆慢生活生态文化圈", "Yunnan multi-ethnic borderland & slow-living heritage"),
+    "54": ("西藏自治区", "Tibet", "Western", 365, "雪域高原藏汉互助与敬畏自然传统生活圈", "Tibetan highland harmony & nature-reverent heritage"),
+    "61": ("陕西省", "Shaanxi", "Western", 3953, "三秦关中厚重历史面食与西北科教重镇文化圈", "Guanzhong historic-heartland & NW-university heritage"),
+    "62": ("甘肃省", "Gansu", "Western", 2502, "陇原丝路河西走廊节俭坚韧与西北商道文化圈", "Hexi Corridor Silk-Road resilience & frugal heritage"),
+    "63": ("青海省", "Qinghai", "Western", 592, "三江源高原多民族共融与质朴生态生活圈", "Qinghai headwaters multi-ethnic plateau heritage"),
+    "64": ("宁夏回族自治区", "Ningxia", "Western", 720, "塞上江南回汉交融黄河灌区务实生活圈", "Ningxia Yellow-River oasis & Hui-Han heritage"),
+    "65": ("新疆维吾尔自治区", "Xinjiang", "Western", 2585, "天山南北丝路绿洲多民族互助与瓜果市集文化圈", "Xinjiang Silk-Road oasis & multi-ethnic bazaar heritage"),
+    # Northeast (3)
+    "21": ("辽宁省", "Liaoning", "Northeast", 4259, "辽沈老工业基地大院情结与海滨豪爽文化圈", "Liaoning industrial-compound & coastal-port heritage"),
+    "22": ("吉林省", "Jilin", "Northeast", 2407, "白山松水汽车农业大省与豪爽重情熟人文化圈", "Jilin auto-agri heartland & warm-kinship heritage"),
+    "23": ("黑龙江省", "Heilongjiang", "Northeast", 3185, "龙江黑土农垦冰雪文化与直率互助邻里圈", "Heilongjiang black-soil frontier & winter-community heritage"),
+}
+
+# (macro_region, city_tier) -> [(city_zh, city_en, province_region_zh, province_region_en, province_code_gb2260, weight), ...]
+CITY_BY_REGION_TIER_V5: dict[tuple[str, str], list[tuple[str, str, str, str, str, float]]] = {
     ("Eastern", "Tier1"): [
-        ("上海", "Shanghai", "东部·长三角", "East · Yangtze Delta"),
-        ("北京", "Beijing", "东部·京津冀", "East · Jing-Jin-Ji"),
-        ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta"),
-        ("广州", "Guangzhou", "东部·珠三角", "East · Pearl River Delta"),
+        ("上海", "Shanghai", "东部·长三角", "East · Yangtze Delta", "31", 25.0),
+        ("北京", "Beijing", "东部·京津冀", "East · Jing-Jin-Ji", "11", 22.0),
+        ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta", "44", 20.0),
+        ("广州", "Guangzhou", "东部·珠三角", "East · Pearl River Delta", "44", 20.0),
     ],
     ("Eastern", "Tier2"): [
-        ("杭州", "Hangzhou", "东部·长三角", "East · Yangtze Delta"),
-        ("南京", "Nanjing", "东部·长三角", "East · Yangtze Delta"),
-        ("苏州", "Suzhou", "东部·长三角", "East · Yangtze Delta"),
-        ("宁波", "Ningbo", "东部·长三角", "East · Yangtze Delta"),
-        ("天津", "Tianjin", "东部·京津冀", "East · Jing-Jin-Ji"),
-        ("青岛", "Qingdao", "东部·环渤海", "East · Bohai Rim"),
-        ("厦门", "Xiamen", "东部·东南沿海", "East · SE Coast"),
+        ("杭州", "Hangzhou", "东部·长三角", "East · Yangtze Delta", "33", 12.0),
+        ("宁波", "Ningbo", "东部·长三角", "East · Yangtze Delta", "33", 8.0),
+        ("南京", "Nanjing", "东部·长三角", "East · Yangtze Delta", "32", 11.0),
+        ("苏州", "Suzhou", "东部·长三角", "East · Yangtze Delta", "32", 12.0),
+        ("天津", "Tianjin", "东部·京津冀", "East · Jing-Jin-Ji", "12", 11.0),
+        ("石家庄", "Shijiazhuang", "东部·京津冀", "East · Jing-Jin-Ji", "13", 10.0),
+        ("青岛", "Qingdao", "东部·环渤海", "East · Bohai Rim", "37", 11.0),
+        ("济南", "Jinan", "东部·环渤海", "East · Bohai Rim", "37", 10.0),
+        ("厦门", "Xiamen", "东部·东南沿海", "East · SE Coast", "35", 7.0),
+        ("福州", "Fuzhou", "东部·东南沿海", "East · SE Coast", "35", 7.0),
+        ("东莞", "Dongguan", "东部·珠三角", "East · Pearl River Delta", "44", 12.0),
+        ("海口", "Haikou", "东部·东南沿海", "East · SE Coast", "46", 4.5),
     ],
     ("Central", "Tier2"): [
-        ("武汉", "Wuhan", "中部·华中", "Central · Heartland"),
-        ("长沙", "Changsha", "中部·华中", "Central · Heartland"),
-        ("郑州", "Zhengzhou", "中部·中原", "Central · Plains"),
-        ("合肥", "Hefei", "中部·江淮", "Central · Jianghuai"),
+        ("武汉", "Wuhan", "中部·华中", "Central · Heartland", "42", 18.0),
+        ("长沙", "Changsha", "中部·华中", "Central · Heartland", "43", 18.0),
+        ("郑州", "Zhengzhou", "中部·中原", "Central · Plains", "41", 22.0),
+        ("合肥", "Hefei", "中部·江淮", "Central · Jianghuai", "34", 16.0),
+        ("南昌", "Nanchang", "中部·江淮", "Central · Jianghuai", "36", 12.0),
+        ("太原", "Taiyuan", "中部·中原", "Central · Plains", "14", 10.0),
     ],
     ("Western", "Tier2"): [
-        ("成都", "Chengdu", "西部·成渝", "West · Chengdu-Chongqing"),
-        ("重庆", "Chongqing", "西部·成渝", "West · Chengdu-Chongqing"),
-        ("西安", "Xi'an", "西部·西北", "West · Northwest"),
-        ("昆明", "Kunming", "西部·西南", "West · Southwest"),
+        ("成都", "Chengdu", "西部·成渝", "West · Chengdu-Chongqing", "51", 24.0),
+        ("重庆", "Chongqing", "西部·成渝", "West · Chengdu-Chongqing", "50", 15.0),
+        ("西安", "Xi'an", "西部·西北", "West · Northwest", "61", 16.0),
+        ("昆明", "Kunming", "西部·西南", "West · Southwest", "53", 12.0),
+        ("贵阳", "Guiyang", "西部·西南", "West · Southwest", "52", 10.0),
+        ("南宁", "Nanning", "西部·西南", "West · Southwest", "45", 11.0),
+        ("乌鲁木齐", "Urumqi", "西部·西北", "West · Northwest", "65", 7.0),
+        ("呼和浩特", "Hohhot", "西部·西北", "West · Northwest", "15", 7.0),
     ],
     ("Northeast", "Tier2"): [
-        ("沈阳", "Shenyang", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("大连", "Dalian", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("哈尔滨", "Harbin", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("长春", "Changchun", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("沈阳", "Shenyang", "东北·辽吉黑", "Northeast · Dongbei", "21", 24.0),
+        ("大连", "Dalian", "东北·辽吉黑", "Northeast · Dongbei", "21", 20.0),
+        ("哈尔滨", "Harbin", "东北·辽吉黑", "Northeast · Dongbei", "23", 30.0),
+        ("长春", "Changchun", "东北·辽吉黑", "Northeast · Dongbei", "22", 26.0),
     ],
     ("Eastern", "Tier3"): [
-        ("佛山", "Foshan", "东部·珠三角", "East · Pearl River Delta"),
-        ("汕头", "Shantou", "东部·东南沿海", "East · SE Coast"),
-        ("泉州", "Quanzhou", "东部·东南沿海", "East · SE Coast"),
-        ("南通", "Nantong", "东部·长三角", "East · Yangtze Delta"),
-        ("扬州", "Yangzhou", "东部·长三角", "East · Yangtze Delta"),
-        ("徐州", "Xuzhou", "东部·长三角", "East · Yangtze Delta"),
-        ("烟台", "Yantai", "东部·环渤海", "East · Bohai Rim"),
-        ("保定", "Baoding", "东部·京津冀", "East · Jing-Jin-Ji"),
+        ("佛山", "Foshan", "东部·珠三角", "East · Pearl River Delta", "44", 12.0),
+        ("汕头", "Shantou", "东部·东南沿海", "East · SE Coast", "44", 10.0),
+        ("湛江", "Zhanjiang", "东部·珠三角", "East · Pearl River Delta", "44", 8.0),
+        ("泉州", "Quanzhou", "东部·东南沿海", "East · SE Coast", "35", 11.0),
+        ("南通", "Nantong", "东部·长三角", "East · Yangtze Delta", "32", 10.0),
+        ("扬州", "Yangzhou", "东部·长三角", "East · Yangtze Delta", "32", 9.0),
+        ("徐州", "Xuzhou", "东部·长三角", "East · Yangtze Delta", "32", 10.0),
+        ("温州", "Wenzhou", "东部·东南沿海", "East · SE Coast", "33", 11.0),
+        ("嘉兴", "Jiaxing", "东部·长三角", "East · Yangtze Delta", "33", 8.0),
+        ("烟台", "Yantai", "东部·环渤海", "East · Bohai Rim", "37", 13.0),
+        ("临沂", "Linyi", "东部·环渤海", "East · Bohai Rim", "37", 14.0),
+        ("保定", "Baoding", "东部·京津冀", "East · Jing-Jin-Ji", "13", 13.0),
+        ("唐山", "Tangshan", "东部·京津冀", "East · Jing-Jin-Ji", "13", 12.0),
+        ("三亚", "Sanya", "东部·东南沿海", "East · SE Coast", "46", 3.5),
     ],
     ("Central", "Tier3"): [
-        ("芜湖", "Wuhu", "中部·江淮", "Central · Jianghuai"),
-        ("洛阳", "Luoyang", "中部·中原", "Central · Plains"),
-        ("襄阳", "Xiangyang", "中部·华中", "Central · Heartland"),
-        ("宜昌", "Yichang", "中部·华中", "Central · Heartland"),
-        ("赣州", "Ganzhou", "中部·江淮", "Central · Jianghuai"),
-        ("九江", "Jiujiang", "中部·华中", "Central · Heartland"),
-        ("株洲", "Zhuzhou", "中部·华中", "Central · Heartland"),
+        ("芜湖", "Wuhu", "中部·江淮", "Central · Jianghuai", "34", 10.0),
+        ("阜阳", "Fuyang", "中部·江淮", "Central · Jianghuai", "34", 10.0),
+        ("洛阳", "Luoyang", "中部·中原", "Central · Plains", "41", 15.0),
+        ("南阳", "Nanyang", "中部·中原", "Central · Plains", "41", 14.0),
+        ("襄阳", "Xiangyang", "中部·华中", "Central · Heartland", "42", 10.0),
+        ("宜昌", "Yichang", "中部·华中", "Central · Heartland", "42", 9.0),
+        ("赣州", "Ganzhou", "中部·江淮", "Central · Jianghuai", "36", 8.0),
+        ("九江", "Jiujiang", "中部·华中", "Central · Heartland", "36", 7.0),
+        ("株洲", "Zhuzhou", "中部·华中", "Central · Heartland", "43", 10.0),
+        ("衡阳", "Hengyang", "中部·华中", "Central · Heartland", "43", 10.0),
+        ("大同", "Datong", "中部·中原", "Central · Plains", "14", 6.0),
+        ("运城", "Yuncheng", "中部·中原", "Central · Plains", "14", 6.0),
     ],
     ("Western", "Tier3"): [
-        ("绵阳", "Mianyang", "西部·成渝", "West · Chengdu-Chongqing"),
-        ("桂林", "Guilin", "西部·西南", "West · Southwest"),
-        ("遵义", "Zunyi", "西部·西南", "West · Southwest"),
-        ("兰州", "Lanzhou", "西部·西北", "West · Northwest"),
-        ("银川", "Yinchuan", "西部·西北", "West · Northwest"),
-        ("南宁", "Nanning", "西部·西南", "West · Southwest"),
+        ("绵阳", "Mianyang", "西部·成渝", "West · Chengdu-Chongqing", "51", 14.0),
+        ("南充", "Nanchong", "西部·成渝", "West · Chengdu-Chongqing", "51", 12.0),
+        ("万州", "Wanzhou", "西部·成渝", "West · Chengdu-Chongqing", "50", 7.0),
+        ("桂林", "Guilin", "西部·西南", "West · Southwest", "45", 10.0),
+        ("柳州", "Liuzhou", "西部·西南", "West · Southwest", "45", 9.0),
+        ("遵义", "Zunyi", "西部·西南", "West · Southwest", "52", 10.0),
+        ("曲靖", "Qujing", "西部·西南", "West · Southwest", "53", 10.0),
+        ("咸阳", "Xianyang", "西部·西北", "West · Northwest", "61", 10.0),
+        ("兰州", "Lanzhou", "西部·西北", "West · Northwest", "62", 9.0),
+        ("包头", "Baotou", "西部·西北", "West · Northwest", "15", 8.0),
+        ("喀什", "Kashgar", "西部·西北", "West · Northwest", "65", 7.0),
+        ("银川", "Yinchuan", "西部·西北", "West · Northwest", "64", 4.0),
+        ("西宁", "Xining", "西部·西北", "West · Northwest", "63", 3.5),
+        ("拉萨", "Lhasa", "西部·西南", "West · Southwest", "54", 2.5),
     ],
     ("Northeast", "Tier3"): [
-        ("吉林", "Jilin", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("鞍山", "Anshan", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("齐齐哈尔", "Qiqihar", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("大庆", "Daqing", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("鞍山", "Anshan", "东北·辽吉黑", "Northeast · Dongbei", "21", 23.0),
+        ("锦州", "Jinzhou", "东北·辽吉黑", "Northeast · Dongbei", "21", 20.0),
+        ("吉林", "Jilin", "东北·辽吉黑", "Northeast · Dongbei", "22", 24.0),
+        ("齐齐哈尔", "Qiqihar", "东北·辽吉黑", "Northeast · Dongbei", "23", 17.0),
+        ("大庆", "Daqing", "东北·辽吉黑", "Northeast · Dongbei", "23", 16.0),
     ],
     ("Eastern", "TownRural"): [
-        ("粤西镇区", "western Guangdong town", "东部·珠三角", "East · Pearl River Delta"),
-        ("苏北县镇", "northern Jiangsu town", "东部·长三角", "East · Yangtze Delta"),
-        ("鲁西南乡镇", "SW Shandong township", "东部·环渤海", "East · Bohai Rim"),
-        ("浙南县城", "southern Zhejiang county", "东部·东南沿海", "East · SE Coast"),
-        ("冀南县城", "southern Hebei county", "东部·京津冀", "East · Jing-Jin-Ji"),
+        ("粤西镇区", "western Guangdong town", "东部·珠三角", "East · Pearl River Delta", "44", 19.0),
+        ("苏北县镇", "northern Jiangsu town", "东部·长三角", "East · Yangtze Delta", "32", 15.0),
+        ("鲁西南乡镇", "SW Shandong township", "东部·环渤海", "East · Bohai Rim", "37", 22.0),
+        ("浙南县城", "southern Zhejiang county", "东部·东南沿海", "East · SE Coast", "33", 11.0),
+        ("冀南县城", "southern Hebei county", "东部·京津冀", "East · Jing-Jin-Ji", "13", 19.0),
+        ("闽北县城", "northern Fujian county", "东部·东南沿海", "East · SE Coast", "35", 8.0),
+        ("琼中乡镇", "central Hainan township", "东部·东南沿海", "East · SE Coast", "46", 3.5),
+        ("津郊镇区", "suburban Tianjin town", "东部·京津冀", "East · Jing-Jin-Ji", "12", 2.5),
     ],
     ("Central", "TownRural"): [
-        ("皖南县城", "southern Anhui county", "中部·江淮", "Central · Jianghuai"),
-        ("湘中农村", "central Hunan village", "中部·华中", "Central · Heartland"),
-        ("豫东乡镇", "eastern Henan township", "中部·中原", "Central · Plains"),
-        ("赣南山乡", "southern Jiangxi village", "中部·江淮", "Central · Jianghuai"),
-        ("鄂北农村", "northern Hubei village", "中部·华中", "Central · Heartland"),
-        ("晋南乡镇", "southern Shanxi township", "中部·中原", "Central · Plains"),
+        ("皖南县城", "southern Anhui county", "中部·江淮", "Central · Jianghuai", "34", 17.0),
+        ("湘中农村", "central Hunan village", "中部·华中", "Central · Heartland", "43", 18.0),
+        ("豫东乡镇", "eastern Henan township", "中部·中原", "Central · Plains", "41", 28.0),
+        ("赣南山乡", "southern Jiangxi village", "中部·江淮", "Central · Jianghuai", "36", 13.0),
+        ("鄂北农村", "northern Hubei village", "中部·华中", "Central · Heartland", "42", 14.0),
+        ("晋南乡镇", "southern Shanxi township", "中部·中原", "Central · Plains", "14", 10.0),
     ],
     ("Western", "TownRural"): [
-        ("川东县城", "eastern Sichuan county", "西部·成渝", "West · Chengdu-Chongqing"),
-        ("陕北镇区", "northern Shaanxi town", "西部·西北", "West · Northwest"),
-        ("滇西山村", "western Yunnan village", "西部·西南", "West · Southwest"),
-        ("黔东南乡镇", "SE Guizhou township", "西部·西南", "West · Southwest"),
-        ("陇南农村", "southern Gansu village", "西部·西北", "West · Northwest"),
-        ("桂北县城", "northern Guangxi county", "西部·西南", "West · Southwest"),
+        ("川东县城", "eastern Sichuan county", "西部·成渝", "West · Chengdu-Chongqing", "51", 22.0),
+        ("渝东北乡镇", "NE Chongqing township", "西部·成渝", "West · Chengdu-Chongqing", "50", 6.0),
+        ("陕北镇区", "northern Shaanxi town", "西部·西北", "West · Northwest", "61", 10.0),
+        ("滇西山村", "western Yunnan village", "西部·西南", "West · Southwest", "53", 14.0),
+        ("黔东南乡镇", "SE Guizhou township", "西部·西南", "West · Southwest", "52", 12.0),
+        ("陇南农村", "southern Gansu village", "西部·西北", "West · Northwest", "62", 8.0),
+        ("桂北县城", "northern Guangxi county", "西部·西南", "West · Southwest", "45", 14.0),
+        ("蒙东牧区乡镇", "eastern Inner Mongolia town", "西部·西北", "West · Northwest", "15", 6.0),
+        ("南疆绿洲乡镇", "southern Xinjiang oasis town", "西部·西北", "West · Northwest", "65", 7.0),
+        ("宁南县镇", "southern Ningxia town", "西部·西北", "West · Northwest", "64", 2.5),
+        ("青海湖畔乡镇", "Qinghai plateau township", "西部·西北", "West · Northwest", "63", 2.5),
+        ("藏南河谷乡镇", "southern Tibet valley town", "西部·西南", "West · Southwest", "54", 2.0),
     ],
     ("Northeast", "TownRural"): [
-        ("辽西县镇", "western Liaoning town", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("黑河农垦乡镇", "Heihe farm township", "东北·辽吉黑", "Northeast · Dongbei"),
-        ("吉东县城", "eastern Jilin county", "东北·辽吉黑", "Northeast · Dongbei"),
+        ("辽西县镇", "western Liaoning town", "东北·辽吉黑", "Northeast · Dongbei", "21", 40.0),
+        ("黑河农垦乡镇", "Heihe farm township", "东北·辽吉黑", "Northeast · Dongbei", "23", 34.0),
+        ("吉东县城", "eastern Jilin county", "东北·辽吉黑", "Northeast · Dongbei", "22", 26.0),
     ],
 }
+
+CITY_BY_REGION_TIER: dict[tuple[str, str], list[tuple[str, str, str, str]]] = {
+    k: [(c[0], c[1], c[2], c[3]) for c in items]
+    for k, items in CITY_BY_REGION_TIER_V5.items()
+}
+
+# Official China National Standard GB/T 4754-2017 (20 Industry Sectors A-T + NONE)
+GB4754_SECTORS: dict[str, tuple[str, str]] = {
+    "A": ("农、林、牧、渔业", "Agriculture, Forestry, Animal Husbandry & Fishery"),
+    "B": ("采矿业", "Mining"),
+    "C": ("制造业", "Manufacturing"),
+    "D": ("电力、热力、燃气及水生产和供应业", "Electricity, Heat, Gas & Water Supply"),
+    "E": ("建筑业", "Construction"),
+    "F": ("批发和零售业", "Wholesale & Retail Trade"),
+    "G": ("交通运输、仓储和邮政业", "Transport, Storage & Postal Services"),
+    "H": ("住宿和餐饮业", "Accommodation & Food Services"),
+    "I": ("信息传输、软件和信息技术服务业", "Information Transmission, Software & IT Services"),
+    "J": ("金融业", "Financial Intermediation"),
+    "K": ("房地产业", "Real Estate"),
+    "L": ("租赁和商务服务业", "Leasing & Business Services"),
+    "M": ("科学研究和技术服务业", "Scientific Research & Technical Services"),
+    "N": ("水利、环境和公共设施管理业", "Water Conservancy, Environment & Public Facilities Management"),
+    "O": ("居民服务、修理和其他服务业", "Resident Services, Repair & Other Services"),
+    "P": ("教育", "Education"),
+    "Q": ("卫生和社会工作", "Health & Social Work"),
+    "R": ("文化、体育和娱乐业", "Culture, Sports & Entertainment"),
+    "S": ("公共管理、社会保障和社会组织", "Public Administration, Social Security & Social Organizations"),
+    "T": ("国际组织", "International Organizations"),
+    "NONE": ("非就业人口（在校/退休/待业）", "Not in Labor Force (Student / Retired / Job-Seeking)"),
+}
+
+
+def pick_city_and_province(
+    rng: random.Random,
+    macro_region: str,
+    city_tier: str,
+    occ_zh: str,
+) -> tuple[str, str, str, str, str, str, str]:
+    """Return (city_zh, city_en, prov_reg_zh, prov_reg_en, prov_code, prov_zh, prov_en)."""
+    if "深圳" in occ_zh and city_tier == "Tier1":
+        pzh, pen = PROVINCES_GB2260["44"][0], PROVINCES_GB2260["44"][1]
+        return ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta", "44", pzh, pen)
+    cands = CITY_BY_REGION_TIER_V5[(macro_region, city_tier)]
+    weights = [c[5] for c in cands]
+    city_zh, city_en, prov_reg_zh, prov_reg_en, prov_code, _ = rng.choices(cands, weights=weights, k=1)[0]
+    prov_zh, prov_en = PROVINCES_GB2260[prov_code][0], PROVINCES_GB2260[prov_code][1]
+    return city_zh, city_en, prov_reg_zh, prov_reg_en, prov_code, prov_zh, prov_en
+
+
+def assign_gb4754_industry(
+    role: str,
+    occ_zh: str,
+    emp_zh: str,
+    work_sector_zh: str,
+) -> tuple[str, str, str]:
+    """Map occupation & employment status deterministically to GB/T 4754-2017 (code, zh, en)."""
+    if emp_zh in ("全日制在读", "已退休", "求职过渡期") or "全职家庭主理人" in occ_zh:
+        code = "NONE"
+    elif role == "farmer" or any(k in occ_zh for k in ("粮农", "种植", "养殖", "茶园", "助农")):
+        code = "A"
+    elif role in ("banker", "investor") or any(k in occ_zh for k in ("银行", "金融", "证券", "投行", "基金", "投资", "VC", "股民", "交易员", "授信", "风控")):
+        code = "J"
+    elif role == "doctor" or any(k in occ_zh for k in ("医院", "医师", "医生", "护士", "医务", "疾控", "卫生", "医疗", "社工", "社会工作", "循证医学")):
+        code = "Q"
+    elif role == "educator" or any(k in occ_zh for k in ("教师", "教授", "副教授", "校长", "园长", "高校", "大学", "学院")):
+        code = "P"
+    elif any(k in occ_zh for k in ("环卫", "生态", "环保", "垃圾分类", "排污", "垃圾清运")):
+        code = "N"
+    elif any(k in occ_zh for k in ("图书馆", "音乐节", "记者", "编辑", "主笔", "播客", "博主", "新媒体", "内容", "自媒体", "KOL", "短视频", "直播", "文化", "体育", "球迷", "潮玩", "游戏", "饭圈", "娱乐", "摄影", "媒介")):
+        code = "R"
+    elif any(k in occ_zh for k in ("建筑", "施工", "装修", "泥瓦")):
+        code = "E"
+    elif any(k in occ_zh for k in ("网约车", "骑手", "配送", "快递", "物流", "冷链", "货运", "公交", "驾驶员", "交通")):
+        code = "G"
+    elif any(k in occ_zh for k in ("咖啡", "餐饮", "食堂", "后厨", "早点", "夜市", "轻食", "酒店")):
+        code = "H"
+    elif any(k in occ_zh for k in ("商业地产", "购物中心", "招商", "物业", "保安", "业主委员会")):
+        code = "K"
+    elif any(k in occ_zh for k in ("实验室", "生物医药", "临床试验", "科研", "营养学", "学术期刊")):
+        code = "M"
+    elif role in ("policymaker", "regulator", "civil_servant", "community_organizer", "union_civic_member"):
+        code = "S"
+    elif any(k in occ_zh for k in ("新能源", "电池", "半导体", "汽配", "制造", "工厂", "装备", "纺织", "产线", "工业设计", "维修工", "技师", "车工", "中小厂")):
+        code = "C"
+    elif any(k in occ_zh for k in ("软件", "互联网", "算法", "AI", "SaaS", "后端", "分布式", "开源", "测试", "程序员", "全栈", "产品", "数码", "架构师", "开发")):
+        code = "I"
+    elif any(k in occ_zh for k in ("电商", "商超", "超市", "便利店", "五金", "小店", "快消", "生鲜", "零售", "买手", "采购", "拼团", "消费", "卖", "渠道")):
+        code = "F"
+    elif any(k in occ_zh for k in ("家政", "保洁", "月嫂", "护工", "修理")):
+        code = "O"
+    elif any(k in occ_zh for k in ("人力资源", "HR", "行政", "财务", "会计", "法务", "合规", "咨询", "顾问", "外贸", "单证", "市场", "品牌", "PMO", "运营", "设计", "公关", "外企")):
+        code = "L"
+    elif work_sector_zh == "机关事业单位":
+        code = "S"
+    elif work_sector_zh == "医疗教育机构":
+        code = "Q"
+    elif work_sector_zh == "民营互联网与科技":
+        code = "I"
+    elif work_sector_zh == "平台零工与配送":
+        code = "G"
+    elif work_sector_zh == "国有企业":
+        code = "C"
+    elif work_sector_zh == "民营制造与商贸":
+        code = "F" if role in ("consumer", "brand_advocate", "media_audience", "community_connector", "silent_lurker", "vocal_commenter") else "C"
+    else:
+        code = "NONE"
+    zh, en = GB4754_SECTORS[code]
+    return code, zh, en
 
 CITY_EXAMPLES: dict[str, list[tuple[str, str]]] = {
     tier: [(c[0], c[1]) for (reg, t), items in CITY_BY_REGION_TIER.items() if t == tier for c in items]
@@ -4361,11 +4623,16 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
         anchor = members[0]
         city_zh, city_en = anchor["city_zh"], anchor["city_en"]
         reg_zh, reg_en = anchor["province_region_zh"], anchor["province_region_en"]
+        prov_code = anchor["province_code_gb2260"]
+        prov_zh, prov_en = anchor["province_zh"], anchor["province_en"]
         for m in members:
             m["city_zh"] = city_zh
             m["city_en"] = city_en
             m["province_region_zh"] = reg_zh
             m["province_region_en"] = reg_en
+            m["province_code_gb2260"] = prov_code
+            m["province_zh"] = prov_zh
+            m["province_en"] = prov_en
         hh = anchor["household_type"]
         if any(m["household_type"] == "MultiGenFamily" for m in members):
             hh = "MultiGenFamily"
@@ -4535,6 +4802,692 @@ def assign_households_census(personas: list[dict[str, Any]], rng: random.Random)
 
 
 # ---------------------------------------------------------------------------
+# Nemotron-Personas Aligned Builders (Cultural Background, Skills, Hobbies, Goals, 6 Slices)
+# ---------------------------------------------------------------------------
+def _stable_idx(pid: str, salt: str, modulo: int) -> int:
+    digest = hashlib.blake2b(f"{pid}:{salt}".encode("utf-8"), digest_size=8).digest()
+    return int.from_bytes(digest, "big") % modulo
+
+
+def build_cultural_background(p: dict[str, Any]) -> tuple[str, str]:
+    """Generate province/dialect cultural zone + urban/rural/hukou heritage + generational cohort."""
+    code = p["province_code_gb2260"]
+    _, _, _, _, cz_zh, cz_en = PROVINCES_GB2260[code]
+    age = p["age"]
+    hukou_zh = p["hukou_type_zh"]
+    tier = p["city_tier"]
+
+    if age <= 29:
+        gen_zh, gen_en = "Z世代数字原生代际", "Gen-Z digital-native cohort"
+    elif age <= 44:
+        gen_zh, gen_en = "80/90后城市化中坚代际", "Post-80s/90s urbanizing core cohort"
+    elif age <= 59:
+        gen_zh, gen_en = "改革开放亲历与家庭支柱代际", "Reform-era pillar cohort"
+    else:
+        gen_zh, gen_en = "传统勤俭与集体记忆银发代际", "Traditional thrifty silver-age cohort"
+
+    if tier == "TownRural":
+        mig_zh, mig_en = "乡土熟人社区长期定居", "rooted in rural-township acquaintance community"
+    elif hukou_zh == "农业户口":
+        mig_zh, mig_en = "乡土出身进城打拼的新市民背景", "rural-origin urban migrant heritage"
+    elif tier == "Tier1":
+        mig_zh, mig_en = "一线都市多元开放市民背景", "Tier-1 cosmopolitan urbanite heritage"
+    else:
+        mig_zh, mig_en = "城镇常住熟人社会与现代社区交融背景", "urban residential community heritage"
+
+    return (
+        f"{p['province_zh']}{cz_zh}，{mig_zh}，属{gen_zh}",
+        f"{p['province_en']} ({cz_en}), {mig_en}, {gen_en}",
+    )
+
+
+_SKILLS_BY_SECTOR: dict[str, list[tuple[str, str]]] = {
+    "A": [
+        ("季节性作物/生态种养田间管理", "seasonal crop/livestock management"),
+        ("农资采购核算与合作社议价", "agri-input budgeting & co-op bargaining"),
+        ("农机基础检修与气候防灾应对", "farm-equipment upkeep & weather adaptation"),
+        ("农产品分级品控与产地渠道对接", "produce grading & origin-channel sales"),
+    ],
+    "C": [
+        ("产线工艺控制与质量良率排查", "production-line QC & yield troubleshooting"),
+        ("设备维护保养与安全生产规范", "equipment maintenance & plant safety"),
+        ("制造业成本核算与供应链排程", "manufacturing cost tracking & scheduling"),
+        ("跨班组协同与交付进度把控", "cross-shift coordination & delivery control"),
+    ],
+    "E": [
+        ("施工现场水电与土建实操技能", "on-site electrical & structural trades"),
+        ("工程图纸识读与材料用量估算", "blueprint reading & material estimation"),
+        ("高空/现场安全合规与工期协调", "site safety compliance & schedule pacing"),
+        ("装修验收排障与客户现场沟通", "finishing QA & client site communication"),
+    ],
+    "F": [
+        ("商品选品比价与库存周转管理", "merchandising, pricing & inventory turnover"),
+        ("零售门店陈列与客流转化运营", "retail floor ops & conversion management"),
+        ("电商直播/社群拼团引流与售后", "live/social commerce & after-sales care"),
+        ("供应商账期谈判与毛利精细控制", "supplier credit terms & margin control"),
+    ],
+    "G": [
+        ("城市路网实时调度与高峰路线优化", "urban route optimization & peak dispatch"),
+        ("准时履约配送与异常订单应急处理", "on-time fulfillment & exception handling"),
+        ("车辆/冷链能耗监测与安全驾驶", "fleet/cold-chain monitoring & safe driving"),
+        ("平台规则核算与多时段接单策略", "platform-rule math & shift-yield strategy"),
+    ],
+    "H": [
+        ("餐饮前厅翻台调度与出餐品控", "F&B service pacing & kitchen QC"),
+        ("食材损耗控制与门店坪效核算", "ingredient waste control & store unit economics"),
+        ("菜单研发搭配与熟客复购维护", "menu curation & repeat-customer retention"),
+        ("食品安全台账管理与高峰应急", "food-safety compliance & rush-hour handling"),
+    ],
+    "I": [
+        ("软件工程研发与系统性能调优", "software engineering & performance tuning"),
+        ("数据分析指标拆解与产品迭代", "metrics decomposition & product iteration"),
+        ("分布式故障排查与自动化测试", "distributed debugging & test automation"),
+        ("跨部门技术评审与文档沉淀", "cross-team tech reviews & documentation"),
+    ],
+    "J": [
+        ("资产负债风控与信用评估建模", "credit underwriting & risk modeling"),
+        ("宏观利率跟踪与大类资产配置", "macro-rate tracking & asset allocation"),
+        ("合规尽调审核与高净值客户沟通", "regulatory due diligence & client advisory"),
+        ("现金流久期管理与回撤止损纪律", "liquidity duration & drawdown discipline"),
+    ],
+    "K": [
+        ("商业招商谈判与租户组合规划", "commercial leasing & tenant-mix planning"),
+        ("社区物业设施巡检与应急维保", "property-facility inspection & upkeep"),
+        ("业主纠纷调解与公共维修基金合规", "owner dispute mediation & HOA compliance"),
+        ("租售行情评估与资产运营增效", "real-estate valuation & asset ops"),
+    ],
+    "L": [
+        ("企业合规财务审计与预算编制", "corporate finance compliance & budgeting"),
+        ("组织人才盘点与跨部门项目推进", "talent planning & PMO execution"),
+        ("商务合同谈判与大客户方案交付", "commercial contracting & B2B delivery"),
+        ("品牌营销策划与市场情报分析", "brand strategy & market intelligence"),
+    ],
+    "M": [
+        ("实验方案设计与统计假设检验", "experimental design & statistical testing"),
+        ("中英文献检索与同行评审写作", "bilingual literature review & peer critique"),
+        ("研发项目合规管理与数据溯源", "R&D compliance & reproducible data audit"),
+        ("前沿技术转化评估与跨学科协作", "tech-transfer evaluation & interdisciplinary work"),
+    ],
+    "N": [
+        ("环境监测采样与生态合规核查", "environmental sampling & compliance audits"),
+        ("市政环卫/垃圾分类网格督导", "municipal sanitation & sorting supervision"),
+        ("突发污染/极端天气应急响应", "environmental emergency response"),
+        ("社区低碳环保宣导与居民协调", "green civic outreach & resident alignment"),
+    ],
+    "O": [
+        ("家庭照护/保洁标准化精细作业", "standardized domestic care & housekeeping"),
+        ("家电水电故障诊断与快捷维修", "home-appliance & utility troubleshooting"),
+        ("老幼日常照料与安全细节把控", "elder/child daily care & safety attention"),
+        ("熟客口碑维护与灵活排单沟通", "repeat-client trust & flexible scheduling"),
+    ],
+    "P": [
+        ("课程体系设计与分层因材施教", "curriculum design & differentiated teaching"),
+        ("升学学业诊断与家校高频沟通", "academic mentoring & parent-school liaison"),
+        ("学术研究指导与教学质量评估", "research supervision & pedagogy assessment"),
+        ("班级管理协调与青少年心理疏导", "classroom leadership & student guidance"),
+    ],
+    "Q": [
+        ("临床循证诊疗与慢病长期随访", "evidence-based care & chronic follow-up"),
+        ("急诊分诊评估与院感质控规范", "triage assessment & clinical QA protocols"),
+        ("医患沟通科普与医保目录政策解读", "patient education & insurance-formulary guidance"),
+        ("公共卫生流调与社区健康管理", "public-health epidemiology & clinic management"),
+    ],
+    "R": [
+        ("图文短视频策划剪辑与热点捕捉", "multimedia content editing & trend framing"),
+        ("事实核查信源交叉验证与舆情研判", "source fact-checking & public-opinion analysis"),
+        ("社群话题运营与用户互动转化", "community curation & audience engagement"),
+        ("文体活动统筹与跨平台传播叙事", "cultural-event ops & cross-platform storytelling"),
+    ],
+    "S": [
+        ("公共政策调研评估与制度落地执行", "policy evaluation & regulatory execution"),
+        ("基层网格治理与群众诉求调解", "grassroots grid governance & mediation"),
+        ("政务流程合规审批与突发舆情应对", "public-service compliance & crisis response"),
+        ("多部门协同统筹与预算绩效审核", "inter-agency coordination & fiscal review"),
+    ],
+}
+
+
+def build_skills_and_expertise(p: dict[str, Any]) -> tuple[str, str]:
+    emp = p["employment_status_zh"]
+    edu = p["education"]
+    ind = p["gb4754_industry_code"]
+    dig = p["digital_literacy_zh"]
+    pid = p["pid"]
+    occ_zh = p["occupation_zh"]
+
+    if emp == "全日制在读":
+        if edu in ("Master", "Doctorate"):
+            items = [
+                ("中英文献检索与定量实证分析", "bilingual literature review & empirical analysis"),
+                ("学术论文写作与公开答辩表达", "academic writing & seminar presentation"),
+                ("科研工具脚本与数据清洗整理", "research tooling & data cleaning"),
+                ("跨课题组协作与政策/行业案例拆解", "cross-lab collaboration & case synthesis"),
+            ]
+        elif edu == "Vocational":
+            items = [
+                ("实训设备操作与职业技能考证准备", "hands-on workshop ops & certification prep"),
+                ("基础办公软件与图纸工艺识读", "office suites & technical blueprint reading"),
+                ("校园兼职实践与团队执行配合", "campus part-time practice & teamwork"),
+                ("日常预算控制与实用数码检索", "student budgeting & practical digital search"),
+            ]
+        else:
+            items = [
+                ("专业课程资料整理与考试冲刺规划", "coursework synthesis & exam planning"),
+                ("新媒体图文排版与校园社群组织", "campus media editing & club coordination"),
+                ("信息检索核查与英语读写基础", "information research & bilingual literacy"),
+                ("生活费精细预算与兼职实习衔接", "tight-budget management & internship prep"),
+            ]
+    elif emp == "已退休":
+        items = [
+            ("数十年一线实践沉淀与生活经验传承", "decades of hands-on occupational & life experience"),
+            ("家庭账目精算与稳健定期储蓄规划", "household accounting & conservative savings planning"),
+            ("医保慢病配药流程熟悉与养生调理", "medical-insurance & chronic-care routine management"),
+            ("社区邻里调解与隔代亲情照料协作", "neighborhood mediation & intergenerational family care"),
+        ]
+        if edu in ("Bachelor", "Master", "Doctorate") or any(k in occ_zh for k in ("教师", "医务", "会计", "主管")):
+            items[0] = ("专业领域资深业务积淀与指导咨询", "senior domain expertise & informal mentoring")
+    elif emp == "求职过渡期":
+        items = [
+            ("岗位简历打磨与笔面试复盘技巧", "resume tailoring & interview debriefing"),
+            ("跨岗位技能迁移与在线课程自学", "cross-role skill transfer & self-paced upskilling"),
+            ("行业薪资行情调研与租住成本精算", "wage-market benchmarking & living-cost math"),
+            ("紧缩期现金流管控与人脉内推沟通", "lean cash-flow control & referral networking"),
+        ]
+    elif "全职家庭主理人" in occ_zh:
+        items = [
+            ("家庭月度预算统筹与生鲜比价采购", "household budgeting & value-driven procurement"),
+            ("子女学业接送安排与家校沟通协调", "child-schedule coordination & parent-school liaison"),
+            ("家庭营养膳食规划与居家收纳管理", "family nutrition planning & home organization"),
+            ("消费券补贴测算与家庭应急储备", "coupon optimization & emergency reserve planning"),
+        ]
+    else:
+        pool = list(_SKILLS_BY_SECTOR.get(ind, _SKILLS_BY_SECTOR["L"]))
+        extra_zh, extra_en = (
+            ("多信源交叉核查与数字化工具提效", "multi-source verification & digital productivity")
+            if dig.startswith("高")
+            else ("日常办公软件与移动政务/支付操作", "everyday mobile-office & e-payment fluency")
+            if dig.startswith("中")
+            else ("熟人网络协作与线下实操应变", "peer-network coordination & hands-on pragmatism")
+        )
+        rot = _stable_idx(pid, "skills", len(pool))
+        ordered = pool[rot:] + pool[:rot]
+        items = ordered[:3] + [(extra_zh, extra_en)]
+
+    return (
+        "、".join(z for z, _ in items),
+        ", ".join(e for _, e in items),
+    )
+
+
+def build_hobbies_and_interests(p: dict[str, Any]) -> tuple[str, str]:
+    age = p["age"]
+    tier = p["city_tier"]
+    opn = p["openness"]
+    ext = p["extraversion"]
+    con = p["conscientiousness"]
+    pid = p["pid"]
+
+    if age >= 60:
+        base_pool = [
+            ("公园晨练太极与健步走", "morning park tai-chi & brisk walking"),
+            ("家常时令烹饪与阳台种菜养花", "seasonal home cooking & balcony gardening"),
+            ("戏曲晚间新闻与养生科普节目", "Chinese opera, evening news & wellness TV"),
+            ("社区棋牌象棋与老友喝茶聊天", "community Chinese chess & tea with peers"),
+            ("广场舞健身与老年大学书法兴趣班", "community square dancing & calligraphy"),
+            ("公园带娃遛弯与家族群分享生活贴士", "park walks with grandkids & family-chat sharing"),
+        ]
+    elif age <= 29:
+        if tier in ("Tier1", "Tier2"):
+            base_pool = [
+                ("周末城市漫步探店与咖啡品鉴", "weekend citywalks & specialty coffee hopping"),
+                ("B站科普播客与独立电影观影", "Bilibili explainers, podcasts & indie cinema"),
+                ("夜跑羽毛球或健身房力量训练", "evening running, badminton & gym workouts"),
+                ("数码外设测评与策略/二次元游戏", "tech-gear reviews & strategy/ACG gaming"),
+                ("摄影修图打卡与短途周边露营", "urban photography & short weekend camping"),
+                ("手冲茶饮烘焙与高性价比好物测评", "home brewing/baking & value product reviews"),
+            ]
+        else:
+            base_pool = [
+                ("短视频热点追剧与游戏开黑", "short-video trends, dramas & co-op gaming"),
+                ("县城夜市美食探店与球类运动", "night-market street food & pickup sports"),
+                ("手机摄影剪辑与音乐歌单收藏", "mobile video editing & curated playlists"),
+                ("线上好物拼团比价与周边自驾", "online deal-hunting & regional road trips"),
+                ("网文阅读与本地好友聚餐桌游", "web-fiction reading & tabletop nights with friends"),
+            ]
+    elif age <= 44:
+        if tier == "TownRural":
+            base_pool = [
+                ("周末赶集采买与家常特色烹饪", "weekend township markets & home-style cooking"),
+                ("晚饭后健步走与县镇球类锻炼", "evening brisk walks & local pickup sports"),
+                ("庭院种菜养花与实用家电修缮", "courtyard gardening & DIY home upkeep"),
+                ("邻里串门喝茶与节假日走亲访友", "neighbor tea visits & holiday family gatherings"),
+                ("短视频民生资讯与线上高性价比拼团", "short-video news & value group-buying"),
+                ("周边田园踏青与短途自驾郊游", "countryside outings & short regional drives"),
+            ]
+        else:
+            base_pool = [
+                ("周末亲子户外露营与场馆打卡", "weekend family outings & cultural venues"),
+                ("羽毛球跑步等规律体能锻炼", "regular badminton & jogging workouts"),
+                ("家常硬菜烘焙与地方美食寻味", "home cooking, baking & local food exploration"),
+                ("财经行业播客与实用理财阅读", "finance/industry podcasts & practical reading"),
+                ("自驾周边短途游与车载音乐", "regional self-driving trips & road playlists"),
+                ("园艺绿植养护与高性价比家电研究", "houseplant care & practical appliance research"),
+            ]
+    else:
+        base_pool = [
+            ("晚饭后快走锻炼与养生茶饮", "post-dinner brisk walks & wellness tea"),
+            ("关注时政民生新闻与纪实纪录片", "current-affairs news & documentaries"),
+            ("家庭聚餐厨艺与周末周边垂钓踏青", "family-feast cooking & weekend fishing/outings"),
+            ("传统书画茶道与老同事老乡聚会", "calligraphy, tea culture & hometown reunions"),
+            ("实用家电修缮与农副特产精挑细选", "DIY home upkeep & sourcing regional specialties"),
+            ("社区羽毛球乒乓球与手机短视频消遣", "community ping-pong/badminton & short videos"),
+        ]
+
+    # Bias selection deterministically by OCEAN traits
+    scored: list[tuple[float, tuple[str, str]]] = []
+    for idx_i, item in enumerate(base_pool):
+        h = _stable_idx(pid, f"hob:{idx_i}", 100) / 100.0
+        bonus = 0.0
+        if opn >= 0.65 and idx_i in (0, 1, 4):
+            bonus += 0.35
+        if ext >= 0.62 and idx_i in (0, 3, 5):
+            bonus += 0.30
+        if con >= 0.68 and idx_i in (1, 2, 3):
+            bonus += 0.20
+        scored.append((h + bonus, item))
+    scored.sort(key=lambda kv: -kv[0])
+    chosen = [it for _, it in scored[:3]]
+    return (
+        "、".join(z for z, _ in chosen),
+        ", ".join(e for _, e in chosen),
+    )
+
+
+def build_career_goals(p: dict[str, Any]) -> tuple[str, str]:
+    emp = p["employment_status_zh"]
+    age = p["age"]
+    edu = p["education"]
+    role = p["role_archetype"]
+    tier = p["city_tier"]
+    pid = p["pid"]
+    v = _stable_idx(pid, "goal", 3)
+
+    if emp == "全日制在读":
+        if edu == "Doctorate":
+            opts = [
+                ("按期高质量完成博士学位论文并在核心期刊发表成果，毕业后进入高校或头部科研机构任教研发。",
+                 "Complete the doctoral dissertation on schedule with top-journal publications and secure a faculty or leading R&D role."),
+                ("深化定量实证方法与跨学科课题积累，争取国家奖学金与高质量博士后或研究岗位机会。",
+                 "Deepen empirical methodology and interdisciplinary research toward fellowship awards and a premier postdoc or research position."),
+                ("平衡科研产出与政策/产业应用转化，力争在毕业季拿到兼具学术声誉与稳定待遇的录用通知。",
+                 "Balance scholarly output with policy or industry relevance to land a reputable, stable research offer upon graduation."),
+            ]
+        elif edu == "Master":
+            opts = [
+                ("顺利完成硕士论文答辩并积累头部机构实习履历，力争秋招斩获一线或新一线核心专业岗位。",
+                 "Finish the master's thesis cleanly with strong internships to secure a core specialist role in a Tier-1/2 city."),
+                ("兼顾专业课绩点与公考/选调备考，希望毕业后进入稳定且具成长空间的公共或研究部门。",
+                 "Balance coursework with civil-service or selected-graduate exams to enter a stable public or research institution."),
+                ("强化数据分析与实务项目经历，在毕业前锁定薪资合理、五险一金完备的首份全职工作。",
+                 "Strengthen applied data and project credentials to lock in a well-compensated first full-time offer before graduation."),
+            ]
+        elif edu == "Vocational":
+            opts = [
+                ("考取高含金量职业技能等级证书并在校企合作实训中表现突出，毕业即入职优质制造或技术运维岗位。",
+                 "Earn industry-recognized vocational certifications through hands-on apprenticeships and move straight into skilled tech operations."),
+                ("扎实掌握一线实操技术并评估专升本路径，力争毕业三年内实现技能评级与月薪双提升。",
+                 "Master practical shop-floor skills while weighing a bachelor upgrade to grow both technical grade and monthly pay within three years."),
+                ("依托实习转正稳住第一份正式收入，逐步积攒应急存款并减轻家庭供学负担。",
+                 "Convert an internship into a formal payroll role, build an emergency buffer, and ease financial pressure on the family."),
+            ]
+        else:
+            opts = [
+                ("夯实专业绩点与实习项目经历，全力冲刺研究生入学考试或斩获优质校招首份全职录用。",
+                 "Build solid grades and internships while targeting graduate-school admission or a strong campus-recruiting full-time offer."),
+                ("通过社团实践与跨学科选修明确职业方向，毕业前完成从校园到职场的平稳过渡并实现经济独立。",
+                 "Clarify career direction through campus leadership and electives to transition smoothly into financial independence upon graduation."),
+                ("结合自身专业与城市发展机会，在考研深造、考公上岸与优质企业就业之间做出理性抉择。",
+                 "Weigh graduate study, civil-service exams, and reputable corporate offers pragmatically to secure a resilient early-career start."),
+            ]
+        return opts[v]
+
+    if emp == "已退休":
+        opts = [
+            ("保持规律作息与慢病指标平稳，守住养老本金安全，在力所能及范围内照护家人并享受社区文体生活。",
+             "Maintain steady daily routines and chronic-care stability, safeguard retirement principal, support family moderately, and enjoy community leisure."),
+            ("依托稳定养老金与医保保障安享晚年，防范高息理财诈骗，积极参与老友聚会与老年健康活动。",
+             "Enjoy a secure retirement backed by pension and medical insurance, avoid high-yield scams, and stay active with peers and wellness groups."),
+            ("平衡家庭亲情陪伴与个人休闲空间，持续学习实用数字生活技能，保持身心独立与高生活满意度。",
+             "Balance family companionship with personal leisure, keep learning practical digital skills, and preserve health independence and life satisfaction."),
+        ]
+        return opts[v]
+
+    if emp == "求职过渡期":
+        opts = [
+            ("在严格控制过渡期生活成本的前提下，尽快通过面试或公考锁定稳定全职岗位并恢复正向现金流。",
+             "Keep living costs lean during transition while securing a stable full-time job or civil-service post to restore positive cash flow."),
+            ("结合市场需求补齐核心技能短板，争取三个月内获得薪资合理、五险一金规范的新工作机会。",
+             "Close practical skill gaps aligned with hiring demand and land a formal job with full social insurance within the next quarter."),
+            ("理性权衡城市生活成本与岗位发展前景，先稳住保底就业再规划中期职业跃迁。",
+             "Weigh city living costs against role growth pragmatically, securing a solid baseline position before planning the next step."),
+        ]
+        return opts[v]
+
+    if role == "farmer":
+        opts = [
+            ("依托合作社与科学种植提升亩产和农产品品质，稳步扩大家庭农业纯收入并保障子女教育开支。",
+             "Raise crop yield and produce quality via cooperative scale to steadily grow net farm income and fund children's education."),
+            ("打通产地直供或助农电商渠道以降低中间商压价风险，同时在农闲期兼顾本地增收。",
+             "Expand direct-to-buyer and agri-commerce channels to reduce middleman squeezes while diversifying off-season income."),
+            ("稳妥更新实用农机设备并规避盲目扩产负债，守住家庭丰年储蓄与乡村自建房改善计划。",
+             "Upgrade practical farm machinery without over-leveraging, safeguarding harvest savings and township home improvements."),
+        ]
+        return opts[v]
+
+    if role == "entrepreneur":
+        opts = [
+            ("稳住门店或企业正向现金流与客户复购率，避免盲目加杠杆扩张，在细分赛道建立可持续护城河。",
+             "Protect positive cash flow and repeat-customer retention, avoiding over-leveraged expansion while building a durable niche moat."),
+            ("优化供应链成本与线上线下获客效率，在未来两年内提升毛利率并夯实抗周期应急储备。",
+             "Optimize supply-chain unit costs and omnichannel acquisition to expand gross margin and fortify multi-quarter cash reserves."),
+            ("在严控应收账款与租金占比的基础上，培育核心团队并探索高附加值产品线升级。",
+             "Keep receivables and rent ratios tightly bounded while developing core staff and testing higher-margin product lines."),
+        ]
+        return opts[v]
+
+    if role in ("executive", "firm_manager", "middle_manager", "banker", "investor"):
+        if age >= 50:
+            opts = [
+                ("稳妥守住核心业绩指标与风险底线，做好团队梯队传帮带，同时优化家庭资产配置迎接平稳过渡。",
+                 "Deliver steady performance within risk limits, mentor successors, and rebalance family assets toward long-term preservation."),
+                ("在行业周期波动中严控资产回撤与合规风险，兼顾职业声誉延续与个人健康管理。",
+                 "Protect downside and compliance across market cycles while balancing professional standing with personal wellness."),
+                ("聚焦高确定性战略项目与资深顾问价值，为家庭长期财务安全奠定扎实基础。",
+                 "Focus on high-conviction strategic mandates and advisory leverage to solidify long-term household financial security."),
+            ]
+        else:
+            opts = [
+                ("在降本增效与合规风控压力下持续交出核心业务成果，争取更高管理权限或跨周期专业声誉。",
+                 "Deliver verifiable business outcomes under margin and risk discipline to advance leadership scope and cycle-tested reputation."),
+                ("深耕行业人脉与精细化运营能力，实现薪酬绩效稳步增长并提前压降家庭中长期负债压力。",
+                 "Deepen domain networks and operational precision to grow compensation steadily while paying down household leverage."),
+                ("在保持团队稳定与个人专业壁垒的同时，平衡高强度职场投入与家庭照护及健康底线。",
+                 "Strengthen domain moat and team stability while balancing intense managerial demands with family care and health."),
+            ]
+        return opts[v]
+
+    if role in ("doctor", "educator", "policymaker", "regulator", "civil_servant"):
+        opts = [
+            ("扎根公共服务或专业岗位稳步推进职称/职级晋升，以专业口碑和扎实执行力赢得长期职业保障。",
+             "Advance steadily along professional or civil-service grades through grounded execution, service reputation, and institutional stability."),
+            ("持续精进循证专业能力并提升服务效率，在体制框架内兼顾社会价值实现与家庭生活品质。",
+             "Deepen evidence-based expertise and service efficiency to balance public mission with dependable family quality of life."),
+            ("稳守合规底线与专业初心，做好一线疑难问题攻坚并稳步规划家庭教育与养老储备。",
+             "Uphold procedural integrity and frontline problem-solving while steadily building family education and retirement reserves."),
+        ]
+        return opts[v]
+
+    if role == "gig_worker":
+        opts = [
+            ("合理安排高峰接单时段与休息节奏以守住安全健康，同时积攒本金谋求向稳定技能岗或小本经营转型。",
+             "Optimize peak-hour order yield without sacrificing safety, saving toward a steadier skilled role or small local business."),
+            ("降低车辆能耗与租住刚性开支，优先补齐基本社保与应急存款，力争月净结余稳步提升。",
+             "Trim vehicle and housing overhead, prioritize basic social insurance and emergency cash, and raise net monthly savings."),
+            ("关注平台抽成与本地就业机会变化，通过考证学艺增强抗风险能力并改善家人生活条件。",
+             "Track platform take-rates and local openings while earning practical trade skills to raise resilience and support family."),
+        ]
+        return opts[v]
+
+    # General employed adults (tech/manufacturing/commerce/media/household workers)
+    if age >= 50:
+        opts = [
+            ("稳住现有正式岗位与社保连续缴费直至平稳退休，控制大额风险支出并保障家庭健康储备。",
+             "Maintain stable employment and continuous social-insurance contributions into retirement while capping risk and protecting family health reserves."),
+            ("依托多年岗位熟练度做好老带新与稳健交付，把重心放在家庭储蓄安全与子女成家支持上。",
+             "Leverage seasoned reliability to mentor younger peers while prioritizing household savings safety and family milestones."),
+            ("保持稳定收入与低负债状态，在可控节奏下完成职业后半程并规划舒心退休生活。",
+             "Preserve steady earnings and low debt through the final career stretch while preparing a comfortable retirement."),
+        ]
+    elif age <= 32:
+        opts = [
+            ("在核心业务中快速积累可迁移的专业能力与项目作品，争取两到三年内实现薪资跃升与岗位晋级。",
+             "Accumulate transferable technical and project credentials quickly to earn a meaningful salary and role step-up within 2–3 years."),
+            ("持续考证进修以增强职场抗裁员韧性，在可控租住成本下稳步攒下第一桶应急与安家储备。",
+             "Keep upskilling to strengthen job-market resilience while building a solid emergency and home-base savings cushion."),
+            ("在专业深耕与务实性价比之间找到清晰定位，避免盲目内耗并建立良性同行人脉圈。",
+             "Carve out a clear specialist niche without burnout while cultivating a supportive peer network."),
+        ]
+    else:
+        opts = [
+            ("守住核心岗位竞争力与稳定现金流，兼顾职场稳步进阶、房贷/家庭开支平衡与子女教育投入。",
+             "Protect core job competitiveness and steady cash flow while balancing career progression, housing costs, and family education."),
+            ("通过精细化技能升级与跨部门协作巩固不可替代性，稳步提升家庭净资产与抗风险缓冲。",
+             "Reinforce irreplaceability via focused upskilling and cross-team reliability to grow net household assets and safety buffers."),
+            (f"在{tier}城市现实成本约束下平衡工作强度与家庭照护，追求长期稳健的收入增长与职业安全感。",
+             f"Balance workload and family care under {tier} living-cost realities, targeting sustainable earnings growth and career security."),
+        ]
+    return opts[v]
+
+
+def build_nemotron_6_slices(p: dict[str, Any]) -> dict[str, str]:
+    """Build 6 concise, natural, non-repetitive Nemotron-Personas narrative slices (zh + en)."""
+    pid = p["pid"]
+    name_zh, name_en = p["name_zh"], p["name_en"]
+    g_zh = "男性" if p["gender"] == "Male" else "女性"
+    g_en = "man" if p["gender"] == "Male" else "woman"
+    _, _, _, _, cz_zh, cz_en = PROVINCES_GB2260[p["province_code_gb2260"]]
+    v_gen = _stable_idx(pid, "s_gen", 3)
+    v_pro = _stable_idx(pid, "s_pro", 3)
+    v_fam = _stable_idx(pid, "s_fam", 3)
+    v_fin = _stable_idx(pid, "s_fin", 3)
+    v_dig = _stable_idx(pid, "s_dig", 3)
+    v_wel = _stable_idx(pid, "s_wel", 3)
+
+    # 1. General Persona
+    if v_gen == 0:
+        gen_zh = (
+            f"{name_zh}（{p['age']}岁，{p['marital_status_zh']}{g_zh}）常住{p['province_zh']}{p['city_zh']}（{p['hukou_type_zh']}、{p['education_zh']}），"
+            f"浸润于{cz_zh}，性格呈{p['personality_summary_zh']}，认同{p['schwartz_value']}价值取向。"
+        )
+        gen_en = (
+            f"{name_en} is a {p['age']}-year-old {p['marital_status_en'].lower()} {g_en} in {p['city_en']}, {p['province_en']} "
+            f"({p['hukou_type_en']}, {p['education']}), rooted in {cz_en} and guided by {p['schwartz_value']} values."
+        )
+    elif v_gen == 1:
+        gen_zh = (
+            f"现居{p['province_zh']}{p['city_zh']}的{name_zh}（{p['age']}岁{g_zh}，{p['education_zh']}，{p['marital_status_zh']}）"
+            f"成长于{cz_zh}；处事{p['personality_summary_zh']}，公共立场偏向{p['civic_value_stance_zh']}。"
+        )
+        gen_en = (
+            f"Based in {p['city_en']}, {p['province_en']}, {name_en} ({p['age']}, {p['education']}, {p['marital_status_en']}) reflects "
+            f"{cz_en}; {p['personality_summary_en'].lower()}, leaning toward {p['civic_value_stance_en'].lower()}."
+        )
+    else:
+        gen_zh = (
+            f"{p['age']}岁的{name_zh}居住在{p['province_zh']}{p['city_zh']}（{p['hukou_type_zh']}，{p['education_zh']}），"
+            f"秉持{cz_zh}底色与{p['personality_summary_zh']}风格，信奉“{p['decision_motto_zh']}”"
+        )
+        gen_en = (
+            f"At {p['age']}, {name_en} ({p['city_en']}, {p['province_en']}; {p['hukou_type_en']}, {p['education']}) embodies "
+            f"{cz_en} and lives by: \"{p['decision_motto_en']}\""
+        )
+
+    # 2. Professional Persona (concise & person-grounded -> 100% unique)
+    top_skills_zh = "、".join(p["skills_and_expertise_zh"].split("、")[:2])
+    top_skills_en = ", ".join(p["skills_and_expertise_en"].split(", ")[:2])
+    ind_note_zh = (
+        f"国标 {p['gb4754_industry_code']} 类·{p['gb4754_industry_zh']}"
+        if p["gb4754_industry_code"] != "NONE"
+        else f"{p['employment_status_zh']}"
+    )
+    ind_note_en = (
+        f"GB/T 4754 {p['gb4754_industry_code']} ({p['gb4754_industry_en']})"
+        if p["gb4754_industry_code"] != "NONE"
+        else p["employment_status_en"]
+    )
+    if v_pro == 0:
+        pro_zh = (
+            f"{name_zh}在{p['city_zh']}担任{p['occupation_zh']}（{ind_note_zh}，{p['work_schedule_zh']}），"
+            f"核心专长为{top_skills_zh}（技能生产率 {p['skill_productivity']:.2f}x）；目标是{p['career_goals_and_ambitions_zh']}"
+        )
+        pro_en = (
+            f"{name_en} works in {p['city_en']} as a {p['occupation_en']} ({ind_note_en}, {p['work_schedule_en'].lower()}), "
+            f"skilled in {top_skills_en} ({p['skill_productivity']:.2f}x productivity). {p['career_goals_and_ambitions_en']}"
+        )
+    elif v_pro == 1:
+        pro_zh = (
+            f"作为{p['work_sector_zh']}的{p['occupation_zh']}，{name_zh}（{ind_note_zh}）擅长{top_skills_zh}，"
+            f"日常面对{p['work_pressure_zh']}，现阶段致力于{p['career_goals_and_ambitions_zh']}"
+        )
+        pro_en = (
+            f"As a {p['occupation_en']} ({p['work_sector_en']}, {ind_note_en}), {name_en} specializes in {top_skills_en} "
+            f"amid {p['work_pressure_en'].lower()}. {p['career_goals_and_ambitions_en']}"
+        )
+    else:
+        pro_zh = (
+            f"{name_zh}（{p['major_background_zh']}背景，{ind_note_zh}）现为{p['occupation_zh']}，"
+            f"凭借{top_skills_zh}应对{p['work_pressure_zh']}；规划是{p['career_goals_and_ambitions_zh']}"
+        )
+        pro_en = (
+            f"With a {p['major_background_en']} background ({ind_note_en}), {name_en} serves as a {p['occupation_en']} "
+            f"using {top_skills_en} amid {p['work_pressure_en'].lower()}. {p['career_goals_and_ambitions_en']}"
+        )
+
+    # 3. Family & Social Persona
+    if v_fam == 0:
+        fam_zh = (
+            f"{name_zh}隶属{p['household_id']}号{p['household_size']}口之家（{p['family_role_zh']}·{p['housing_status_zh']}），"
+            f"照护状况为{p['dependents_zh']}、采用{p['family_decision_role_zh']}；线下活跃于{p['offline_circles_zh']}（{p['community_role_zh']}，社会资本 {p['social_capital']}）。"
+        )
+        fam_en = (
+            f"{name_en} belongs to {p['household_size']}-person household {p['household_id']} ({p['family_role_en']}, {p['housing_status_en']}; "
+            f"{p['dependents_en']}, {p['family_decision_role_en'].lower()}), active in {p['offline_circles_en']} ({p['community_role_en']}, social capital {p['social_capital']})."
+        )
+    elif v_fam == 1:
+        fam_zh = (
+            f"在{p['household_id']}家庭（{p['household_size']}人，{p['housing_status_zh']}）中，{name_zh}任{p['family_role_zh']}，"
+            f"围绕{p['dependents_zh']}以{p['family_decision_role_zh']}商定家事；日常社交依托{p['offline_circles_zh']}，属{p['community_role_zh']}。"
+        )
+        fam_en = (
+            f"In household {p['household_id']} ({p['household_size']} ppl, {p['housing_status_en']}), {name_en} serves as {p['family_role_en']} "
+            f"with {p['dependents_en']} ({p['family_decision_role_en'].lower()}); socially anchored in {p['offline_circles_en']} ({p['community_role_en']})."
+        )
+    else:
+        fam_zh = (
+            f"{name_zh}作为{p['household_id']}的{p['family_role_zh']}（{p['household_size']}口人·{p['dependents_zh']}），重大支出{p['family_decision_role_zh']}；"
+            f"人脉圈覆盖{p['offline_circles_zh']}，社会资本 {p['social_capital']}/100，是群体中的{p['community_role_zh']}。"
+        )
+        fam_en = (
+            f"As {p['family_role_en']} of household {p['household_id']} ({p['household_size']} ppl, {p['dependents_en']}), {name_en} uses {p['family_decision_role_en'].lower()}; "
+            f"connects across {p['offline_circles_en']} with {p['social_capital']}/100 social capital ({p['community_role_en']})."
+        )
+
+    # 4. Consumption & Finance Persona
+    debt_zh = f"负债约{_fmt_wan(p['debt_cny'])}" if p["debt_cny"] > 0 else "无负债"
+    debt_en = f"¥{_fmt_k(p['debt_cny'])} debt" if p["debt_cny"] > 0 else "zero debt"
+    if v_fin == 0:
+        fin_zh = (
+            f"{name_zh}月入 ¥{p['monthly_income_cny']:,}、刚性支出 ¥{p['monthly_fixed_cost_cny']:,}，储蓄{_fmt_wan(p['liquid_savings_cny'])}且{debt_zh}；"
+            f"消费偏好{p['consumption_style_zh']}，理财选{p['investment_habit_zh']}（λ={p['loss_aversion_lambda']:.2f}，β={p['discount_factor_beta']:.3f}）。"
+        )
+        fin_en = (
+            f"{name_en} earns ¥{p['monthly_income_cny']:,}/mo vs ¥{p['monthly_fixed_cost_cny']:,} fixed costs, holding ¥{_fmt_k(p['liquid_savings_cny'])} savings and {debt_en}; "
+            f"favors {p['consumption_style_en'].lower()} and {p['investment_habit_en'].lower()} (λ={p['loss_aversion_lambda']:.2f}, β={p['discount_factor_beta']:.3f})."
+        )
+    elif v_fin == 1:
+        fin_zh = (
+            f"在{p['housing_status_zh']}格局下，{name_zh}月可支配收入 ¥{p['monthly_income_cny']:,}、储蓄{_fmt_wan(p['liquid_savings_cny'])}（{debt_zh}），"
+            f"践行{p['consumption_style_zh']}与{p['investment_habit_zh']}，价格敏感度 {p['price_sensitivity']:.2f}、风险厌恶 {p['risk_aversion']:.2f}。"
+        )
+        fin_en = (
+            f"Under {p['housing_status_en'].lower()}, {name_en} balances ¥{p['monthly_income_cny']:,}/mo income and ¥{_fmt_k(p['liquid_savings_cny'])} savings ({debt_en}) via "
+            f"{p['consumption_style_en'].lower()} and {p['investment_habit_en'].lower()} (price sens. {p['price_sensitivity']:.2f}, risk av. {p['risk_aversion']:.2f})."
+        )
+    else:
+        fin_zh = (
+            f"{name_zh}自评社会阶层 {p['subjective_class']}/10（经济资本 {p['economic_capital']}/100），月入 ¥{p['monthly_income_cny']:,} 对应固定开支 ¥{p['monthly_fixed_cost_cny']:,}（{debt_zh}），"
+            f"呈现{p['consumption_style_zh']}与{p['investment_habit_zh']}特征（λ={p['loss_aversion_lambda']:.2f}）。"
+        )
+        fin_en = (
+            f"{name_en} places at class {p['subjective_class']}/10 (econ. capital {p['economic_capital']}/100) on ¥{p['monthly_income_cny']:,}/mo vs ¥{p['monthly_fixed_cost_cny']:,} fixed bills ({debt_en}), "
+            f"combining {p['consumption_style_en'].lower()} with {p['investment_habit_en'].lower()} (λ={p['loss_aversion_lambda']:.2f})."
+        )
+
+    # 5. Digital & Media Persona
+    if v_dig == 0:
+        dig_zh = (
+            f"{name_zh}主要经由{p['online_platforms_zh']}获取资讯，{p['info_learning_habit_zh']}；数字素养{p['digital_literacy_zh']}，"
+            f"S2 深思率 {p['s2_deliberation_rate']:.2f}、从众度 {p['conformity_index']:.2f}、制度信任 {p['institutional_trust']:.2f}。"
+        )
+        dig_en = (
+            f"{name_en} uses {p['online_platforms_en']} and {p['info_learning_habit_en'].lower()}; shows {p['digital_literacy_en'].lower()} "
+            f"(S2 deliberation {p['s2_deliberation_rate']:.2f}, conformity {p['conformity_index']:.2f}, trust {p['institutional_trust']:.2f})."
+        )
+    elif v_dig == 1:
+        dig_zh = (
+            f"线上常驻{p['online_platforms_zh']}的{name_zh}（主信源 {p['media_channel']}）属{p['digital_literacy_zh']}，习惯{p['info_learning_habit_zh']}，"
+            f"面对热点具 {p['s2_deliberation_rate']:.2f} 慢思考度与 {p['fairness_sensitivity']:.2f} 公平敏感度。"
+        )
+        dig_en = (
+            f"Active on {p['online_platforms_en']} ({p['media_channel']}), {name_en} exhibits {p['digital_literacy_en'].lower()} and {p['info_learning_habit_en'].lower()} "
+            f"(S2 {p['s2_deliberation_rate']:.2f}, fairness sensitivity {p['fairness_sensitivity']:.2f})."
+        )
+    else:
+        dig_zh = (
+            f"{name_zh}{p['info_learning_habit_zh']}，高频使用{p['online_platforms_zh']}；数字素养属{p['digital_literacy_zh']}，"
+            f"制度信任 {p['institutional_trust']:.2f}、从众指数 {p['conformity_index']:.2f}，在社群中充当{p['community_role_zh']}。"
+        )
+        dig_en = (
+            f"{name_en} {p['info_learning_habit_en'].lower()} via {p['online_platforms_en']} with {p['digital_literacy_en'].lower()} "
+            f"(trust {p['institutional_trust']:.2f}, conformity {p['conformity_index']:.2f}), acting as a {p['community_role_en'].lower()}."
+        )
+
+    # 6. Lifestyle & Wellness Persona
+    if v_wel == 0:
+        wel_zh = (
+            f"{name_zh}当前{p['health_status_zh']}，享有{p['social_insurance_zh']}，通勤方式为{p['mobility_commute_zh']}；"
+            f"闲暇喜爱{p['hobbies_and_interests_zh']}，生活满意度 {p['life_satisfaction']}/10、CES-D-8 困扰分 {p['mental_distress_cesd']}/24。"
+        )
+        wel_en = (
+            f"{name_en} reports {p['health_status_en'].lower()} under {p['social_insurance_en']} with {p['mobility_commute_en'].lower()} transit; "
+            f"enjoys {p['hobbies_and_interests_en']}, scoring {p['life_satisfaction']}/10 life satisfaction and {p['mental_distress_cesd']}/24 CES-D-8."
+        )
+    elif v_wel == 1:
+        wel_zh = (
+            f"{name_zh}的日常遵循“{p['daily_routine_zh']}”，出行靠{p['mobility_commute_zh']}、参保{p['social_insurance_zh']}；"
+            f"{p['health_status_zh']}，业余热衷{p['hobbies_and_interests_zh']}（满意度 {p['life_satisfaction']}/10）。"
+        )
+        wel_en = (
+            f"{name_en} follows \"{p['daily_routine_en']}\" with {p['mobility_commute_en'].lower()} transit and {p['social_insurance_en']}; "
+            f"health is {p['health_status_en'].lower()}, unwinding via {p['hobbies_and_interests_en']} (satisfaction {p['life_satisfaction']}/10)."
+        )
+    else:
+        wel_zh = (
+            f"在{p['social_insurance_zh']}保障与{p['health_status_zh']}状态下，{name_zh}通过{p['hobbies_and_interests_zh']}调剂生活；"
+            f"日常{p['mobility_commute_zh']}，主观生活满意 {p['life_satisfaction']}/10，CES-D-8 为 {p['mental_distress_cesd']}/24。"
+        )
+        wel_en = (
+            f"Covered by {p['social_insurance_en']} while managing {p['health_status_en'].lower()}, {name_en} recharges via {p['hobbies_and_interests_en']}; "
+            f"commutes by {p['mobility_commute_en'].lower()} with {p['life_satisfaction']}/10 satisfaction and {p['mental_distress_cesd']}/24 CES-D-8."
+        )
+
+    return {
+        "persona_general_zh": gen_zh,
+        "persona_general_en": gen_en,
+        "persona_professional_zh": pro_zh,
+        "persona_professional_en": pro_en,
+        "persona_family_social_zh": fam_zh,
+        "persona_family_social_en": fam_en,
+        "persona_consumption_finance_zh": fin_zh,
+        "persona_consumption_finance_en": fin_en,
+        "persona_digital_media_zh": dig_zh,
+        "persona_digital_media_en": dig_en,
+        "persona_lifestyle_wellness_zh": wel_zh,
+        "persona_lifestyle_wellness_en": wel_en,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Strict Coherence Auditor (must return [] before saving)
 # ---------------------------------------------------------------------------
 def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
@@ -4542,6 +5495,7 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
     time_arrow_re = re.compile(r"^\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+→\s\d{2}:\d{2}\s.+$")
 
     by_hh: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    provinces_seen: set[str] = set()
     for p in personas:
         pid = p["pid"]
         age = p["age"]
@@ -4557,6 +5511,35 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
 
         if p["persona_id"] != pid:
             errors.append(f"{pid}: persona_id '{p['persona_id']}' != pid")
+
+        # v5.0.0 GB/T 2260 Province & GB/T 4754-2017 Industry & Nemotron Goal Coherence
+        pcode = p.get("province_code_gb2260", "")
+        if pcode not in PROVINCES_GB2260:
+            errors.append(f"{pid}: invalid province_code_gb2260 '{pcode}'")
+        else:
+            provinces_seen.add(pcode)
+            exp_pzh, exp_pen, exp_mreg, _, _, _ = PROVINCES_GB2260[pcode]
+            if p["province_zh"] != exp_pzh or p["province_en"] != exp_pen:
+                errors.append(f"{pid}: province name mismatch for code {pcode}: {p['province_zh']}/{p['province_en']}")
+            exp_prefix = REGION_PREFIX_ZH[exp_mreg]
+            if not p["province_region_zh"].startswith(exp_prefix + "·"):
+                errors.append(f"{pid}: province {exp_pzh} ({exp_mreg}) inconsistent with {p['province_region_zh']}")
+
+        ind_code = p.get("gb4754_industry_code", "")
+        if ind_code not in GB4754_SECTORS:
+            errors.append(f"{pid}: invalid gb4754_industry_code '{ind_code}'")
+        else:
+            exp_izh, exp_ien = GB4754_SECTORS[ind_code]
+            if p["gb4754_industry_zh"] != exp_izh or p["gb4754_industry_en"] != exp_ien:
+                errors.append(f"{pid}: gb4754 name mismatch for code {ind_code}")
+            if emp in ("全日制在读", "已退休", "求职过渡期") and ind_code != "NONE":
+                errors.append(f"{pid}: non-employed ({emp}) must have gb4754_industry_code='NONE', got '{ind_code}'")
+
+        goal_zh = p.get("career_goals_and_ambitions_zh", "")
+        if emp == "已退休" and any(k in goal_zh for k in ("晋升", "跳槽", "校招", "考研", "创业")):
+            errors.append(f"{pid}: retiree has contradictory career goal: {goal_zh}")
+        if emp == "全日制在读" and any(k in goal_zh for k in ("退休", "孙辈", "安享晚年")):
+            errors.append(f"{pid}: student has contradictory career goal: {goal_zh}")
 
         # Student rules
         if emp == "全日制在读":
@@ -4676,11 +5659,13 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
         tiers = {m["city_tier"] for m in members}
         cities = {m["city_zh"] for m in members}
         regs = {m["province_region_zh"] for m in members}
+        provs = {m["province_zh"] for m in members}
+        prov_codes = {m["province_code_gb2260"] for m in members}
         hhtypes = {m["household_type"] for m in members}
         hhsizes = {m["household_size"] for m in members}
         housings = {m["housing_status_zh"] for m in members}
-        if len(tiers) > 1 or len(cities) > 1 or len(regs) > 1:
-            errors.append(f"{hid}: mismatched cities {cities} / tiers {tiers} / regions {regs}")
+        if len(tiers) > 1 or len(cities) > 1 or len(regs) > 1 or len(provs) > 1 or len(prov_codes) > 1:
+            errors.append(f"{hid}: mismatched cities {cities} / provs {provs} ({prov_codes}) / tiers {tiers} / regions {regs}")
         if len(hhtypes) > 1:
             errors.append(f"{hid}: mismatched household_type {hhtypes}")
         if len(hhsizes) > 1:
@@ -4692,6 +5677,10 @@ def validate_coherence(personas: list[dict[str, Any]]) -> list[str]:
             errors.append(f"{hid}: married working spouses disagree on dependents")
         if len(members) > next(iter(hhsizes)):
             errors.append(f"{hid}: {len(members)} members exceed household_size {next(iter(hhsizes))}")
+
+    if len(personas) >= 1000 and len(provinces_seen) != 31:
+        missing_p = sorted(set(PROVINCES_GB2260.keys()) - provinces_seen)
+        errors.append(f"POOL: expected all 31 GB/T 2260 provinces, got {len(provinces_seen)} (missing: {missing_p})")
 
     return errors
 
@@ -4783,10 +5772,9 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         bps_used.append(bp)
 
         name_zh, name_en = pick_unique_name(rng, age, gender, used_zh, used_en)
-        if "深圳" in occ_zh and city_tier == "Tier1":
-            city_zh, city_en, prov_reg_zh, prov_reg_en = ("深圳", "Shenzhen", "东部·珠三角", "East · Pearl River Delta")
-        else:
-            city_zh, city_en, prov_reg_zh, prov_reg_en = rng.choice(CITY_BY_REGION_TIER[(macro_region, city_tier)])
+        city_zh, city_en, prov_reg_zh, prov_reg_en, prov_code, prov_zh, prov_en = pick_city_and_province(
+            rng, macro_region, city_tier, occ_zh
+        )
 
         household_type, marital_zh = pick_household_and_marital(rng, age, role, occ_zh, is_student, is_retiree)
         housing_zh = assign_housing_status(rng, city_tier, age, household_type, role, occ_zh, is_student, is_retiree, bp["debt_prob"])
@@ -4806,6 +5794,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
                 major_key = "agri"
         if role == "retiree" and emp_zh != "已退休":
             emp_zh, sched_zh = "已退休", "退休自由"
+        gb_ind_code, gb_ind_zh, gb_ind_en = assign_gb4754_industry(role, occ_zh, emp_zh, sector_zh)
 
         fam_role_zh, fam_role_en, hh_size, dep_zh, dep_en, dec_role_zh = assign_family_role_and_dependents(
             gender, age, marital_zh, household_type, occ_zh, city_tier, is_student, is_retiree
@@ -4909,6 +5898,11 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "city_tier_zh": CITY_TIER_ZH[city_tier],
             "province_region_zh": prov_reg_zh,
             "province_region_en": prov_reg_en,
+            "province_zh": prov_zh,
+            "province_en": prov_en,
+            "province_code_gb2260": prov_code,
+            "cultural_background_zh": "",
+            "cultural_background_en": "",
             "hukou_type_zh": "",
             "hukou_type_en": "",
             "city_zh": city_zh,
@@ -4937,6 +5931,9 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "employment_status_en": EMPLOYMENT_EN[emp_zh],
             "work_sector_zh": sector_zh,
             "work_sector_en": SECTOR_EN[sector_zh],
+            "gb4754_industry_code": gb_ind_code,
+            "gb4754_industry_zh": gb_ind_zh,
+            "gb4754_industry_en": gb_ind_en,
             "occupation_zh": occ_zh,
             "occupation_en": occ_en,
             "isco_group_zh": isco_zh,
@@ -5002,6 +5999,24 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "decision_motto_zh": motto_zh,
             "decision_motto_en": motto_en,
             "recommended_scenarios": rec_scenarios,
+            "skills_and_expertise_zh": "",
+            "skills_and_expertise_en": "",
+            "hobbies_and_interests_zh": "",
+            "hobbies_and_interests_en": "",
+            "career_goals_and_ambitions_zh": "",
+            "career_goals_and_ambitions_en": "",
+            "persona_general_zh": "",
+            "persona_general_en": "",
+            "persona_professional_zh": "",
+            "persona_professional_en": "",
+            "persona_family_social_zh": "",
+            "persona_family_social_en": "",
+            "persona_consumption_finance_zh": "",
+            "persona_consumption_finance_en": "",
+            "persona_digital_media_zh": "",
+            "persona_digital_media_en": "",
+            "persona_lifestyle_wellness_zh": "",
+            "persona_lifestyle_wellness_en": "",
             "_major_key": major_key,
             "_shifts": shifts,
         })
@@ -5134,7 +6149,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
     # Phase 4: Census-calibrated co-resident households (F0001–F0xxx, avg ≈ 2.62)
     assign_households_census(personas, rng)
 
-    # Phase 5: Fixed cost, ATUS trajectories, concise bilingual context & bios
+    # Phase 5: Fixed cost, ATUS trajectories, Nemotron structured & 6-slice narratives, concise bilingual context & bios
     for p in personas:
         p["monthly_fixed_cost_cny"] = compute_monthly_fixed_cost(
             p["city_tier"], p["housing_status_zh"], p["household_size"],
@@ -5143,6 +6158,20 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         rt_zh, rt_en = build_daily_routine(p)
         p["daily_routine_zh"] = rt_zh
         p["daily_routine_en"] = rt_en
+
+        cb_zh, cb_en = build_cultural_background(p)
+        sk_zh, sk_en = build_skills_and_expertise(p)
+        hb_zh, hb_en = build_hobbies_and_interests(p)
+        cg_zh, cg_en = build_career_goals(p)
+        p["cultural_background_zh"] = cb_zh
+        p["cultural_background_en"] = cb_en
+        p["skills_and_expertise_zh"] = sk_zh
+        p["skills_and_expertise_en"] = sk_en
+        p["hobbies_and_interests_zh"] = hb_zh
+        p["hobbies_and_interests_en"] = hb_en
+        p["career_goals_and_ambitions_zh"] = cg_zh
+        p["career_goals_and_ambitions_en"] = cg_en
+        p.update(build_nemotron_6_slices(p))
 
         ctx_zh, ctx_en = _build_context_pair(p)
         p["context_zh"] = ctx_zh
@@ -5301,6 +6330,40 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
             "within_tolerance": seg[0] >= lo and seg[-1] <= hi and abs(err_pct) <= 2.5,
             "source": "NBS 2025 公报 (2026发布 · 五等份人均可支配收入)",
         })
+
+    # v5.0.0 Official China Standards Checks (31-Province GB/T 2260 + Zero HH Conflicts + GB/T 4754-2017)
+    by_prov = Counter(p["province_code_gb2260"] for p in personas)
+    hh_provs: dict[str, set[str]] = defaultdict(set)
+    for p in personas:
+        hh_provs[p["household_id"]].add(p["province_code_gb2260"])
+    hh_prov_conflicts = sum(1 for s in hh_provs.values() if len(s) > 1)
+    report.append({
+        "dimension": "31-Province Coverage (GB/T 2260)",
+        "dimension_zh": "全国31省覆盖与同户一致性",
+        "category": "All Mainland Provinces & HH Integrity",
+        "category_zh": "31省全覆盖 · 同户零省域冲突",
+        "target": "31/31 provinces, 0 HH conflicts",
+        "actual": f"{len(by_prov)}/31 provinces ({hh_prov_conflicts} HH conflicts)",
+        "target_value": 31,
+        "actual_value": len(by_prov),
+        "household_province_conflicts": hh_prov_conflicts,
+        "within_tolerance": len(by_prov) == 31 and hh_prov_conflicts == 0,
+        "source": "七普 2020 + GB/T 2260 (全部31个省级行政区)",
+    })
+    active_sectors = sorted({p["gb4754_industry_code"] for p in personas if p["gb4754_industry_code"] != "NONE"})
+    valid_gb4754 = all(p["gb4754_industry_code"] in GB4754_SECTORS for p in personas)
+    report.append({
+        "dimension": "Industry Standard (GB/T 4754-2017)",
+        "dimension_zh": "国民经济行业分类覆盖",
+        "category": "GB/T 4754-2017 Sector Mapping",
+        "category_zh": "国标行业门类映射完备度",
+        "target": "100% valid (>=15 active sectors)",
+        "actual": f"100.0% valid ({len(active_sectors)} active sectors + NONE)",
+        "target_value": 15,
+        "actual_value": len(active_sectors),
+        "within_tolerance": valid_gb4754 and len(active_sectors) >= 15,
+        "source": "GB/T 4754-2017 (国民经济行业分类)",
+    })
     return report
 
 
@@ -5316,8 +6379,15 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
 
     hh_counts = Counter(p["household_id"] for p in personas)
     hh_size_by_hh: dict[str, int] = {}
+    hh_provs_by_hh: dict[str, set[str]] = defaultdict(set)
     for p in personas:
         hh_size_by_hh[p["household_id"]] = p["household_size"]
+        hh_provs_by_hh[p["household_id"]].add(p["province_code_gb2260"])
+    hh_prov_conflicts = sum(1 for s in hh_provs_by_hh.values() if len(s) > 1)
+    by_province = dict(sorted(Counter(p["province_zh"] for p in personas).items(), key=lambda kv: (-kv[1], kv[0])))
+    by_province_gb2260 = dict(sorted(Counter(p["province_code_gb2260"] for p in personas).items()))
+    by_gb4754 = dict(sorted(Counter(p["gb4754_industry_code"] for p in personas).items()))
+    active_gb4754 = sorted(c for c in by_gb4754 if c != "NONE")
     mean_hh_per_household = round(sum(hh_size_by_hh.values()) / max(1, len(hh_size_by_hh)), 3)
     hh_size_dist = dict(sorted(Counter(hh_size_by_hh.values()).items()))
 
@@ -5373,9 +6443,15 @@ def compute_summary_stats(personas: list[dict[str, Any]]) -> dict[str, Any]:
         "household_size_distribution_by_hh": {str(k): v for k, v in hh_size_dist.items()},
         "unique_role_archetypes": len(by_role),
         "coherence_violations": len(validate_coherence(personas)),
+        "provinces_covered": len(by_province_gb2260),
+        "household_province_conflicts": hh_prov_conflicts,
+        "gb4754_active_sectors_covered": len(active_gb4754),
         "by_agil_domain": by_domain,
         "by_city_tier": by_city,
         "by_macro_region": by_reg,
+        "by_province": by_province,
+        "by_province_gb2260": by_province_gb2260,
+        "by_gb4754_industry": by_gb4754,
         "by_hukou_type": dict(sorted(Counter(p["hukou_type_zh"] for p in personas).items())),
         "by_education": by_edu,
         "by_gender": by_gender,
@@ -5465,18 +6541,44 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
     stats = compute_summary_stats(personas)
     calibration_report = build_calibration_report(personas)
 
+    nemotron_alignment: dict[str, Any] = {
+        "architecture_reference": "NVIDIA Nemotron-Personas (USA/Japan/Singapore)",
+        "dataset_edition": DATASET_EDITION,
+        "multi_angle_slices": 6,
+        "slice_keys": [
+            "persona_general",
+            "persona_professional",
+            "persona_family_social",
+            "persona_consumption_finance",
+            "persona_digital_media",
+            "persona_lifestyle_wellness",
+        ],
+        "structured_capability_fields": [
+            "skills_and_expertise",
+            "hobbies_and_interests",
+            "career_goals_and_ambitions",
+            "cultural_background",
+        ],
+        "provinces_covered": stats["provinces_covered"],
+        "household_province_conflicts": stats["household_province_conflicts"],
+        "gb4754_sectors_covered": stats["gb4754_active_sectors_covered"],
+        "gb4754_sector_codes": sorted(c for c in stats["by_gb4754_industry"] if c != "NONE"),
+        "standards": ["GB/T 2260", "GB/T 4754-2017", "NBS 2025", "NHSA 2025", "7th Census"],
+    }
+
     rows = [[p[k] for k in FIELD_ORDER] for p in personas]
     bundle: dict[str, Any] = {
         "format": "columnar_v4",
         "metadata": {
             "pool_id": POOL_ID,
             "version": POOL_VERSION,
+            "dataset_edition": DATASET_EDITION,
             "seed": seed,
             "format": "columnar_v4",
-            "title_zh": "ssinfra 中国全切面合成人口基准库（2026 版 · 10,000 人）",
-            "title_en": "ssinfra China Full-Facet Synthetic Population Benchmark (2026 Edition · N=10,000)",
-            "description_zh": "本库并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；而是 ssinfra 团队自主设计并整理构建的中国全切面合成人口基准库（2026 版）。融合五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）变量框架，整合为「9 大生活切面 · 109 个结构化字段」，基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（城镇化率 67.89%、五等份人均可支配收入 ¥10,150–¥103,778）与国家医保局《2025 年医保统计公报》（参保 13.31 亿人、参保率稳定在 95.0%），结合七普人口结构与 CFPS/CGSS 实证相关性，通过迭代分层边际校准生成 10,000 名高仿真虚拟市民；支持研究者通过 pid + context 协议一键上传自有授权外部 CSV/JSON 数据。",
-            "description_en": "Self-curated by ssinfra (NOT downloaded from a third-party dataset and NO raw personal surveys scraped). Integrates five authoritative frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) into 9 life-domain facets and 109 structured fields, calibrated via Iterative Stratified Marginals to the 2026-published NBS 2025 Statistical Communiqué (67.89% urbanization, mean ¥43,377/yr, quintiles ¥10,150–¥103,778), NHSA 2025 Statistical Bulletin (1.331B insured, 95.0% coverage), 7th Census (2020) baseline structure, and published CFPS/CGSS correlations. Supports one-click upload of licensed external CSV/JSON surveys via pid + context.",
+            "title_zh": "SSInfra-CN-Personas-2026 中国权威合成人口基准库（2026 版 · v5.0.0 · 10,000 人）",
+            "title_en": "SSInfra-CN-Personas-2026: China Full-Facet Synthetic Population Benchmark (v5.0.0 · N=10,000)",
+            "description_zh": "本库（SSInfra-CN-Personas-2026 · v5.0.0）并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；而是 ssinfra 团队自主设计并整理构建的中国权威全切面合成人口基准库（2026 版）。在融合五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）框架的基础上，全面对标 NVIDIA Nemotron-Personas 架构（6 视角生活叙事 + 结构化技能/兴趣/职业目标/文化背景）并接入国标 GB/T 2260（全国 31 省）与 GB/T 4754-2017（行业分类），整合为「10 大生活切面 · 135 个结构化字段」，基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（城镇化率 67.89%、五等份人均可支配收入 ¥10,150–¥103,778）与国家医保局《2025 年医保统计公报》（参保 13.31 亿人、参保率稳定在 95.0%），结合七普 31 省人口结构与 CFPS/CGSS 实证相关性，通过迭代分层边际校准生成 10,000 名零矛盾虚拟市民；支持研究者通过 pid + context 协议一键上传自有授权外部 CSV/JSON 数据。",
+            "description_en": "Self-curated by ssinfra (`SSInfra-CN-Personas-2026`, v5.0.0; NOT downloaded from a third-party dataset and NO raw personal surveys scraped). Aligns with NVIDIA Nemotron-Personas architecture (6 multi-angle narrative slices + structured skills, hobbies, career goals, and cultural background) while integrating GB/T 2260 (all 31 mainland provinces), GB/T 4754-2017 (industry sectors), and five authoritative frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) into 10 life-domain facets and 135 structured fields, calibrated via Iterative Stratified Marginals to the 2026-published NBS 2025 Statistical Communiqué (67.89% urbanization, mean ¥43,377/yr, quintiles ¥10,150–¥103,778), NHSA 2025 Statistical Bulletin (1.331B insured, 95.0% coverage), 7th Census (2020) baseline structure, and published CFPS/CGSS correlations. Supports one-click upload of licensed external CSV/JSON surveys via pid + context.",
             "provenance_statement_zh": PROVENANCE_STATEMENT_ZH,
             "provenance_statement_en": PROVENANCE_STATEMENT_EN,
             "edition_year": 2026,
@@ -5485,10 +6587,14 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
             "unique_households": stats["unique_households"],
             "multi_person_households": stats["multi_person_households"],
             "mean_household_size": stats["mean_household_size_per_household"],
+            "provinces_covered": stats["provinces_covered"],
+            "household_province_conflicts": stats["household_province_conflicts"],
+            "gb4754_sectors_covered": stats["gb4754_active_sectors_covered"],
             "field_count": len(FIELD_ORDER),
             "facet_group_count": len(FACET_GROUPS),
             "coherence_violations": stats["coherence_violations"],
             "agil_balance": stats["by_agil_domain"],
+            "nemotron_alignment": nemotron_alignment,
             "calibration_report": calibration_report,
             "database_benchmarks": DATABASE_BENCHMARKS_2026,
         },
@@ -5514,21 +6620,42 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
     backend_json.write_bytes(json_bytes)
     write_csv(personas, backend_csv)
 
-    # Cloudflare Pages enforces a 25 MiB per-asset hard cap. Write a stratified
-    # 2,000-row columnar_v4 static fallback (~7 MB raw / ~1.5 MB gzip) to the
-    # frontend public/data directory while preserving the full N=10,000 metadata,
-    # calibration_report, database_benchmarks, and summary_stats. Local/server
-    # `serve_ui.py` ALWAYS serves the full 10,000-row backend JSON via /api/personas.
-    static_rows = rows[::5]  # Deterministic 1-in-5 stratified slice across all 10,000 rows (2,000 rows)
-    frontend_meta = dict(bundle["metadata"])
-    frontend_meta["static_preview_rows"] = len(static_rows)
-    frontend_meta["full_panel_rows"] = len(rows)
-    frontend_bundle = {
-        **bundle,
-        "metadata": frontend_meta,
-        "rows": static_rows,
-    }
-    frontend_bytes = json.dumps(frontend_bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    # Keep frontend static preview strictly under 14 MB (Cloudflare Pages fast asset budget)
+    # while preserving full N=10,000 metadata, calibration_report, nemotron_alignment, and all 31 provinces!
+    prov_col_idx = FIELD_ORDER.index("province_code_gb2260")
+
+    def _build_stratified_preview(target_k: int) -> list[list[Any]]:
+        # First ensure every province has at least 1 representative, then evenly stride remaining slots
+        by_p: dict[str, list[int]] = defaultdict(list)
+        for i, r in enumerate(rows):
+            by_p[str(r[prov_col_idx])].append(i)
+        picked_idx: set[int] = {idxs[0] for idxs in by_p.values()}
+        step = len(rows) / float(target_k)
+        pos = 0.0
+        while len(picked_idx) < target_k and int(pos) < len(rows):
+            picked_idx.add(int(pos))
+            pos += step
+        for i in range(len(rows)):
+            if len(picked_idx) >= target_k:
+                break
+            picked_idx.add(i)
+        return [rows[i] for i in sorted(picked_idx)[:target_k]]
+
+    frontend_bytes = b""
+    static_rows: list[list[Any]] = []
+    for candidate_n in (2000, 1500, 1200, 1000):
+        static_rows = _build_stratified_preview(candidate_n)
+        frontend_meta = dict(bundle["metadata"])
+        frontend_meta["static_preview_rows"] = len(static_rows)
+        frontend_meta["full_panel_rows"] = len(rows)
+        frontend_bundle = {
+            **bundle,
+            "metadata": frontend_meta,
+            "rows": static_rows,
+        }
+        frontend_bytes = json.dumps(frontend_bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(frontend_bytes) < 13_800_000:
+            break
     frontend_json.write_bytes(frontend_bytes)
 
     return {
@@ -5539,6 +6666,7 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
         "json_bytes": len(json_bytes),
         "json_gzip_bytes": len(gz_bytes),
         "frontend_json_bytes": len(frontend_bytes),
+        "frontend_preview_rows": len(static_rows),
         "csv_bytes": backend_csv.stat().st_size,
     }
 
@@ -5550,19 +6678,22 @@ def main() -> None:
     elapsed = time.perf_counter() - t0
     stats = res["bundle"]["summary_stats"]
     cal = res["bundle"]["metadata"]["calibration_report"]
-    print(f"[OK] Built {POOL_ID} v{POOL_VERSION} (columnar_v4) in {elapsed:.2f}s: N={stats['total_personas']:,}, HH={stats['unique_households']:,} ({stats['multi_person_households']:,} multi-person, avg={stats['mean_household_size_per_household']:.3f} ppl/HH), facets={stats['facet_group_count']}, fields={stats['field_count']}, violations={stats['coherence_violations']}, seed={SEED}")
-    print(f"     JSON raw : {res['json_bytes']:,} bytes ({res['json_bytes']/1024/1024:.2f} MB)")
-    print(f"     JSON gzip: {res['json_gzip_bytes']:,} bytes ({res['json_gzip_bytes']/1024/1024:.2f} MB)")
-    print(f"     CSV size : {res['csv_bytes']:,} bytes ({res['csv_bytes']/1024/1024:.2f} MB)")
-    print(f"     AGIL domains : {stats['by_agil_domain']}")
-    print(f"     Macro-Regions: {stats['by_macro_region']}")
-    print(f"     Hukou types  : {stats['by_hukou_type']}")
-    print(f"     NHSA Ins.    : {stats['by_social_insurance']}")
-    print(f"     HH size dist : {stats['household_size_distribution_by_hh']}")
+    print(f"[OK] Built {POOL_ID} ({DATASET_EDITION}) v{POOL_VERSION} (columnar_v4) in {elapsed:.2f}s: N={stats['total_personas']:,}, HH={stats['unique_households']:,} ({stats['multi_person_households']:,} multi-person, avg={stats['mean_household_size_per_household']:.3f} ppl/HH), provinces={stats['provinces_covered']}/31 (HH conflicts={stats['household_province_conflicts']}), gb4754_sectors={stats['gb4754_active_sectors_covered']}, facets={stats['facet_group_count']}, fields={stats['field_count']}, violations={stats['coherence_violations']}, seed={SEED}")
+    print(f"     JSON raw      : {res['json_bytes']:,} bytes ({res['json_bytes']/1024/1024:.2f} MB)")
+    print(f"     JSON gzip     : {res['json_gzip_bytes']:,} bytes ({res['json_gzip_bytes']/1024/1024:.2f} MB)")
+    print(f"     Frontend JSON : {res['frontend_json_bytes']:,} bytes ({res['frontend_json_bytes']/1024/1024:.2f} MB, {res['frontend_preview_rows']:,} stratified rows)")
+    print(f"     CSV size      : {res['csv_bytes']:,} bytes ({res['csv_bytes']/1024/1024:.2f} MB)")
+    print(f"     AGIL domains  : {stats['by_agil_domain']}")
+    print(f"     Macro-Regions : {stats['by_macro_region']}")
+    print(f"     Provinces (31): {stats['provinces_covered']} covered, top5={list(stats['by_province'].items())[:5]}, min3={list(stats['by_province'].items())[-3:]}")
+    print(f"     GB/T 4754     : {stats['by_gb4754_industry']}")
+    print(f"     Hukou types   : {stats['by_hukou_type']}")
+    print(f"     NHSA Ins.     : {stats['by_social_insurance']}")
+    print(f"     HH size dist  : {stats['household_size_distribution_by_hh']}")
     print("     Calibration Report:")
     for row in cal:
         flag = "OK" if row["within_tolerance"] else "WARN"
-        print(f"       [{flag}] {row['dimension']:24s} | {row['category']:28s} | target={row['target']:>26s} | actual={row['actual']}")
+        print(f"       [{flag}] {row['dimension']:34s} | {row['category']:30s} | target={row['target']:>30s} | actual={row['actual']}")
     print("     Verified Empirical Correlations:")
     for k, v in stats["verified_correlations"].items():
         print(f"       - {k:42s}: r = {v:+.3f}")

@@ -127,6 +127,15 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "notes_en": "China Family Panel Studies; published correlation reference for households, life satisfaction & CES-D-8.",
     },
     {
+        "dataset": "NVIDIA Nemotron-Personas (USA / Japan / Singapore, 2025–2026)",
+        "scale": "888K–3M / country (No Mainland China)",
+        "numeric_scale": 1000000,
+        "population_frame": "Census/labor-grounded synthetic personas across 12 countries (omits Mainland China)",
+        "interchange_format": "Parquet / HF Dataset Card (22–38 fields, 6 multi-angle narrative slices)",
+        "notes_zh": "全球权威合成画像架构标准（6 视角叙事 + 技能/兴趣/目标结构），但尚无中国大陆版；本库 v5.0.0 已对其架构完整对齐并补齐定量行为参数与家庭拓扑。",
+        "notes_en": "Authoritative synthetic persona architecture standard (6 narrative slices + structured skills/hobbies/goals), omitting Mainland China; ssinfra v5.0.0 aligns with this architecture while adding quantitative behavioral priors and relational households.",
+    },
+    {
         "dataset": "SocioVerse (Zhang et al., 2025)",
         "scale": "10,000,000",
         "numeric_scale": 10000000,
@@ -136,23 +145,65 @@ DATABASE_BENCHMARKS: list[dict[str, Any]] = [
         "notes_en": "Web-scale real-user pool; connect custom licensed cohorts via the pid plug-in protocol.",
     },
     {
-        "dataset": "ssinfra Built-in Panel + External Unlimited CSV/JSON",
+        "dataset": "ssinfra Built-in Panel (`SSInfra-CN-Personas-2026` v5.0.0) + External Unlimited CSV/JSON",
         "scale": "10,000 + External Unlimited",
         "numeric_scale": 10000,
-        "population_frame": "Self-curated 2026 synthetic benchmark calibrated to NBS 2025 (pub. 2026) + NHSA 2025 + 7th Census + CFPS/CGSS/CHFS",
-        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 9 facets, 109 fields)",
-        "notes_zh": "ssinfra 团队自主整理构建的 2026 版 N=10,000 全切面合成人口基准库（非下载他人库、非爬取隐私数据），并支持外部 CSV/JSON 即插即用。",
-        "notes_en": "ssinfra self-curated 2026 Edition N=10,000 full-facet synthetic benchmark (no scraped/downloaded raw records) plus unlimited external CSV/JSON plug-in.",
+        "population_frame": "Self-curated 2026 synthetic benchmark aligned with NVIDIA Nemotron-Personas + 7th Census (31 provinces GB/T 2260) + NBS 2025 + NHSA 2025 + GB/T 4754-2017",
+        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 10 facets, 135 fields, 6 narrative slices)",
+        "notes_zh": "ssinfra 自主构建的 2026 版 N=10,000 中国权威合成人口基准库（v5.0.0，对标 Nemotron-Personas 6 视角叙事 + 全 31 省 GB/T 2260 + GB/T 4754-2017 行业 + 行为经济学参数），并支持外部 CSV/JSON 即插即用。",
+        "notes_en": "ssinfra self-curated 2026 Edition N=10,000 China synthetic benchmark (v5.0.0, Nemotron-Personas 6-slice aligned + 31 provinces GB/T 2260 + GB/T 4754-2017 + behavioral priors) plus unlimited external CSV/JSON plug-in.",
     },
 ]
+
+BUILTIN_FACET_METADATA: list[dict[str, str]] = [
+    {"id": "identity", "label_zh": "基础人口与行政区划", "label_en": "Identity, Province (GB/T 2260) & Culture", "source_standard": "七普 (2020) / GB/T 2260 / CFPS"},
+    {"id": "family", "label_zh": "家庭生活", "label_en": "Family Life", "source_standard": "CFPS (PKU) / PSID (Michigan)"},
+    {"id": "school", "label_zh": "学校与学习", "label_en": "School & Learning", "source_standard": "CFPS Education / GSS"},
+    {"id": "work", "label_zh": "职场与国标行业", "label_en": "Work & GB/T 4754-2017 Industry", "source_standard": "CGSS / ISCO-08 / GB/T 4754-2017"},
+    {"id": "finance", "label_zh": "消费与财务", "label_en": "Finance & Consumption", "source_standard": "NBS 2025 (2026发布) / CHFS (SWUFE)"},
+    {"id": "social", "label_zh": "社交与媒介", "label_en": "Social Circles & Media", "source_standard": "SocioVerse / AgentSociety"},
+    {"id": "health_routine", "label_zh": "健康与作息", "label_en": "Health & Daily Routine", "source_standard": "ATUS (BLS) / AgentSociety"},
+    {"id": "civic_wellbeing", "label_zh": "社会保障与观念", "label_en": "Civic, Insurance & Well-being", "source_standard": "NHSA 2025 (2026发布) / CGSS / CFPS CES-D-8"},
+    {"id": "psych", "label_zh": "心理与行为参数", "label_en": "Psych & Behavioral Priors", "source_standard": "Big Five / Prospect Theory / Bourdieu"},
+    {"id": "nemotron_narratives", "label_zh": "多视角叙事与能力目标", "label_en": "Multi-Angle Personas & Goals (Nemotron-Aligned)", "source_standard": "NVIDIA Nemotron-Personas Architecture (6-Slice + Structured Goals)"},
+]
+
+NEMOTRON_ALIGNMENT_SCHEMA: dict[str, Any] = {
+    "architecture_reference": "NVIDIA Nemotron-Personas (USA/Japan/Singapore)",
+    "dataset_edition": "SSInfra-CN-Personas-2026",
+    "version": "5.0.0",
+    "multi_angle_slices": 6,
+    "slice_columns": [
+        "persona_general_zh", "persona_general_en",
+        "persona_professional_zh", "persona_professional_en",
+        "persona_family_social_zh", "persona_family_social_en",
+        "persona_consumption_finance_zh", "persona_consumption_finance_en",
+        "persona_digital_media_zh", "persona_digital_media_en",
+        "persona_lifestyle_wellness_zh", "persona_lifestyle_wellness_en",
+    ],
+    "structured_capability_columns": [
+        "skills_and_expertise_zh", "skills_and_expertise_en",
+        "hobbies_and_interests_zh", "hobbies_and_interests_en",
+        "career_goals_and_ambitions_zh", "career_goals_and_ambitions_en",
+        "cultural_background_zh", "cultural_background_en",
+    ],
+    "china_standards_columns": [
+        "province_zh", "province_en", "province_code_gb2260",
+        "gb4754_industry_code", "gb4754_industry_zh", "gb4754_industry_en",
+    ],
+    "standards": ["GB/T 2260", "GB/T 4754-2017", "NBS 2025", "NHSA 2025", "7th Census"],
+}
 
 _SUMMARY_BREAKDOWN_COLS: tuple[str, ...] = (
     "gender",
     "city_tier",
     "province_region_zh",
+    "province_zh",
+    "province_code_gb2260",
     "hukou_type_zh",
     "age_band",
     "education",
+    "gb4754_industry_code",
     "social_insurance_zh",
     "civic_value_stance_zh",
     "agil_domain",
@@ -586,14 +637,16 @@ class PersonDBRegistry:
             self._builtin_entry = {
                 "dataset_id": BUILTIN_DATASET_ID,
                 "aliases": list(LEGACY_BUILTIN_DATASET_IDS),
-                "name": meta.get("title_en") or "ssinfra China Full-Facet Synthetic PersonDB (2026 Edition · N=10,000)",
-                "name_zh": meta.get("title_zh") or "ssinfra 中国全切面合成人口基准库（2026 版 · 10,000 人）",
+                "name": meta.get("title_en") or "SSInfra-CN-Personas-2026 (Nemotron-Aligned · N=10,000)",
+                "name_zh": meta.get("title_zh") or "SSInfra-CN-Personas-2026 中国权威合成人口基准库（v5.0.0 · 10,000 人）",
                 "builtin": True,
                 "format": str(bundle.get("format") or "json"),
-                "version": meta.get("version", "4.1.0"),
+                "version": meta.get("version", "5.0.0"),
                 "n_rows": len(records),
                 "columns": cols,
                 "facet_columns": facet_cols,
+                "facet_groups": copy.deepcopy(bundle.get("facet_groups", BUILTIN_FACET_METADATA)),
+                "nemotron_alignment": copy.deepcopy(meta.get("nemotron_alignment", NEMOTRON_ALIGNMENT_SCHEMA)),
                 "warnings": [],
                 "description_zh": meta.get("description_zh", ""),
                 "description_en": meta.get("description_en", ""),
@@ -703,6 +756,12 @@ class PersonDBRegistry:
             "calibration_report": copy.deepcopy(bundle_meta.get("calibration_report", [])),
             "database_benchmarks": copy.deepcopy(
                 bundle_meta.get("database_benchmarks", DATABASE_BENCHMARKS)
+            ),
+            "nemotron_alignment": copy.deepcopy(
+                bundle_meta.get("nemotron_alignment", NEMOTRON_ALIGNMENT_SCHEMA)
+            ),
+            "facet_groups": copy.deepcopy(
+                (self._builtin_bundle or {}).get("facet_groups", BUILTIN_FACET_METADATA)
             ),
             "provenance_statement_zh": bundle_meta.get("provenance_statement_zh", ""),
             "provenance_statement_en": bundle_meta.get("provenance_statement_en", ""),
@@ -859,6 +918,8 @@ __all__ = [
     "LEGACY_BUILTIN_DATASET_IDS",
     "DATASET_ID_ALIASES",
     "DATABASE_BENCHMARKS",
+    "BUILTIN_FACET_METADATA",
+    "NEMOTRON_ALIGNMENT_SCHEMA",
     "ID_ALIASES",
     "CONTEXT_ALIASES",
     "resolve_dataset_id",

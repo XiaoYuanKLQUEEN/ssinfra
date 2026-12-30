@@ -2,29 +2,30 @@
 
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-2563EB?logo=python&logoColor=white" alt="Python 3.11+"/></a>
-  <a href="#societyir-v12--wonderecon-verification"><img src="https://img.shields.io/badge/Pytest-252%2F252%20PASS-059669" alt="Pytest 252/252"/></a>
+  <a href="#societyir-v12--wonderecon-verification"><img src="https://img.shields.io/badge/Pytest-287%2F287%20PASS-059669" alt="Pytest 287/287"/></a>
   <a href="docs/YuLan_OneSim_and_WonderEcon_Integration_Report.md"><img src="https://img.shields.io/badge/WonderEcon-6%2F6%20Macro%20Laws%20PASS-0891B2" alt="WonderEcon 6/6 PASS"/></a>
-  <a href="results/Remote_FastSlow_RealHardware_Stress_Report.md"><img src="https://img.shields.io/badge/Hardware-H100%2080GB%20%2B%20RTX%205090%2032GB-7C3AED" alt="H100 + 5090 Verified"/></a>
+  <a href="societyir/personas/DATASET_CARD.md"><img src="https://img.shields.io/badge/CN--Personas-v5.0%20Nemotron%20Aligned-0369A1" alt="CN-Personas v5.0"/></a>
   <a href="paper/latex/paper_en.pdf"><img src="https://img.shields.io/badge/Paper-Bilingual%20LaTeX%20(EN%20%2F%20ZH)-D97706" alt="Bilingual LaTeX Paper"/></a>
-  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v26.0)-1D4ED8" alt="Live UI Demo"/></a>
+  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v27.0)-1D4ED8" alt="Live UI Demo"/></a>
 </p>
 
-> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.3` social simulation engine + 2026 Edition `N=10,000` 9-Facet PersonDB (NBS 2025 / NHSA 2025) + native WonderEcon macroeconomy + Living UI `v26.0`.**  
-> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v26.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
+> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.3` social simulation engine + `SSInfra-CN-Personas-2026 v5.0` (`N=10,000`, 31 GB/T 2260 provinces, 135 columns, Nemotron-Personas aligned, 35/35 NBS/NHSA calibrated) + native WonderEcon macroeconomy + Living UI `v27.0`.**  
+> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v27.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
 
 <p align="center">
   <img src="paper/latex/figures/fig1_architecture_overview.png" alt="ssinfra Architecture Overview" width="92%"/>
 </p>
 
-### Living UI `v26.0` Showcase ([`ssinfra.pages.dev`](https://ssinfra.pages.dev))
+### Living UI `v27.0` & `SSInfra-CN-Personas-2026 v5.0` Showcase ([`ssinfra.pages.dev`](https://ssinfra.pages.dev))
 
-| Full-Bleed Multi-Scale Hero & Pixar Pixel Hop | Simulation World · Building Interior Zoom & Custom Circle Houses |
+| Standard Schema · Pixel Mentor & Good/Bad Guide | Interactive 4-Tab Visual Handbook (`好例子 vs 坏例子`) |
 | :---: | :---: |
-| ![v26.0 Hero Panorama](docs/screenshots/v26_01_hero_pixar_panorama.png) | ![v26.0 Sim World Interior Zoom](docs/screenshots/v26_03_simworld_interior_zoom.png) |
-| **Social-Science Observables & Parallel World A/B Studio** | **2026 Edition `N=10,000` PersonDB (NBS 2025 / NHSA 2025)** |
-| ![v26.0 Observables Studio](docs/screenshots/v26_04_observables_ab_studio.png) | ![v26.0 PersonDB 2026](docs/screenshots/v26_05_persondb_2026_10k.png) |
+| ![v27.0 Pixel Mentor Guide](docs/screenshots/v27_01_pixel_guide_schema.png) | ![v27.0 Visual Handbook](docs/screenshots/v27_02_handbook_good_bad.png) |
+| **`SSInfra-CN-Personas-2026 v5.0` (Nemotron Aligned · 31 Provinces)** | **Interactive Observables & Parallel World A/B Studio** |
+| ![v27.0 CN-Personas v5.0](docs/screenshots/v27_04_persondb_nemotron_v5.png) | ![v27.0 Observables Studio](docs/screenshots/v27_03_observables_interactive.png) |
 
-> **Shareable Research Docs (2026)**:
+> **Shareable Research Docs & Dataset Card (2026)**:
+> - **Authoritative Chinese Population Dataset Card (`v5.0.0`, Nemotron-Personas Aligned)**: [`societyir/personas/DATASET_CARD.md`](societyir/personas/DATASET_CARD.md) (`N=10,000` · `31/31` GB/T 2260 provinces · GB/T 4754 industries · `6` multi-angle narrative slices · `135` columns · `35/35 [OK]` NBS 2025 & NHSA 2025 calibration · `0` contradictions)
 > - **SocietyIR Primitive Design & Step-by-Step Researcher Handbook**: [`docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md`](docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md) · Word Edition: [`docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx`](docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx)
 > - **Global 15-Dataset PersonDB Comparative Evaluation**: [`docs/PersonDB_Global_Benchmark_Evaluation_2026.md`](docs/PersonDB_Global_Benchmark_Evaluation_2026.md)
 > - **Real Cloud GPU (`Tesla T4 · Qwen/Qwen2.5-3B-Instruct`) Custom Standard Schema E2E Run**: [`results/custom_schema_real_gpu_e2e_2026.json`](results/custom_schema_real_gpu_e2e_2026.json) (`325` calls, `114.88 tok/s`, Off-peak ATE `+54.73pp`, double-entry `points` `net_sum=0`)

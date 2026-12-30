@@ -201,3 +201,41 @@ flowchart LR
 14. **SWUFE CHFS.** *China Household Finance Survey (CHFS).* 西南财经大学中国家庭金融调查与研究中心（2011 起，2025 波 23,277 户）.
 15. **IPUMS USA / U.S. Census Bureau.** *American Community Survey (ACS) Public Use Microdata Sample (PUMS).* University of Minnesota.
 16. **国家统计局（2021 / 2026.02）与国家医疗保障局（2026）。** 《第七次全国人口普查公报（2020）》、《中华人民共和国 2025 年国民经济和社会发展统计公报》、《2025 年全国医疗保障事业发展统计公报》。
+
+---
+
+## 七、v5.0.0 升级日志（对标 NVIDIA Nemotron-Personas 架构完成中国权威化升级）
+
+> **升级版本**：`china_census_cfps_10000` **`v4.1.0` → `v5.0.0`（`SSInfra-CN-Personas-2026`）**  
+> **升级日期**：2026 年 12 月  
+> **核心定位**：保持 `v4.1.0` 全部 `109` 列与 `BUILTIN_DATASET_ID` **100% 向后兼容**，吸收全球权威开源标准 **NVIDIA `Nemotron-Personas`** 的多视角叙事与结构化能力目标架构，叠加中国国家标准 **`GB/T 2260`**（全国 31 省全覆盖）与 **`GB/T 4754-2017`**（国民经济行业分类），补齐 `Nemotron-Personas` 长期缺失的中国大陆版本空白。
+
+### 7.1 四大核心升级内容
+
+1. **国家标准地理与行业体系落地（+8 列）**：
+   - 接入 **`GB/T 2260`**（`province_zh`, `province_en`, `province_code_gb2260`），将覆盖面从 v4.1.0 的 26 省/68 城扩展至**全国 31 个省级行政区全覆盖（100%）**，按《七普 2020》分省人口份额加权分配，并在家庭聚类阶段执行跨成员省码强对齐（**同户省域冲突 = `0`**）。
+   - 接入 **`GB/T 4754-2017`**（`gb4754_industry_code`, `gb4754_industry_zh`, `gb4754_industry_en`），对全库职业与就业状态完成国标行业门类精准映射（覆盖 **`17`** 个在业活跃门类 `A, C, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S` + `NONE` 在校/退休/待业人员，校验通过率 `100%`）。
+   - 新增地域文化与代际 heritage 字段（`cultural_background_zh`, `cultural_background_en`），锚定 31 省地域文化圈、户籍/城乡迁徙背景与年龄代际。
+2. **Nemotron-Personas 结构化能力、兴趣与人生目标（+6 列）**：
+   - 新增 `skills_and_expertise_zh/en`、`hobbies_and_interests_zh/en`、`career_goals_and_ambitions_zh/en`，全部按职业、行业、学历、城市层级、Big Five OCEAN 与人生阶段生成并经强一致性审计（例如退休人员绝不出现“晋升/跳槽/校招”，在校生绝不出现“退休/带孙辈”，县镇农村与一线都市兴趣分池）。
+3. **Nemotron-Personas 6 视角双语生活叙事切片（+12 列，新增第 10 切面 `nemotron_narratives` / `多视角叙事与能力目标`）**：
+   - 为每位市民生成 6 个独立生活维度的双语叙事切片：`persona_general`（综合人物）、`persona_professional`（职业与学业）、`persona_family_social`（家庭与社交）、`persona_consumption_finance`（消费与财务）、`persona_digital_media`（数字与媒介）、`persona_lifestyle_wellness`（生活与健康），每条 1–2 句、绑定个体真实定量参数，**全库 12 个叙事列均实现 `10,000 / 10,000 (100%)` 零重复**。
+4. **HuggingFace 标准数据集卡片与协议升级**：
+   - 新增权威文档 [DATASET_CARD.md](file:///e:/01_科研/ssinfra/societyir/personas/DATASET_CARD.md)（含 YAML 元数据、方法论、135 列完整字典、35 项实测校准表、零 PII 声明、CC-BY-4.0 许可与 Quickstart）。
+   - 在 [persondb_protocol.py](file:///e:/01_科研/ssinfra/societyir/personas/persondb_protocol.py) 与 `persona_pool.json` 中注册 `nemotron_alignment` 元数据块、第 10 切面 `nemotron_narratives`，并支持按 `province_zh` / `gb4754_industry_code` 检索与分层抽样。
+
+### 7.2 v4.1.0 → v5.0.0 实测指标对比（`seed=2026`）
+
+| 审计指标 | `v4.1.0` 实测 | `v5.0.0` (`SSInfra-CN-Personas-2026`) 实测 |
+| :--- | :--- | :--- |
+| 样本规模 / 户数 / 户均规模 | `N=10,000` / `6,104` 户 / `2.620` | `N=10,000` / **`6,088` 户（`3,706` 户多成人）** / **`2.620`** |
+| 生活切面 / 物理字段（去重独立维） | `9` 切面 · `109` 列（~72 维） | **`10` 切面 · `135` 列（~85 独立语义维）** |
+| 全国省级行政区覆盖（`GB/T 2260`） | 缺失 5 省（无省码列） | **`31 / 31` 全覆盖**（Top3: 广东 `906` / 河南 `699` / 山东 `625`；最小: 西藏 `42`；**同户省域冲突 = `0`**） |
+| 国民经济行业分类（`GB/T 4754-2017`） | 无 | **`17` 个活跃门类 + `NONE`（100% 合法）** |
+| Nemotron 6 视角双语叙事切片唯一性 | 无 | **12 列全部 `10,000 / 10,000`（100% 唯一）** |
+| 官方边际与国标校准通过率 | `33 / 33 [OK]` | **`35 / 35 [OK]`**（原有 33 项全部 `[OK]` + 新增 31 省与国标行业 2 项 `[OK]`） |
+| 内部一致性硬冲突 (`coherence_violations`) | `0` | **`0`** |
+| 后端全量文件体积（JSON / Gzip / CSV） | `36.25 MB` / — / `34.64 MB` | **`80.90 MB`**（Gzip **`19.07 MB`**）/ CSV **`78.98 MB`** |
+| 前端静态预览体积（Cloudflare 14 MB 红线内） | `7.29 MB`（2,000 行） | **`12.19 MB`（1,500 分层行，覆盖全部 31 省，严守 `< 14 MB`）** |
+| 自动化回归测试 (`pytest`) | 全通过 | **`tests/test_persona_pool.py` 与全量 `tests/` 零回归通过** |
+
