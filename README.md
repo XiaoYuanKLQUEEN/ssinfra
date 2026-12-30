@@ -6,15 +6,28 @@
   <a href="docs/YuLan_OneSim_and_WonderEcon_Integration_Report.md"><img src="https://img.shields.io/badge/WonderEcon-6%2F6%20Macro%20Laws%20PASS-0891B2" alt="WonderEcon 6/6 PASS"/></a>
   <a href="results/Remote_FastSlow_RealHardware_Stress_Report.md"><img src="https://img.shields.io/badge/Hardware-H100%2080GB%20%2B%20RTX%205090%2032GB-7C3AED" alt="H100 + 5090 Verified"/></a>
   <a href="paper/latex/paper_en.pdf"><img src="https://img.shields.io/badge/Paper-Bilingual%20LaTeX%20(EN%20%2F%20ZH)-D97706" alt="Bilingual LaTeX Paper"/></a>
-  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v17.0)-0D9488" alt="Live UI Demo"/></a>
+  <a href="https://ssinfra.pages.dev"><img src="https://img.shields.io/badge/Live%20UI-ssinfra.pages.dev%20(v26.0)-1D4ED8" alt="Live UI Demo"/></a>
 </p>
 
-> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.2` social simulation engine + 240-person Persona Pool + native WonderEcon macroeconomy.**  
-> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v17.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
+> **Zero-Kubernetes, pure-stdlib coordinator + adaptive System 1.5 inference runtime + deterministic `SocietyIR v1.3` social simulation engine + 2026 Edition `N=10,000` 9-Facet PersonDB (NBS 2025 / NHSA 2025) + native WonderEcon macroeconomy + Living UI `v26.0`.**  
+> Aggregate heterogeneous idle GPUs/NPUs (**NVIDIA H100 / RTX 5090 / Ascend 910B & 910C / AMD ROCm / CPU / OpenAI-compatible APIs**) into a single verifiable, schedule-invariant social simulator — linked live to our zero-dependency frontend [**`ssinfra-ui` v26.0**](https://github.com/XiaoYuanKLQUEEN/ssinfra-ui) ([Live Demo: `ssinfra.pages.dev`](https://ssinfra.pages.dev)).
 
 <p align="center">
   <img src="paper/latex/figures/fig1_architecture_overview.png" alt="ssinfra Architecture Overview" width="92%"/>
 </p>
+
+### Living UI `v26.0` Showcase ([`ssinfra.pages.dev`](https://ssinfra.pages.dev))
+
+| Full-Bleed Multi-Scale Hero & Pixar Pixel Hop | Simulation World · Building Interior Zoom & Custom Circle Houses |
+| :---: | :---: |
+| ![v26.0 Hero Panorama](docs/screenshots/v26_01_hero_pixar_panorama.png) | ![v26.0 Sim World Interior Zoom](docs/screenshots/v26_03_simworld_interior_zoom.png) |
+| **Social-Science Observables & Parallel World A/B Studio** | **2026 Edition `N=10,000` PersonDB (NBS 2025 / NHSA 2025)** |
+| ![v26.0 Observables Studio](docs/screenshots/v26_04_observables_ab_studio.png) | ![v26.0 PersonDB 2026](docs/screenshots/v26_05_persondb_2026_10k.png) |
+
+> **Shareable Research Docs (2026)**:
+> - **SocietyIR Primitive Design & Step-by-Step Researcher Handbook**: [`docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md`](docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md) · Word Edition: [`docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx`](docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx)
+> - **Global 15-Dataset PersonDB Comparative Evaluation**: [`docs/PersonDB_Global_Benchmark_Evaluation_2026.md`](docs/PersonDB_Global_Benchmark_Evaluation_2026.md)
+> - **Real Cloud GPU (`Tesla T4 · Qwen/Qwen2.5-3B-Instruct`) Custom Standard Schema E2E Run**: [`results/custom_schema_real_gpu_e2e_2026.json`](results/custom_schema_real_gpu_e2e_2026.json) (`325` calls, `114.88 tok/s`, Off-peak ATE `+54.73pp`, double-entry `points` `net_sum=0`)
 
 ---
 
