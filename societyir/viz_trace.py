@@ -3826,7 +3826,25 @@ def _deep_merge_in_place(dst: dict[str, Any], patch: Mapping[str, Any]) -> None:
 
 
 def _sanitize_spec_for_runtime(spec: dict[str, Any]) -> dict[str, Any]:
-    """Normalize minor UI/catalog keys so strict SocietyIR v1.2 schema validation always succeeds."""
+    """Normalize minor UI/catalog keys so strict SocietyIR v1.2/v1.3 schema validation always succeeds."""
+    _UI_ONLY_TOP_KEYS = (
+        "social_circles",
+        "cross_circle_density",
+        "custom_mechanisms",
+        "custom_rules_nl",
+        "resources_nl",
+        "output_charts",
+        "custom_charts_nl",
+        "ab_parallel_world",
+        "enable_resources",
+        "agent_prompt_instruction",
+        "form_values",
+        "spec",
+        "personas",
+        "preset_id",
+    )
+    for uk in _UI_ONLY_TOP_KEYS:
+        spec.pop(uk, None)
     clock = spec.get("clock")
     if isinstance(clock, dict) and isinstance(clock.get("stages"), list):
         cleaned_stages = []
@@ -4767,19 +4785,89 @@ def run_schema_form_simulation(
         return trace
 
     nl_meta: dict[str, Any] | None = None
+    embedded_spec = payload.get("spec") if isinstance(payload.get("spec"), Mapping) else (
+        payload.get("form_values") if isinstance(payload.get("form_values"), Mapping) else None
+    )
+    has_v21_ui_fields = bool(
+        embedded_spec is not None
+        or str(payload.get("preset_id") or "").strip() == "custom_nl"
+        or any(
+            payload.get(k) is not None
+            for k in (
+                "social_circles",
+                "custom_mechanisms",
+                "custom_rules_nl",
+                "resources_nl",
+                "output_charts",
+                "custom_charts_nl",
+                "ab_parallel_world",
+                "enable_resources",
+            )
+        )
+    )
     has_nl_input = bool(
         (isinstance(payload.get("nl_prompt"), str) and payload["nl_prompt"].strip())
         or (isinstance(payload.get("nl_fields"), Mapping) and len(payload["nl_fields"]) > 0)
+        or has_v21_ui_fields
     )
     if has_nl_input:
-        nl_compiled = compile_nl_to_societyir(payload)
+        nl_req = dict(payload)
+        user_title = ""
+        user_desc = ""
+        if isinstance(embedded_spec, Mapping):
+            meta_in = embedded_spec.get("metadata") if isinstance(embedded_spec.get("metadata"), Mapping) else {}
+            clk_in = embedded_spec.get("clock") if isinstance(embedded_spec.get("clock"), Mapping) else {}
+            pop_in = embedded_spec.get("population") if isinstance(embedded_spec.get("population"), Mapping) else {}
+            inst_in = embedded_spec.get("institutions") if isinstance(embedded_spec.get("institutions"), Mapping) else {}
+            user_title = str(meta_in.get("title") or "").strip()
+            user_desc = str(meta_in.get("description") or "").strip()
+            if not str(nl_req.get("nl_prompt") or "").strip():
+                nl_req["nl_prompt"] = " ".join(x for x in (user_title, user_desc) if x).strip() or "Custom social simulation"
+            nl_f = dict(nl_req.get("nl_fields") or {}) if isinstance(nl_req.get("nl_fields"), Mapping) else {}
+            if user_title:
+                nl_f.setdefault("metadata.title", user_title)
+            if user_desc:
+                nl_f.setdefault("metadata.description", user_desc)
+            if clk_in.get("total_ticks") is not None:
+                nl_f.setdefault("clock.total_ticks", clk_in["total_ticks"])
+                nl_req.setdefault("total_ticks", clk_in["total_ticks"])
+            if clk_in.get("unit"):
+                nl_f.setdefault("clock.unit", clk_in["unit"])
+            if meta_in.get("root_seed") is not None:
+                nl_req.setdefault("root_seed", meta_in["root_seed"])
+            pdb_src = pop_in.get("persondb_source") if isinstance(pop_in.get("persondb_source"), Mapping) else {}
+            sample_n = pdb_src.get("sample_size") or pop_in.get("total_agents")
+            if sample_n is not None:
+                nl_f.setdefault("population.total_agents", sample_n)
+            if inst_in.get("primary_mechanism"):
+                nl_f.setdefault("institutions.primary_mechanism", inst_in["primary_mechanism"])
+            for k in (
+                "enable_resources",
+                "resources_nl",
+                "social_circles",
+                "cross_circle_density",
+                "custom_mechanisms",
+                "custom_rules_nl",
+                "output_charts",
+                "custom_charts_nl",
+                "ab_parallel_world",
+                "agent_prompt_instruction",
+            ):
+                if k not in nl_req and k in embedded_spec:
+                    nl_req[k] = embedded_spec[k]
+            nl_req["nl_fields"] = nl_f
+        nl_compiled = compile_nl_to_societyir(nl_req)
         spec = copy.deepcopy(nl_compiled["world_spec"])
+        if user_title:
+            spec.setdefault("metadata", {})["title"] = user_title
+        if user_desc:
+            spec.setdefault("metadata", {})["description"] = user_desc
         preset_id = str(payload.get("preset_id") or nl_compiled.get("base_template") or "custom").strip()
         custom_personas = _resolve_custom_personas(payload.get("custom_personas") or payload.get("personas"))
-        if payload.get("total_ticks") is not None:
-            spec.setdefault("clock", {})["total_ticks"] = max(1, min(48, int(payload["total_ticks"])))
-        if payload.get("root_seed") is not None:
-            spec.setdefault("metadata", {})["root_seed"] = int(payload["root_seed"])
+        if nl_req.get("total_ticks") is not None:
+            spec.setdefault("clock", {})["total_ticks"] = max(1, min(48, int(nl_req["total_ticks"])))
+        if nl_req.get("root_seed") is not None:
+            spec.setdefault("metadata", {})["root_seed"] = int(nl_req["root_seed"])
         overrides = payload.get("overrides")
         if isinstance(overrides, Mapping):
             _deep_merge_in_place(spec, overrides)

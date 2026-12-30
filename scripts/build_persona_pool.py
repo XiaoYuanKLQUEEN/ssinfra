@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""Deterministic Census-Calibrated N=10,000 Relational Person Database Builder (`china_census_cfps_10000`, v4.0.0).
+"""Deterministic Census-Calibrated N=10,000 Relational Person Database Builder (`china_census_cfps_10000`, v4.1.0, 2026 Edition).
 
-Synthetically generates 10,000 zero-duplicate, zero-contradiction adults (18+, seed=2026)
-calibrated via Iterative Stratified Marginals to official published statistics:
+Independently designed & curated by ssinfra (NOT downloaded from a third-party dataset,
+NO raw respondent records scraped/redistributed). Synthetically generates 10,000
+zero-duplicate, zero-contradiction adults (18+, seed=2026) calibrated via Iterative
+Stratified Marginals to official published statistics:
   - China's 7th National Population Census (七普, 2020): Gender 51.24/48.76%, 4 Macro-Regions,
     Adult Age 18+, Education, and Avg Household Size 2.62
-  - NBS 2024 Statistical Communiqué: Urbanization 67.00% & Five-Quintile Per-Capita Disposable Income
-    (¥9,542 / ¥21,608 / ¥33,925 / ¥53,359 / ¥98,809 per yr; headline mean ¥41,314/yr ± 6%)
-  - NHSA 2024 Statistical Bulletin: Basic Medical Insurance Coverage 95.0%
-    (Employee/Gov tier ~27.5%, Urban-Rural Resident tier ~67.5%, Uninsured ~5.0%)
-  - Published CFPS/CGSS/CHFS joint correlations (NO raw respondent records scraped/redistributed)
+  - NBS 2025 Statistical Communiqué (国家统计局，2026年2月发布): Population 140,489万,
+    Urban 95,380万 (67.89%), Per-Capita Disposable Income ¥43,377/yr (median ¥36,231,
+    urban ¥56,502, rural ¥24,456), Five-Quintile Means (¥10,150 / ¥22,702 / ¥35,536 /
+    ¥55,586 / ¥103,778 per yr)
+  - NHSA 2025 Statistical Bulletin (国家医保局，2026年发布): 13.31亿人 (133,069.39万) insured,
+    Basic Medical Insurance Coverage stable at 95.0% (Employee/Gov 27.7%, Resident 67.3%,
+    Uninsured 5.0%)
+  - Published CFPS/CGSS/CHFS/Big Five/ATUS frameworks & joint correlations
 
 Outputs:
-  - societyir/personas/persona_pool.json (ultra-compact columnar_v4 JSON)
+  - societyir/personas/persona_pool.json (ultra-compact columnar_v4 JSON, full N=10,000)
   - societyir/personas/persona_pool.csv (UTF-8-SIG, Column 1=pid, Column 2=context)
-  - ../ssinfra-ui/public/data/persona_pool.json (byte-identical frontend sync)
+  - ../ssinfra-ui/public/data/persona_pool.json (stratified 2,000-row columnar_v4 preview, <10 MB)
 
 Usage:
   python scripts/build_persona_pool.py
@@ -39,7 +44,7 @@ if str(ROOT_DIR) not in sys.path:
 from societyir.personas.persondb_protocol import BUILTIN_DATASET_ID, DATABASE_BENCHMARKS
 
 SEED = 2026
-POOL_VERSION = "4.0.0"
+POOL_VERSION = "4.1.0"
 POOL_ID = BUILTIN_DATASET_ID
 TARGET_POPULATION = 10000
 TARGET_AVG_HOUSEHOLD_SIZE = 2.62
@@ -48,15 +53,16 @@ BACKEND_PERSONA_DIR = ROOT_DIR / "societyir" / "personas"
 FRONTEND_DATA_DIR = ROOT_DIR.parent / "ssinfra-ui" / "public" / "data"
 
 # ---------------------------------------------------------------------------
-# Authoritative China Census (七普 2020) + NBS 2024 + NHSA 2024 Targets (N=10,000)
+# Authoritative China Census (七普 2020) + NBS 2025 (2026发布) + NHSA 2025 (2026发布) Targets (N=10,000)
 # ---------------------------------------------------------------------------
 GENDER_QUOTAS: dict[str, int] = {"Male": 5124, "Female": 4876}  # 七普 51.24% / 48.76%
 
+# NBS 2025 Communiqué (published Feb 2026): total 140,489万, urban 95,380万 -> 67.89% urban / 32.11% rural
 CITY_TIER_QUOTAS: dict[str, int] = {
-    "Tier1": 850,      # 8.5%
-    "Tier2": 2300,     # 23.0%
-    "Tier3": 3550,     # 35.5%  (Urban total = 6,700 = EXACT NBS 2024 67.00%)
-    "TownRural": 3300, # 33.0%
+    "Tier1": 870,      # 8.70%
+    "Tier2": 2330,     # 23.30%
+    "Tier3": 3589,     # 35.89%  (Urban total = 6,789 = EXACT NBS 2025 67.89%)
+    "TownRural": 3211, # 32.11%
 }
 
 # Exact 4 Macro-Region quotas (七普 2020: Eastern 39.9%, Central 25.8%, Western 27.1%, Northeast 7.2%)
@@ -69,24 +75,25 @@ REGION_QUOTAS: dict[str, int] = {
 
 # Exact Joint (city_tier × macro_region) contingency table (row & col sums exact!)
 REGION_TIER_QUOTAS: dict[str, dict[str, int]] = {
-    "Tier1":     {"Eastern": 850,  "Central": 0,    "Western": 0,    "Northeast": 0},
-    "Tier2":     {"Eastern": 1050, "Central": 550,  "Western": 520,  "Northeast": 180},
-    "Tier3":     {"Eastern": 1250, "Central": 990,  "Western": 960,  "Northeast": 350},
-    "TownRural": {"Eastern": 840,  "Central": 1040, "Western": 1230, "Northeast": 190},
+    "Tier1":     {"Eastern": 870,  "Central": 0,    "Western": 0,    "Northeast": 0},
+    "Tier2":     {"Eastern": 1055, "Central": 558,  "Western": 532,  "Northeast": 185},
+    "Tier3":     {"Eastern": 1265, "Central": 1002, "Western": 970,  "Northeast": 352},
+    "TownRural": {"Eastern": 800,  "Central": 1020, "Western": 1208, "Northeast": 183},
 }
 
-# Hukou Urbanization Quota (realistic ~21pp migrant gap: 46.0% urban hukou vs 67.0% urban residence)
+# Hukou Urbanization Quota (realistic ~21.9pp migrant gap: 46.0% urban hukou vs 67.89% urban residence)
 HUKOU_URBAN_QUOTA = 4600
 
-# NHSA 2024 Basic Medical Insurance Quotas (95.0% insured: 27.5% employee/gov + 67.5% resident, 5.0% uninsured)
+# NHSA 2025 Basic Medical Insurance Quotas (133,069.39万 / 13.31亿人, coverage stable at 95.0%):
+# Employee 38,856.12万 -> 27.7% (2,770 = gov/supp 310 + employee 2,460); Resident 94,212.08万 -> 67.3% (6,730); Uninsured 5.0% (500)
 NHSA_QUOTAS: dict[str, int] = {
-    "机关事业/商业补充": 300,    # 3.0%  (Employee/Gov tier total = 2,750 = 27.5%)
-    "职工医保+职工养老": 2450,   # 24.5%
-    "城乡居民医保+居保": 6750,   # 67.5%
+    "机关事业/商业补充": 310,    # 3.1%  (Employee/Gov tier total = 2,770 = 27.7%)
+    "职工医保+职工养老": 2460,   # 24.6%
+    "城乡居民医保+居保": 6730,   # 67.3%
     "暂无基本医保": 500,         # 5.0%
 }
 
-# Exact Joint Adult (18+) Age × Education Contingency Table (sums match 七普/NBS 2024 exactly!)
+# Exact Joint Adult (18+) Age × Education Contingency Table (sums match 七普 2020 baseline exactly!)
 # Age totals: 18-29=1820, 30-44=2840, 45-59=2960, 60+=2380  (Total = 10,000)
 # Edu totals: MiddleSchool=4600, HighSchool=1950, Vocational=1450, Bachelor=1700, Master+PhD=300 (250+50)
 AGE_EDU_QUOTAS: dict[str, dict[str, int]] = {
@@ -103,39 +110,61 @@ AGE_BAND_RANGES: dict[str, tuple[int, int]] = {
     "60+":   (60, 79),
 }
 
-# Official NBS 2024 Five-Quintile Per-Capita Disposable Income (CNY/yr -> CNY/mo)
+# Official NBS 2025 Five-Quintile Per-Capita Disposable Income (published Feb 2026, CNY/yr -> CNY/mo)
+# National mean ¥43,377/yr, median ¥36,231/yr, urban ¥56,502/yr, rural ¥24,456/yr
 # (code, label_zh, lo_mo, hi_mo, target_mean_mo, official_annual_mean)
-# Unweighted mean of 5 quintile means = ¥43,449/yr (+5.17% vs NBS headline ¥41,314/yr, strictly within ±6%)
-NBS_HEADLINE_ANNUAL_MEAN = 41314
+# Unweighted mean of 5 quintile means = ¥45,550/yr (+5.01% vs NBS headline ¥43,377/yr, strictly within ±6%)
+NBS_HEADLINE_ANNUAL_MEAN = 43377
+NBS_HEADLINE_ANNUAL_MEDIAN = 36231
+NBS_URBAN_ANNUAL_MEAN = 56502
+NBS_RURAL_ANNUAL_MEAN = 24456
 INCOME_QUINTILE_SPECS: list[tuple[str, str, int, int, int, int]] = [
-    ("Q1_Bottom20",   "低收入组 (Bottom 20%)",             420,  1320,  795,  9542),
-    ("Q2_LowerMid20", "中低收入组 (Lower-Mid 20%)",        1320,  2280, 1801, 21608),
-    ("Q3_Mid20",      "中等收入组 (Mid 20%)",              2280,  3440, 2827, 33925),
-    ("Q4_UpperMid20", "中高收入组 (Upper-Mid 20%)",        3440,  5600, 4447, 53359),
-    ("Q5_Top20",      "高收入组 (Top 20%, Pareto Tail)",   5600, 42000, 8234, 98809),
+    ("Q1_Bottom20",   "低收入组 (Bottom 20%)",             440,  1400,  846,  10150),
+    ("Q2_LowerMid20", "中低收入组 (Lower-Mid 20%)",        1400,  2400, 1892,  22702),
+    ("Q3_Mid20",      "中等收入组 (Mid 20%)",              2400,  3600, 2961,  35536),
+    ("Q4_UpperMid20", "中高收入组 (Upper-Mid 20%)",        3600,  5840, 4632,  55586),
+    ("Q5_Top20",      "高收入组 (Top 20%, Pareto Tail)",   5840, 44000, 8648, 103778),
 ]
 INCOME_QUINTILE_BOUNDS: list[tuple[str, str, int, int]] = [
     (code, zh, lo, hi) for code, zh, lo, hi, _, _ in INCOME_QUINTILE_SPECS
 ]
 
 PROVENANCE_STATEMENT_ZH = (
-    "学术合规与来源声明：CFPS、CGSS、CHFS 等原始受访者微观记录受隐私协议严格保护，"
-    "本库未爬取、未包含、亦未再分发任何真实个体原始问卷。内置 N=10,000 人口库为基于"
-    "迭代分层边际校准（Iterative Stratified Marginals）生成的合成微数据面板，严格对齐"
-    "《第七次全国人口普查公报（2020）》、《2024年国民经济和社会发展统计公报》（城镇化率 67.00%、"
-    "人均可支配收入五等份与全国均值）、《2024年全国医疗保障事业发展统计公报》（基本医保参保率 95.0%）"
-    "以及已公开发表的 CFPS/CGSS/CHFS 联合相关性结构。研究团队如需使用真实问卷个案，"
-    "可通过可插拔 pid + context CSV/JSON 协议直接接入自有授权 CFPS/CGSS/GSS 或企业数据。"
+    "数据来源声明（自建而非下载）：本库并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；"
+    "而是 ssinfra 团队自主设计并整理构建的中国全切面合成人口基准库（2026 版 · 10,000 人）。"
+    "我们融合了五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）的变量框架，整合为「9 大生活切面 · 109 个结构化字段」，"
+    "并基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（全国人口 140,489 万人、城镇化率 67.89%、"
+    "人均可支配收入 ¥43,377/年、中位数 ¥36,231、城镇 ¥56,502、农村 ¥24,456、五等份 ¥10,150–¥103,778）"
+    "与国家医保局《2025 年医保统计公报》（参保 13.31 亿人 / 133,069.39 万人、基本医保参保率稳定在 95.0%、"
+    "职工及机关/商补 27.7%、城乡居民 67.3%、未参保 5.0%），结合《第七次全国人口普查（2020）》人口结构基线"
+    "与公开发表的 CFPS/CGSS 实证相关性，通过迭代分层边际校准（Iterative Stratified Marginals）生成 10,000 名高仿真虚拟市民；"
+    "同时支持研究者通过 pid + context 协议一键上传自己有授权的外部真实 CSV/JSON 调查数据。"
 )
 PROVENANCE_STATEMENT_EN = (
-    "Academic Provenance Statement: Raw respondent records from CFPS, CGSS, and CHFS are strictly "
-    "privacy-protected and are neither scraped nor redistributed here. This built-in N=10,000 microdata "
-    "panel is synthetically calibrated via Iterative Stratified Marginals to official published aggregates "
-    "from China's 7th National Population Census (2020), NBS 2024 Statistical Communiqué (67.00% urbanization, "
-    "official five-quintile per-capita disposable income), NHSA 2024 Statistical Bulletin (95.0% basic medical "
-    "insurance coverage), and published CFPS/CGSS/CHFS joint correlations. Researchers may seamlessly plug in "
-    "their own licensed raw CFPS/CGSS/GSS or enterprise CSV/JSON microdata via the pid + context contract."
+    "Self-Curated Provenance Statement: This database is NOT downloaded from a third-party ready-made microdata dump, "
+    "nor does it scrape or redistribute any raw individual privacy questionnaires. It is independently designed and "
+    "curated by the ssinfra team as the China Full-Facet Synthetic Population Benchmark (2026 Edition, N=10,000), "
+    "unifying five authoritative survey frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) into 9 life-domain facets "
+    "and 109 structured fields. The panel is synthetically calibrated via Iterative Stratified Marginals to the latest "
+    "2026-published NBS 2025 Statistical Communiqué (population 1,404.89M, 67.89% urbanization, per-capita disposable "
+    "income ¥43,377/yr, median ¥36,231, urban ¥56,502, rural ¥24,456, quintiles ¥10,150–¥103,778), NHSA 2025 Statistical "
+    "Bulletin (1.331B insured, 95.0% basic medical insurance coverage: 27.7% employee/gov, 67.3% resident, 5.0% uninsured), "
+    "7th National Population Census (2020) baseline structure, and published CFPS/CGSS correlations. Researchers may also "
+    "upload licensed raw CSV/JSON survey microdata in one click via the pid + context protocol."
 )
+
+DATABASE_BENCHMARKS_2026: list[dict[str, Any]] = [
+    dict(row) for row in DATABASE_BENCHMARKS[:-1]
+] + [
+    {
+        **DATABASE_BENCHMARKS[-1],
+        "dataset": "ssinfra Built-in China Panel (2026 Ed.) + External Unlimited CSV/JSON",
+        "population_frame": "Self-curated by ssinfra; calibrated to 7th Census (2020) + NBS 2025 (pub. 2026) + NHSA 2025 (pub. 2026) + CFPS/CGSS/CHFS",
+        "interchange_format": "Columnar JSON v4 / CSV (pid + context + 9 facets, 109 fields)",
+        "notes_zh": "ssinfra 自主整理构建的 2026 版 N=10,000 全切面合成人口基准库（非第三方下载，非原始隐私问卷），并开放 pid + context 外部 CSV/JSON 一键上传协议。",
+        "notes_en": "Self-curated ssinfra 2026 Edition N=10,000 full-facet synthetic benchmark (not downloaded third-party microdata), plus unlimited external CSV/JSON upload via pid + context.",
+    }
+]
 
 # ---------------------------------------------------------------------------
 # Academic Grounding Citations
@@ -144,17 +173,17 @@ CITATIONS: list[dict[str, str]] = [
     {
         "id": "china_census_2020",
         "short": "七普 (NBS 2020)",
-        "full": "National Bureau of Statistics of China (2021). Communiqué of the Seventh National Population Census (2020). [Gender 51.24/48.76%, Age Structure, Avg Household Size 2.62]",
+        "full": "National Bureau of Statistics of China (2021). Communiqué of the Seventh National Population Census (2020). [Latest decennial baseline: Gender 51.24/48.76%, 4 Macro-Regions 39.9/25.8/27.1/7.2%, Age Structure, Avg Household Size 2.62]",
     },
     {
-        "id": "nbs_bulletin_2024",
-        "short": "NBS 2024 Bulletin",
-        "full": "National Bureau of Statistics of China (2025). Statistical Communiqué on National Economic and Social Development in 2024. [Urbanization 67.00%, Per-Capita Disposable Income ¥41,314/yr & Five Quintiles: ¥9,542/¥21,608/¥33,925/¥53,359/¥98,809]",
+        "id": "nbs_bulletin_2025",
+        "short": "NBS 2025 公报 (2026发布)",
+        "full": "National Bureau of Statistics of China (Feb 2026). Statistical Communiqué on National Economic and Social Development in 2025 (《中华人民共和国 2025 年国民经济和社会发展统计公报》). [Population 140,489万, Urban 95,380万 (67.89%), Per-Capita Disposable Income ¥43,377/yr, Median ¥36,231, Urban ¥56,502, Rural ¥24,456, Five Quintiles: ¥10,150/¥22,702/¥35,536/¥55,586/¥103,778]",
     },
     {
-        "id": "nhsa_bulletin_2024",
-        "short": "NHSA 2024 Report",
-        "full": "National Healthcare Security Administration (2025). 2024 Statistical Bulletin on National Medical Security Development. [Basic Medical Insurance Coverage ≈95.0%: Employee/Gov vs Urban-Rural Resident Tiers]",
+        "id": "nhsa_bulletin_2025",
+        "short": "NHSA 2025 公报 (2026发布)",
+        "full": "National Healthcare Security Administration (2026). 2025 Statistical Bulletin on National Medical Security Development (《2025 年全国医疗保障事业发展统计公报》). [13.31亿人 / 133,069.39万人 insured, Coverage ≈95.0%: Employee/Gov 27.7% (38,856.12万), Resident 67.3% (94,212.08万), Uninsured 5.0%]",
     },
     {
         "id": "cfps_pku",
@@ -291,7 +320,7 @@ FACET_GROUPS: list[dict[str, Any]] = [
         "id": "finance",
         "label_zh": "消费与财务",
         "label_en": "Finance & Consumption",
-        "source_standard": "NBS 2024 / CHFS (SWUFE)",
+        "source_standard": "NBS 2025 (2026发布) / CHFS (SWUFE)",
         "columns": [
             "monthly_income_cny", "liquid_savings_cny", "debt_cny", "monthly_fixed_cost_cny",
             "consumption_style_zh", "consumption_style_en", "investment_habit_zh", "investment_habit_en",
@@ -324,7 +353,7 @@ FACET_GROUPS: list[dict[str, Any]] = [
         "id": "civic_wellbeing",
         "label_zh": "社会保障与观念",
         "label_en": "Civic, Insurance & Well-being",
-        "source_standard": "NHSA 2024 / CGSS / CFPS CES-D-8",
+        "source_standard": "NHSA 2025 (2026发布) / CGSS / CFPS CES-D-8",
         "columns": [
             "social_insurance_zh", "social_insurance_en",
             "subjective_class",
@@ -406,7 +435,7 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "work_pressure_zh", "label_zh": "现实职场压力(中)", "label_en": "Work Pressure (ZH)", "group": "work", "type": "text", "unit": "", "range": ""},
     {"key": "work_pressure_en", "label_zh": "现实职场压力(英)", "label_en": "Work Pressure (EN)", "group": "work", "type": "text", "unit": "", "range": ""},
     # 5. finance (8)
-    {"key": "monthly_income_cny", "label_zh": "月人均可支配收入(元)", "label_en": "Monthly Disposable Income", "group": "finance", "type": "int", "unit": "CNY", "range": "420-42000"},
+    {"key": "monthly_income_cny", "label_zh": "月人均可支配收入(元)", "label_en": "Monthly Disposable Income", "group": "finance", "type": "int", "unit": "CNY", "range": "440-44000"},
     {"key": "liquid_savings_cny", "label_zh": "流动储蓄(元)", "label_en": "Liquid Savings", "group": "finance", "type": "int", "unit": "CNY", "range": "2000-4800000"},
     {"key": "debt_cny", "label_zh": "负债(元)", "label_en": "Total Debt", "group": "finance", "type": "int", "unit": "CNY", "range": "0-2600000"},
     {"key": "monthly_fixed_cost_cny", "label_zh": "月固定刚性支出(元)", "label_en": "Monthly Fixed Cost", "group": "finance", "type": "int", "unit": "CNY", "range": "450-24000"},
@@ -433,7 +462,7 @@ SCHEMA_COLUMNS: list[dict[str, Any]] = [
     {"key": "mobility_commute_en", "label_zh": "日常通勤方式(英)", "label_en": "Commute Mode (EN)", "group": "health_routine", "type": "enum", "unit": "", "range": "Metro/Bus 45m|Driving 30m|E-Bike/Walk 15m|Home / No Commute"},
     {"key": "daily_routine_zh", "label_zh": "一日作息轨迹(中)", "label_en": "Daily Routine (ZH)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
     {"key": "daily_routine_en", "label_zh": "一日作息轨迹(英)", "label_en": "Daily Routine (EN)", "group": "health_routine", "type": "text", "unit": "", "range": "4 time-anchored stops"},
-    # 8. civic_wellbeing (7 — NEW 9th facet calibrated to NHSA 2024 / CGSS / CFPS CES-D-8)
+    # 8. civic_wellbeing (7 — 9th facet calibrated to NHSA 2025 / CGSS / CFPS CES-D-8)
     {"key": "social_insurance_zh", "label_zh": "社保医保类型(中)", "label_en": "Social Insurance (ZH)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "职工医保+职工养老|城乡居民医保+居保|机关事业/商业补充|暂无基本医保"},
     {"key": "social_insurance_en", "label_zh": "社保医保类型(英)", "label_en": "Social Insurance (EN)", "group": "civic_wellbeing", "type": "enum", "unit": "", "range": "Employee Medical+Pension|Resident Medical+Pension|Gov/Public+Commercial Supp.|No Basic Medical Insurance"},
     {"key": "subjective_class", "label_zh": "主观社会阶层", "label_en": "Subjective Social Class", "group": "civic_wellbeing", "type": "int", "unit": "ladder", "range": "1-10"},
@@ -3667,7 +3696,7 @@ def _occ_age_compatible(occ_zh: str, age: int) -> bool:
 
 
 def _allocate_joint_demographic_slots(rng: random.Random) -> list[dict[str, Any]]:
-    """Allocate N=10,000 exact slots matching 七普/NBS 2024 Gender, Age, Edu, City Tier & 4 Macro-Regions."""
+    """Allocate N=10,000 exact slots matching 七普 2020 / NBS 2025 (pub. 2026) Gender, Age, Edu, City Tier & 4 Macro-Regions."""
     slots: list[dict[str, Any]] = []
     for age_band, edu_map in AGE_EDU_QUOTAS.items():
         lo, hi = AGE_BAND_RANGES[age_band]
@@ -3845,7 +3874,7 @@ def _select_blueprint_and_occupation(
 
 
 # ---------------------------------------------------------------------------
-# NBS 2024 Rank-Preserving Five-Quintile Income Calibrator (Exact Official Means)
+# NBS 2025 (pub. 2026) Rank-Preserving Five-Quintile Income Calibrator (Exact Official Means)
 # ---------------------------------------------------------------------------
 def _solve_power_mean(lo: float, hi: float, target_mean: float, m: int, *, pareto: bool) -> float:
     """Binary-search curve exponent p so the mean across m uniform quantiles matches target_mean."""
@@ -3876,7 +3905,7 @@ def _solve_power_mean(lo: float, hi: float, target_mean: float, m: int, *, paret
 
 
 def _calibrate_nbs_income_quintiles(personas: list[dict[str, Any]], latent_scores: list[float]) -> None:
-    """Map latent Mincer earnings scores monotonically onto exact NBS 2024 official five quintiles."""
+    """Map latent Mincer earnings scores monotonically onto exact NBS 2025 (pub. 2026) official five quintiles."""
     n = len(personas)
     order = sorted(range(n), key=lambda i: (latent_scores[i], personas[i]["skill_productivity"], i))
     q_size = n // 5
@@ -3899,10 +3928,10 @@ def _calibrate_nbs_income_quintiles(personas: list[dict[str, Any]], latent_score
 
 
 # ---------------------------------------------------------------------------
-# Newly Audited Sociological Variable Batch Calibrators (Hukou, NHSA 2024, Civic/Well-Being)
+# Sociological Variable Batch Calibrators (Hukou, NHSA 2025 pub. 2026, Civic/Well-Being)
 # ---------------------------------------------------------------------------
 def assign_hukou_batch(personas: list[dict[str, Any]], rng: random.Random) -> None:
-    """Calibrate exact 46.0% urban hukou vs 54.0% rural hukou (realistic migrant gap vs 67.0% urban residence)."""
+    """Calibrate exact 46.0% urban hukou vs 54.0% rural hukou (realistic migrant gap vs 67.89% urban residence)."""
     tier_score = {"Tier1": 2.9, "Tier2": 2.1, "Tier3": 0.9, "TownRural": -2.6}
     edu_score_h = {"Doctorate": 2.6, "Master": 2.1, "Bachelor": 1.3, "Vocational": 0.25, "HighSchool": -0.4, "MiddleSchool": -1.5}
     scored: list[tuple[float, int]] = []
@@ -3933,7 +3962,7 @@ def assign_hukou_batch(personas: list[dict[str, Any]], rng: random.Random) -> No
 
 
 def assign_social_insurance_batch(personas: list[dict[str, Any]], rng: random.Random) -> None:
-    """Calibrate exact NHSA 2024 basic medical insurance coverage (95.0% insured, 27.5% employee/gov, 67.5% resident, 5.0% uninsured)."""
+    """Calibrate exact NHSA 2025 (pub. 2026) basic medical insurance coverage (95.0% insured: 27.7% employee/gov, 67.3% resident, 5.0% uninsured)."""
     gov_quota = NHSA_QUOTAS["机关事业/商业补充"]
     emp_quota = NHSA_QUOTAS["职工医保+职工养老"]
     unins_quota = NHSA_QUOTAS["暂无基本医保"]
@@ -3960,7 +3989,7 @@ def assign_social_insurance_batch(personas: list[dict[str, Any]], rng: random.Ra
     for _, idx in gov_cands[:gov_quota]:
         assigned[idx] = "机关事业/商业补充"
 
-    # 2. Uninsured (NHSA 2024 ~5.0%): informal, job-seeking, migrant, rural-hukou; NEVER public/SOE/med/retiree
+    # 2. Uninsured (NHSA 2025 ~5.0%): informal, job-seeking, migrant, rural-hukou; NEVER public/SOE/med/retiree
     unins_cands: list[tuple[float, int]] = []
     for i, p in enumerate(personas):
         if i in assigned:
@@ -4011,7 +4040,7 @@ def assign_social_insurance_batch(personas: list[dict[str, Any]], rng: random.Ra
     for _, idx in emp_cands[:emp_quota]:
         assigned[idx] = "职工医保+职工养老"
 
-    # 4. Urban-Rural Resident Medical + Pension (remaining 6,750 = 67.5%)
+    # 4. Urban-Rural Resident Medical + Pension (remaining 6,730 = 67.3%)
     for i, p in enumerate(personas):
         ins_zh = assigned.get(i, "城乡居民医保+居保")
         p["social_insurance_zh"] = ins_zh
@@ -4823,7 +4852,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             raw_prod = min(raw_prod, 1.32)
         skill_productivity = round(clamp(raw_prod, 0.40, 2.50), 2)
 
-        # Latent earnings score -> monotonically calibrated to exact NBS 2024 quintiles in Phase 2
+        # Latent earnings score -> monotonically calibrated to exact NBS 2025 (pub. 2026) quintiles in Phase 2
         if is_student:
             inc_anchor = 1650 if education != "Doctorate" else 2800
         elif is_retiree:
@@ -4977,7 +5006,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
             "_shifts": shifts,
         })
 
-    # Phase 2: Exact NBS 2024 income quintile calibration + Hukou (46.0% urban) + NHSA 2024 insurance (95.0%)
+    # Phase 2: Exact NBS 2025 (pub. 2026) income quintile calibration + Hukou (46.0% urban) + NHSA 2025 insurance (95.0%)
     _calibrate_nbs_income_quintiles(personas, latent_incomes)
     assign_hukou_batch(personas, rng)
     assign_social_insurance_batch(personas, rng)
@@ -5042,7 +5071,7 @@ def build_personas(seed: int = SEED) -> list[dict[str, Any]]:
         p["liquid_savings_cny"] = liquid_savings_cny
         p["debt_cny"] = debt_cny
 
-        log_inc_norm = clamp((math.log10(max(420, monthly_income_cny)) - 2.62) / 2.00, 0.0, 1.0)
+        log_inc_norm = clamp((math.log10(max(440, monthly_income_cny)) - 2.64) / 2.00, 0.0, 1.0)
         log_sav_norm = clamp((math.log10(max(1500, liquid_savings_cny)) - 3.25) / 3.30, 0.0, 1.0)
         debt_burden = clamp(debt_cny / max(1.0, liquid_savings_cny + monthly_income_cny * 12.0), 0.0, 1.5)
         economic_capital = int(round(clamp(10.0 + 44.0 * log_inc_norm + 30.0 * log_sav_norm + 10.0 * city_r - 7.0 * debt_burden + rng.gauss(0.0, 6.0), 8.0, 97.0)))
@@ -5202,30 +5231,30 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
     report: list[dict[str, Any]] = [
         _row("Gender", "性别", "Male", "男性", 51.24, by_gender["Male"], "七普 2020 (51.24%)"),
         _row("Gender", "性别", "Female", "女性", 48.76, by_gender["Female"], "七普 2020 (48.76%)"),
-        _row("Urban–Rural", "城乡结构", "Urban (Tier1–3)", "城镇人口合计", 67.00, urban, "NBS 2024 统计公报 (67.00%)"),
-        _row("Urban–Rural", "城乡结构", "Town & Rural", "县镇与乡村", 33.00, by_city["TownRural"], "NBS 2024 统计公报 (33.00%)"),
-        _row("City Tier", "城市层级", "Tier1", "一线城市", 8.50, by_city["Tier1"], "NBS 2024 Urban Tier Weights"),
-        _row("City Tier", "城市层级", "Tier2", "新一线·二线", 23.00, by_city["Tier2"], "NBS 2024 Urban Tier Weights"),
-        _row("City Tier", "城市层级", "Tier3", "三四线城市", 35.50, by_city["Tier3"], "NBS 2024 Urban Tier Weights"),
+        _row("Urban–Rural", "城乡结构", "Urban (Tier1–3)", "城镇人口合计", 67.89, urban, "NBS 2025 公报 (2026发布 · 67.89%)"),
+        _row("Urban–Rural", "城乡结构", "Town & Rural", "县镇与乡村", 32.11, by_city["TownRural"], "NBS 2025 公报 (2026发布 · 32.11%)"),
+        _row("City Tier", "城市层级", "Tier1", "一线城市", 8.70, by_city["Tier1"], "NBS 2025 公报 (2026发布) Urban Tier Weights"),
+        _row("City Tier", "城市层级", "Tier2", "新一线·二线", 23.30, by_city["Tier2"], "NBS 2025 公报 (2026发布) Urban Tier Weights"),
+        _row("City Tier", "城市层级", "Tier3", "三四线城市", 35.89, by_city["Tier3"], "NBS 2025 公报 (2026发布) Urban Tier Weights"),
         _row("Macro-Region", "四大区域", "Eastern", "东部地区", 39.90, by_reg["东部"], "七普 2020 (39.9%)"),
         _row("Macro-Region", "四大区域", "Central", "中部地区", 25.80, by_reg["中部"], "七普 2020 (25.8%)"),
         _row("Macro-Region", "四大区域", "Western", "西部地区", 27.10, by_reg["西部"], "七普 2020 (27.1%)"),
         _row("Macro-Region", "四大区域", "Northeast", "东北地区", 7.20, by_reg["东北"], "七普 2020 (7.2%)"),
-        _row("Hukou Type", "户籍类型", "Urban Hukou", "非农/城镇户口", 46.00, by_hukou["非农/城镇户口"], "NBS 户籍城镇化差距参考 (~46–48% vs 67%)"),
-        _row("Hukou Type", "户籍类型", "Rural Hukou", "农业户口", 54.00, by_hukou["农业户口"], "NBS 户籍城镇化差距参考 (~52–54%)"),
+        _row("Hukou Type", "户籍类型", "Urban Hukou", "非农/城镇户口", 46.00, by_hukou["非农/城镇户口"], "NBS 户籍城镇化差距参考 (~46% vs 67.89%)"),
+        _row("Hukou Type", "户籍类型", "Rural Hukou", "农业户口", 54.00, by_hukou["农业户口"], "NBS 户籍城镇化差距参考 (~54% vs 32.11%)"),
         _row("Adult Age (18+)", "成年年龄段", "18-29", "18–29 岁", 18.20, age_18_29, "七普 2020 (18+ rescaled)"),
         _row("Adult Age (18+)", "成年年龄段", "30-44", "30–44 岁", 28.40, age_30_44, "七普 2020 (18+ rescaled)"),
         _row("Adult Age (18+)", "成年年龄段", "45-59", "45–59 岁", 29.60, age_45_59, "七普 2020 (18+ rescaled)"),
         _row("Adult Age (18+)", "成年年龄段", "60+", "60 岁及以上", 23.80, age_60_plus, "七普 2020 (18.70% total → 23.8% of 18+)"),
-        _row("Education (18+)", "受教育程度", "MiddleSchool", "初中及以下", 46.00, by_edu["MiddleSchool"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "HighSchool", "高中/中专", 19.50, by_edu["HighSchool"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Vocational", "大专", 14.50, by_edu["Vocational"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Bachelor", "本科", 17.00, by_edu["Bachelor"], "七普 2020 + NBS 2024"),
-        _row("Education (18+)", "受教育程度", "Master/PhD", "硕士/博士", 3.00, postgrad, "七普 2020 + NBS 2024"),
-        _row("NHSA Medical Ins.", "基本医疗保险", "Basic Insured Total", "基本医保参保合计", 95.00, basic_insured, "NHSA 2024 公报 (≈95.0%)"),
-        _row("NHSA Medical Ins.", "基本医疗保险", "Employee/Gov Tier", "职工医保(含机关/商补)", 27.50, emp_ins_total, "NHSA 2024 公报 (~27.5%)"),
-        _row("NHSA Medical Ins.", "基本医疗保险", "Resident Tier", "城乡居民医保", 67.50, by_ins["城乡居民医保+居保"], "NHSA 2024 公报 (~67.5%)"),
-        _row("NHSA Medical Ins.", "基本医疗保险", "Uninsured", "暂无基本医保", 5.00, by_ins["暂无基本医保"], "NHSA 2024 公报 (~5.0%)"),
+        _row("Education (18+)", "受教育程度", "MiddleSchool", "初中及以下", 46.00, by_edu["MiddleSchool"], "七普 2020 + NBS 2025 基线"),
+        _row("Education (18+)", "受教育程度", "HighSchool", "高中/中专", 19.50, by_edu["HighSchool"], "七普 2020 + NBS 2025 基线"),
+        _row("Education (18+)", "受教育程度", "Vocational", "大专", 14.50, by_edu["Vocational"], "七普 2020 + NBS 2025 基线"),
+        _row("Education (18+)", "受教育程度", "Bachelor", "本科", 17.00, by_edu["Bachelor"], "七普 2020 + NBS 2025 基线"),
+        _row("Education (18+)", "受教育程度", "Master/PhD", "硕士/博士", 3.00, postgrad, "七普 2020 + NBS 2025 基线"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Basic Insured Total", "基本医保参保合计", 95.00, basic_insured, "NHSA 2025 公报 (2026发布 · 95.0%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Employee/Gov Tier", "职工医保(含机关/商补)", 27.70, emp_ins_total, "NHSA 2025 公报 (2026发布 · 27.7%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Resident Tier", "城乡居民医保", 67.30, by_ins["城乡居民医保+居保"], "NHSA 2025 公报 (2026发布 · 67.3%)"),
+        _row("NHSA Medical Ins.", "基本医疗保险", "Uninsured", "暂无基本医保", 5.00, by_ins["暂无基本医保"], "NHSA 2025 公报 (2026发布 · 5.0%)"),
         {
             "dimension": "Household Size",
             "dimension_zh": "户均人口",
@@ -5248,7 +5277,7 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
             "target_value": NBS_HEADLINE_ANNUAL_MEAN,
             "actual_value": round(overall_mean_yr, 1),
             "within_tolerance": abs(mean_err_pct) <= 6.0,
-            "source": "NBS 2024 统计公报 (¥41,314/年)",
+            "source": "NBS 2025 公报 (2026发布 · 均值 ¥43,377/年，中位数 ¥36,231)",
         },
     ]
     for qi, (q_code, q_zh, lo, hi, target_mo, target_yr) in enumerate(INCOME_QUINTILE_SPECS):
@@ -5270,7 +5299,7 @@ def build_calibration_report(personas: list[dict[str, Any]]) -> list[dict[str, A
             "actual_max": seg[-1],
             "actual_mean_yr": round(seg_mean_yr, 1),
             "within_tolerance": seg[0] >= lo and seg[-1] <= hi and abs(err_pct) <= 2.5,
-            "source": "NBS 2024 统计公报 (五等份人均可支配收入)",
+            "source": "NBS 2025 公报 (2026发布 · 五等份人均可支配收入)",
         })
     return report
 
@@ -5444,12 +5473,14 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
             "version": POOL_VERSION,
             "seed": seed,
             "format": "columnar_v4",
-            "title_zh": "中国七普 + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS 校准合成人口库（N=10,000）",
-            "title_en": "China 7th Census + NBS 2024 + NHSA 2024 + CFPS/CGSS/CHFS Synthetic PersonDB (N=10,000)",
-            "description_zh": "对标 AgentSociety (10,000+) 与 CGSS 单波样本 (~10,000)，通过迭代分层边际严格校准七普（2020）、NBS 2024 统计公报（城镇化 67.00% 与五等份人均可支配收入）与 NHSA 2024 医保公报（95.0%），覆盖 9 大社会学切面（109 字段）并采用超紧凑 columnar_v4 存储。",
-            "description_en": "Matching AgentSociety (10,000+) and CGSS single-wave (~10,000) scale, synthetically calibrated via Iterative Stratified Marginals to China's 7th Census (2020), NBS 2024 (67.00% urbanization & income quintiles), and NHSA 2024 (95.0% basic medical insurance) across 9 sociological facets (109 fields) in ultra-compact columnar_v4 format.",
+            "title_zh": "ssinfra 中国全切面合成人口基准库（2026 版 · 10,000 人）",
+            "title_en": "ssinfra China Full-Facet Synthetic Population Benchmark (2026 Edition · N=10,000)",
+            "description_zh": "本库并非直接下载的第三方现成数据库，也未爬取任何真实个人隐私问卷；而是 ssinfra 团队自主设计并整理构建的中国全切面合成人口基准库（2026 版）。融合五大权威社会调查（CFPS / CGSS / CHFS / Big Five / ATUS）变量框架，整合为「9 大生活切面 · 109 个结构化字段」，基于 2026 年最新发布的国家统计局《2025 年国民经济和社会发展统计公报》（城镇化率 67.89%、五等份人均可支配收入 ¥10,150–¥103,778）与国家医保局《2025 年医保统计公报》（参保 13.31 亿人、参保率稳定在 95.0%），结合七普人口结构与 CFPS/CGSS 实证相关性，通过迭代分层边际校准生成 10,000 名高仿真虚拟市民；支持研究者通过 pid + context 协议一键上传自有授权外部 CSV/JSON 数据。",
+            "description_en": "Self-curated by ssinfra (NOT downloaded from a third-party dataset and NO raw personal surveys scraped). Integrates five authoritative frameworks (CFPS / CGSS / CHFS / Big Five / ATUS) into 9 life-domain facets and 109 structured fields, calibrated via Iterative Stratified Marginals to the 2026-published NBS 2025 Statistical Communiqué (67.89% urbanization, mean ¥43,377/yr, quintiles ¥10,150–¥103,778), NHSA 2025 Statistical Bulletin (1.331B insured, 95.0% coverage), 7th Census (2020) baseline structure, and published CFPS/CGSS correlations. Supports one-click upload of licensed external CSV/JSON surveys via pid + context.",
             "provenance_statement_zh": PROVENANCE_STATEMENT_ZH,
             "provenance_statement_en": PROVENANCE_STATEMENT_EN,
+            "edition_year": 2026,
+            "data_origin": "self_curated_synthetic_benchmark",
             "total_personas": len(personas),
             "unique_households": stats["unique_households"],
             "multi_person_households": stats["multi_person_households"],
@@ -5459,7 +5490,7 @@ def build_and_save_all(seed: int = SEED) -> dict[str, Any]:
             "coherence_violations": stats["coherence_violations"],
             "agil_balance": stats["by_agil_domain"],
             "calibration_report": calibration_report,
-            "database_benchmarks": DATABASE_BENCHMARKS,
+            "database_benchmarks": DATABASE_BENCHMARKS_2026,
         },
         "facet_groups": FACET_GROUPS,
         "schema_columns": SCHEMA_COLUMNS,

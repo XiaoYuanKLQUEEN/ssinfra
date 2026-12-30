@@ -1,4 +1,4 @@
-"""Unit & Integration Tests for Census-Calibrated N=10,000 PersonDB v4.0.0 (`columnar_v4`) & Paginated API."""
+"""Unit & Integration Tests for Census-Calibrated N=10,000 PersonDB v4.1.0 (2026 Edition, `columnar_v4`) & Paginated API."""
 
 from __future__ import annotations
 
@@ -165,14 +165,18 @@ def test_pool_size_9_facets_provenance_uniqueness_and_bounds() -> None:
 
     meta = bundle["metadata"]
     assert meta["pool_id"] == BUILTIN_DATASET_ID == "china_census_cfps_10000"
-    assert meta["version"] == "4.0.0"
+    assert meta["version"] == "4.1.0"
+    assert meta["edition_year"] == 2026
+    assert meta["data_origin"] == "self_curated_synthetic_benchmark"
+    assert "2026 版" in meta["title_zh"]
+    assert "并非直接下载" in meta["provenance_statement_zh"]
     assert meta["total_personas"] == 10000
     assert meta["facet_group_count"] == 9
     assert meta["field_count"] == len(REQUIRED_FIELDS) == 109
     assert "synthetically calibrated" in meta["provenance_statement_en"].lower()
     assert "迭代分层边际" in meta["provenance_statement_zh"]
     assert "未爬取" in meta["provenance_statement_zh"]
-    assert len(meta["calibration_report"]) >= 30
+    assert len(meta["calibration_report"]) == 33
     assert all(row["within_tolerance"] for row in meta["calibration_report"]), [
         r for r in meta["calibration_report"] if not r["within_tolerance"]
     ]
@@ -249,7 +253,7 @@ def test_pool_size_9_facets_provenance_uniqueness_and_bounds() -> None:
         assert p["mobility_commute_zh"] in valid_mob
         assert p["education"] in EDU_SCORE
         assert 1 <= p["household_size"] <= 6
-        assert 420 <= p["monthly_income_cny"] <= 42000
+        assert 440 <= p["monthly_income_cny"] <= 44000
         assert p["liquid_savings_cny"] > 0
         assert p["debt_cny"] >= 0
         assert p["monthly_fixed_cost_cny"] >= 450
@@ -268,7 +272,7 @@ def test_pool_size_9_facets_provenance_uniqueness_and_bounds() -> None:
         assert isinstance(p["recommended_scenarios"], list) and len(p["recommended_scenarios"]) >= 2
 
 
-def test_china_census_2020_nbs_2024_nhsa_2024_marginal_calibration() -> None:
+def test_china_census_2020_nbs_2025_nhsa_2025_marginal_calibration() -> None:
     personas = load_persona_pool()
     n = len(personas)
     assert n == 10000
@@ -277,13 +281,13 @@ def test_china_census_2020_nbs_2024_nhsa_2024_marginal_calibration() -> None:
     g = Counter(p["gender"] for p in personas)
     assert g["Male"] == 5124 and g["Female"] == 4876
 
-    # 2. Urban-Rural & City Tier (NBS 2024 exact 67.00%)
+    # 2. Urban-Rural & City Tier (NBS 2025 Communiqué, pub. Feb 2026: exact 67.89%)
     ct = Counter(p["city_tier"] for p in personas)
-    assert ct["Tier1"] == 850
-    assert ct["Tier2"] == 2300
-    assert ct["Tier3"] == 3550
-    assert ct["TownRural"] == 3300
-    assert ct["Tier1"] + ct["Tier2"] + ct["Tier3"] == 6700
+    assert ct["Tier1"] == 870
+    assert ct["Tier2"] == 2330
+    assert ct["Tier3"] == 3589
+    assert ct["TownRural"] == 3211
+    assert ct["Tier1"] + ct["Tier2"] + ct["Tier3"] == 6789
 
     # 3. 4 Macro-Regions (七普 exact): Eastern 39.9%, Central 25.8%, Western 27.1%, Northeast 7.2%
     reg = Counter(p["province_region_zh"].split("·")[0] for p in personas)
@@ -292,7 +296,7 @@ def test_china_census_2020_nbs_2024_nhsa_2024_marginal_calibration() -> None:
     assert reg["西部"] == 2710
     assert reg["东北"] == 720
 
-    # 4. Hukou migrant gap: 46.0% urban hukou vs 67.0% urban residence
+    # 4. Hukou migrant gap: 46.0% urban hukou vs 67.89% urban residence
     hk = Counter(p["hukou_type_zh"] for p in personas)
     assert hk["非农/城镇户口"] == 4600
     assert hk["农业户口"] == 5400
@@ -304,7 +308,7 @@ def test_china_census_2020_nbs_2024_nhsa_2024_marginal_calibration() -> None:
     assert sum(1 for a in ages if 45 <= a <= 59) == 2960
     assert sum(1 for a in ages if a >= 60) == 2380
 
-    # 6. Education Attainment 18+ (七普 + NBS 2024 exact)
+    # 6. Education Attainment 18+ (七普 2020 + NBS 2025 baseline exact)
     edu = Counter(p["education"] for p in personas)
     assert edu["MiddleSchool"] == 4600
     assert edu["HighSchool"] == 1950
@@ -319,23 +323,23 @@ def test_china_census_2020_nbs_2024_nhsa_2024_marginal_calibration() -> None:
     avg_hh = sum(hh_sizes.values()) / len(hh_sizes)
     assert 2.59 <= avg_hh <= 2.65, f"avg household size {avg_hh:.4f} outside [2.59, 2.65]"
 
-    # 8. NBS 2024 Official Five-Quintile Per-Capita Disposable Income + Overall National Mean (±6%)
+    # 8. NBS 2025 (pub. Feb 2026) Official Five-Quintile Per-Capita Disposable Income + National Mean (±6%)
     incomes = sorted(p["monthly_income_cny"] for p in personas)
-    annual_targets = [9542, 21608, 33925, 53359, 98809]
+    annual_targets = [10150, 22702, 35536, 55586, 103778]
     for qi, tgt_yr in enumerate(annual_targets):
         seg = incomes[qi * 2000 : (qi + 1) * 2000]
         mean_yr = (sum(seg) / len(seg)) * 12.0
         rel_err = abs(mean_yr - tgt_yr) / tgt_yr
-        assert rel_err <= 0.025, f"Q{qi+1} mean ¥{mean_yr:,.0f}/yr vs target ¥{tgt_yr:,}/yr (err={rel_err:.3%})"
+        assert rel_err <= 0.002, f"Q{qi+1} mean ¥{mean_yr:,.0f}/yr vs target ¥{tgt_yr:,}/yr (err={rel_err:.3%})"
     overall_yr = (sum(incomes) / n) * 12.0
-    assert abs(overall_yr - 41314) / 41314 <= 0.06, f"Overall mean ¥{overall_yr:,.0f}/yr outside 41,314 ± 6%"
+    assert abs(overall_yr - 43377) / 43377 <= 0.06, f"Overall mean ¥{overall_yr:,.0f}/yr outside 43,377 ± 6%"
     median_inc = (incomes[4999] + incomes[5000]) / 2.0
     assert (sum(incomes) / n) > median_inc * 1.15
 
-    # 9. NHSA 2024 Basic Medical Insurance Coverage (95.0% insured: 27.5% employee/gov, 67.5% resident, 5.0% uninsured)
+    # 9. NHSA 2025 (pub. 2026) Basic Medical Insurance Coverage (95.0% insured: 27.7% employee/gov, 67.3% resident, 5.0% uninsured)
     ins = Counter(p["social_insurance_zh"] for p in personas)
-    assert ins["职工医保+职工养老"] + ins["机关事业/商业补充"] == 2750
-    assert ins["城乡居民医保+居保"] == 6750
+    assert ins["职工医保+职工养老"] + ins["机关事业/商业补充"] == 2770
+    assert ins["城乡居民医保+居保"] == 6730
     assert ins["暂无基本医保"] == 500
     assert n - ins["暂无基本医保"] == 9500
 
@@ -450,7 +454,8 @@ def test_csv_columnar_json_parity_and_frontend_sync(tmp_path: Path) -> None:
     backend_bytes = DEFAULT_PERSONA_POOL_PATH.read_bytes()
     frontend_bytes = FRONTEND_PERSONA_JSON.read_bytes()
     assert b"\n  " not in backend_bytes[:2000]
-    assert len(frontend_bytes) < 20_000_000, f"Frontend static JSON exceeds Cloudflare 25 MiB safety cap: {len(frontend_bytes):,} bytes"
+    # Cloudflare Pages safe < 10 MB static 2,000-row slice
+    assert len(frontend_bytes) < 10_000_000, f"Frontend static JSON exceeds 10 MB safety cap: {len(frontend_bytes):,} bytes"
     frontend_parsed = json.loads(frontend_bytes.decode("utf-8"))
     assert frontend_parsed["format"] == "columnar_v4"
     assert frontend_parsed["columns"] == expected_cols
@@ -515,10 +520,10 @@ def test_filtering_cohort_sampling_and_external_persondb() -> None:
     parsed_col = parse_persondb_file(col_json, name="Columnar Pilot", fmt="json")
     assert parsed_col["n_rows"] == 2 and parsed_col["records"][1]["city"] == "Xi'an"
 
-    # Stratified sampling on N=10,000 hits exact 67%/33% urban-rural within ±2
+    # Stratified sampling on N=10,000 hits exact 67.89%/32.11% urban-rural within ±2
     strat = sample_persondb(BUILTIN_DATASET_ID, n=100, stratify_by="city_tier", seed=2026, registry=reg)
     assert strat["count"] == 100
-    assert abs(strat["breakdown"]["city_tier"]["TownRural"] - 33) <= 2
+    assert abs(strat["breakdown"]["city_tier"]["TownRural"] - 32) <= 2
 
 
 def test_serve_ui_paginated_api_and_ui_build_v22() -> None:

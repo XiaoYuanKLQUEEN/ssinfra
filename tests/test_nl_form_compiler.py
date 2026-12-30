@@ -674,10 +674,14 @@ def test_schema_catalog_v13_plain_language_and_research_fields() -> None:
     assert backend_cat == ui_cat
 
     steps = {s["step_id"]: s for s in backend_cat["standard_steps"]}
+    s1 = {f["key"]: f for f in steps["step_1_world"]["fields"]}
+    assert s1["description"]["label_zh"] == "自然语言世界目标（决定重点观测的核心曲线）"
+    assert s1["description"]["label_en"] == "World Goal & Core Curves to Observe"
+    assert "核心演化曲线" in s1["description"]["help_zh"]
     s2 = {f["key"]: f for f in steps["step_2_persondb"]["fields"]}
     assert s2["source_type"]["default"] == "china_census_cfps_10000"
     assert s2["source_type"]["enum"][0]["value"] == "china_census_cfps_10000"
-    assert s2["source_type"]["enum"][0]["label_zh"] == "内置 · 中国七普/NBS 2024 万人基准库 (10,000 人)"
+    assert s2["source_type"]["enum"][0]["label_zh"] == "内置 · ssinfra 自建中国全切面合成人口基准库（2026 版 · NBS 2025 · 10,000 人）"
     assert s2["sample_size"]["max"] == 10000
     assert s2["context_column"]["plain_name_zh"] == "人物背景描述列（给大模型读的人设文本）"
     assert s2["filter_rule"]["plain_name_zh"] == "筛选并抽取哪些人（人群抽样条件）"

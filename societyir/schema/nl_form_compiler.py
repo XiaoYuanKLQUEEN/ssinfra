@@ -962,7 +962,12 @@ def _apply_research_grade_config(
             if isinstance(existing_res, list):
                 existing_res = {str(x.get("name") or f"res_{i}"): x for i, x in enumerate(existing_res) if isinstance(x, dict)}
                 spec["resources"] = existing_res
-            fp_scale = spec.setdefault("metadata", {}).setdefault("fixed_point_scale", {})
+            fp_raw = spec.setdefault("metadata", {}).get("fixed_point_scale")
+            if isinstance(fp_raw, dict):
+                fp_scale = fp_raw
+            else:
+                fp_scale = {"default": int(fp_raw)} if isinstance(fp_raw, int) else {}
+                spec["metadata"]["fixed_point_scale"] = fp_scale
             invariants = spec.setdefault("invariants", [])
             inv_assets = {str(inv.get("asset")) for inv in invariants if isinstance(inv, Mapping)}
             for r_id, r_spec in parsed_res_map.items():
@@ -2980,7 +2985,12 @@ def compile_nl_to_societyir(payload: Mapping[str, Any] | str | None) -> dict[str
         parsed_res = _parse_resources_list(res_field_text)
         if parsed_res:
             existing_res = spec.setdefault("resources", {})
-            fp_scale = spec.setdefault("metadata", {}).setdefault("fixed_point_scale", {})
+            fp_raw = spec.setdefault("metadata", {}).get("fixed_point_scale")
+            if isinstance(fp_raw, dict):
+                fp_scale = fp_raw
+            else:
+                fp_scale = {"default": int(fp_raw)} if isinstance(fp_raw, int) else {}
+                spec["metadata"]["fixed_point_scale"] = fp_scale
             invariants = spec.setdefault("invariants", [])
             inv_assets = {str(inv.get("asset")) for inv in invariants if isinstance(inv, Mapping)}
             added_extra: list[str] = []
