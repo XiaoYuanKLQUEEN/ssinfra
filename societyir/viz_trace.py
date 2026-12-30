@@ -3825,6 +3825,108 @@ def _deep_merge_in_place(dst: dict[str, Any], patch: Mapping[str, Any]) -> None:
             dst[k] = copy.deepcopy(v)
 
 
+def _apply_custom_social_circles_to_trace(
+    trace: dict[str, Any],
+    raw_circles: list[Any],
+) -> None:
+    """Project user-defined Step 3 social circles directly as interactive houses/zones in Simulation World."""
+    valid_circles = [c for c in raw_circles if isinstance(c, Mapping) and str(c.get("name") or "").strip()]
+    if not valid_circles:
+        return
+    palette = ["#1D4ED8", "#0F766E", "#B45309", "#334155", "#BE123C", "#0369A1", "#4D7C0F", "#6D28D9"]
+    roofs = ["#1E3A8A", "#115E59", "#92400E", "#1E293B", "#881337", "#075985", "#365314", "#4C1D95"]
+    new_zones: list[dict[str, Any]] = []
+    for idx, c in enumerate(valid_circles[:8]):
+        name = str(c.get("name") or f"圈层 {idx + 1}").strip()
+        zid = str(c.get("id") or f"circle_{idx + 1}").strip() or f"circle_{idx + 1}"
+        col = str(c.get("color") or palette[idx % len(palette)])
+        roof = roofs[idx % len(roofs)]
+        low = name.lower()
+        if any(k in low for k in ("医", "诊所", "病友", "药", "hospital", "clinic")):
+            icon = "hospital"
+        elif any(k in low for k in ("股", "金融", "投资", "银行", "散户", "market", "bank", "exchange")):
+            icon = "trending-up"
+        elif any(k in low for k in ("政", "物业", "业委会", "公", "官方", "公告", "gov", "hall")):
+            icon = "landmark"
+        elif any(k in low for k in ("商", "店", "咖啡", "市集", "买", "消费", "shop", "cafe")):
+            icon = "store"
+        elif any(k in low for k in ("群", "广场", "微博", "小红书", "论坛", "校友", "社交", "online", "chat")):
+            icon = "message-circle"
+        else:
+            icon = "home"
+        topo = str(c.get("topology") or "small_world")
+        dens = int(c.get("density") or 55)
+        new_zones.append({
+            "id": zid,
+            "label_zh": name,
+            "label_en": str(c.get("name_en") or name),
+            "color": col,
+            "roof": roof,
+            "icon": icon,
+            "topology": topo,
+            "density": dens,
+            "members_nl": str(c.get("members_nl") or ""),
+            "kernels": ["K8", f"ρ={dens}%"],
+            "is_custom_circle": True,
+        })
+
+    old_zones = trace.get("zones") or []
+    old_to_new: dict[str, str] = {}
+    for i, oz in enumerate(old_zones):
+        oid = str(oz.get("id") or "")
+        if oid:
+            old_to_new[oid] = new_zones[i % len(new_zones)]["id"]
+
+    # Deterministic agent -> circle assignment that preserves dynamics across ticks
+    agents = trace.get("agents") or []
+    agent_home: dict[str, str] = {}
+    for idx, ag in enumerate(agents):
+        aid = str(ag.get("id") or "")
+        if aid:
+            agent_home[aid] = new_zones[idx % len(new_zones)]["id"]
+
+    trace["zones"] = new_zones
+    zids = [z["id"] for z in new_zones]
+    z_by_id = {z["id"]: z for z in new_zones}
+
+    for t_idx, tk in enumerate(trace.get("ticks") or []):
+        counts: dict[str, int] = {zid: 0 for zid in zids}
+        spot_counts: dict[str, int] = {zid: 0 for zid in zids}
+        for s_idx, st in enumerate(tk.get("agent_states") or []):
+            aid = str(st.get("id") or "")
+            old_z = str(st.get("zone") or "")
+            nz = old_to_new.get(old_z) if (old_z in old_to_new and len(old_to_new) >= len(zids)) else None
+            if not nz:
+                nz = zids[(s_idx + (1 if (t_idx + s_idx) % 5 == 0 else 0)) % len(zids)] if not aid else agent_home.get(aid, zids[s_idx % len(zids)])
+            st["zone"] = nz
+            counts[nz] = counts.get(nz, 0) + 1
+            spot_counts[nz] = spot_counts.get(nz, 0) + 1
+        for r_idx, rs in enumerate(tk.get("roster_states") or []):
+            aid = str(rs.get("id") or "")
+            nz = agent_home.get(aid, zids[r_idx % len(zids)])
+            rs["zone"] = nz
+            if aid not in {str(s.get("id")) for s in (tk.get("agent_states") or [])}:
+                counts[nz] = counts.get(nz, 0) + 1
+        new_zstats: dict[str, Any] = {}
+        for z in new_zones:
+            zid = z["id"]
+            cnt = counts.get(zid, 0)
+            new_zstats[zid] = {
+                "count_total": cnt,
+                "count_spotlight": spot_counts.get(zid, 0),
+                "landmark_badge_zh": f"圈层密度 {z['density']}% · {cnt} 人",
+                "landmark_badge_en": f"Density {z['density']}% · {cnt} active",
+                "active_kernels": z["kernels"],
+            }
+        tk["zone_stats"] = new_zstats
+        for me in tk.get("micro_events") or []:
+            pid = str(me.get("place_id") or "")
+            if pid in old_to_new:
+                me["place_id"] = old_to_new[pid]
+            elif zids:
+                me["place_id"] = zids[0]
+
+
 def _sanitize_spec_for_runtime(spec: dict[str, Any]) -> dict[str, Any]:
     """Normalize minor UI/catalog keys so strict SocietyIR v1.2/v1.3 schema validation always succeeds."""
     _UI_ONLY_TOP_KEYS = (
@@ -4901,6 +5003,11 @@ def run_schema_form_simulation(
         personas=custom_personas or None,
         preset_id=preset_id,
     )
+    raw_circles = payload.get("social_circles")
+    if not raw_circles and isinstance(embedded_spec, Mapping):
+        raw_circles = embedded_spec.get("social_circles")
+    if isinstance(raw_circles, list) and raw_circles:
+        _apply_custom_social_circles_to_trace(trace, raw_circles)
     if return_envelope:
         env: dict[str, Any] = {
             "ok": True,
