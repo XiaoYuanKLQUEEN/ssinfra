@@ -24,9 +24,9 @@
 | **`SSInfra-CN-Personas-2026 v5.0` (Nemotron Aligned · 31 Provinces)** | **Interactive Observables & Parallel World A/B Studio** |
 | ![v27.0 CN-Personas v5.0](docs/screenshots/v27_04_persondb_nemotron_v5.png) | ![v27.0 Observables Studio](docs/screenshots/v27_03_observables_interactive.png) |
 
-> **Shareable Research Docs & Dataset Card (2026)**:
-> - **Authoritative Chinese Population Dataset Card (`v5.0.0`, Nemotron-Personas Aligned)**: [`societyir/personas/DATASET_CARD.md`](societyir/personas/DATASET_CARD.md) (`N=10,000` · `31/31` GB/T 2260 provinces · GB/T 4754 industries · `6` multi-angle narrative slices · `135` columns · `35/35 [OK]` NBS 2025 & NHSA 2025 calibration · `0` contradictions)
-> - **SocietyIR Primitive Design & Step-by-Step Researcher Handbook**: [`docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md`](docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md) · Word Edition: [`docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx`](docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx)
+> **Standalone Open-Source Dataset Repositories & Research Docs (2026)**:
+> - **Standalone Population Dataset Repo (`SSInfra-CN-Personas-2026 v5.0.0`, Nemotron-Personas Aligned)**: https://github.com/XiaoYuanKLQUEEN/SSInfra-CN-Personas-2026 · Dataset Card: [`societyir/personas/DATASET_CARD.md`](societyir/personas/DATASET_CARD.md) (`N=10,000` · `31/31` GB/T 2260 provinces · GB/T 4754 industries · `6` multi-angle narrative slices · `135` columns · `35/35 [OK]` NBS 2025 & NHSA 2025 calibration · `0` contradictions)
+> - **Standalone Primitives Dataset Repo (`SocietyIR-Primitives-2026 v1.3.0`)**: https://github.com/XiaoYuanKLQUEEN/SocietyIR-Primitives-2026 · Handbook: [`docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md`](docs/SocietyIR_Primitive_Design_and_StepByStep_Guide_2026.md) · Word Edition: [`docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx`](docs/SocietyIR_社会原语设计与逐步填写手册_2026.docx)
 > - **Global 15-Dataset PersonDB Comparative Evaluation**: [`docs/PersonDB_Global_Benchmark_Evaluation_2026.md`](docs/PersonDB_Global_Benchmark_Evaluation_2026.md)
 > - **Real Cloud GPU (`Tesla T4 · Qwen/Qwen2.5-3B-Instruct`) Custom Standard Schema E2E Run**: [`results/custom_schema_real_gpu_e2e_2026.json`](results/custom_schema_real_gpu_e2e_2026.json) (`325` calls, `114.88 tok/s`, Off-peak ATE `+54.73pp`, double-entry `points` `net_sum=0`)
 
